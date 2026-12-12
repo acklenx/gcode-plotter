@@ -1,6 +1,6 @@
 // Offline cache for the hosted (HTTPS) copy of the app. The plotter's own
 // plain-HTTP page never registers this.
-const CACHE = "plotter-daaa1db883";
+const CACHE = "plotter-7e045e7884";
 const FILES = ["./", "app.h-632812d1.css", "app.h-662f9ab8.js", "demos/butterfly.svg", "demos/circuit-board.svg", "demos/city-at-night.svg", "demos/compass-rose.svg", "demos/contour-map.svg", "demos/fish.svg", "demos/five-rings.svg", "demos/flowers.svg", "demos/guilloche.svg", "demos/hilbert-curve.svg", "demos/house-and-tree.svg", "demos/index.json", "demos/mandala.svg", "demos/maze.svg", "demos/mountains.svg", "demos/rainbow.svg", "demos/robot.svg", "demos/rocket.svg", "demos/sailboat.svg", "demos/smiley.svg", "demos/snowflakes.svg", "demos/solar-system.svg", "demos/spirograph.svg", "fonts/jetbrains-mono.h-83c005d4.woff2", "fonts/space-grotesk.h-06408904.woff2", "icons/icon-180.h-5f95713b.png", "icons/icon-192.h-9effb2e8.png", "icons/icon-512.h-e2a7be62.png", "icons/icon-maskable.h-79d94c3c.png", "icons/icon.h-954d3168.svg", "manifest.webmanifest"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(
