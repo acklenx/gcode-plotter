@@ -1,0 +1,13 @@
+title: gcode-plotter
+description: Firmware and a web app for a small pen plotter on a Raspberry Pi Pico 2 W
+theme: jekyll-theme-cayman
+show_downloads: false
+exclude:
+  - pico2w
+  - penplot
+  - tests
+  - examples
+  - plot.py
+  - plotter.toml
+  - upstream
+  - node_modules

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <defs><path id="hidden" d="M0 0 L500 500"/></defs>
+  <rect x="10" y="10" width="180" height="80" fill="none" stroke="black"/>
+  <circle cx="50" cy="50" r="30" fill="black"/>
+  <g transform="translate(100 0)">
+    <path d="M20 20 L80 20 L50 80 Z m30 15 l10 20 l-20 0 z" fill="none" stroke="black"/>
+  </g>
+  <line x1="10" y1="95" x2="190" y2="95" stroke="black"/>
+  <text x="20" y="50">hi</text>
+</svg>

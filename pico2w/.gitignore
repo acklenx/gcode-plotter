@@ -1,0 +1,6 @@
+sim/plotsim
+
+node_modules/
+sim/.pid
+sim/.log
+sim/plotsim.new

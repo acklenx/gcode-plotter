@@ -1,0 +1,233 @@
+// Boot, tabs, the status loop and everything in the header and job bar.
+import {initLink} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
+import {$, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
+import {api, conn} from "./api.js";
+import {S, loadSettings, jobActive} from "./app.js";
+import {Paper} from "./paper.js";
+import {initControl} from "./control.js";
+import {initDraw, clearAll, replan, resetHistory} from "./draw.js";
+import {initCreate} from "./create.js";
+import {initConsole} from "./console.js";
+import {initLibrary} from "./library.js";
+import {initSettings} from "./settings.js";
+import {initFollow} from "./follow.js";
+import {initLayers} from "./layers.js";
+import {initDock} from "./dock.js";
+import {initLive, predicting} from "./live.js";
+import {initTips} from "./gview.js";
+import {initHelp} from "./help.js";
+
+// ---------- theme ----------
+function applyTheme(t) {
+  const real = t === "auto" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : t;
+  document.documentElement.dataset.theme = real;
+  document.querySelector("meta[name=theme-color]").content = real === "light" ? "#e9edf4" : "#0b0f17";
+  if (S.paper) S.paper.invalidate();
+}
+const theme = prefs.get("theme", "dark");
+applyTheme(theme);
+
+// ---------- tabs ----------
+const tabs = [...document.querySelectorAll("[role=tab]")];
+export function showTab(name, focus) {
+  for (const t of tabs) {
+    const on = t.id === "tab-" + name;
+    t.setAttribute("aria-selected", on ? "true" : "false");
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+    if (on && focus) t.focus();
+  }
+  prefs.set("tab", name);
+  document.querySelector(".app").dataset.tab = name;
+  emit("tab", name);
+  if (matchMedia("(max-width:979px)").matches) window.scrollTo({top: 0});
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => showTab(t.id.slice(4)));
+  t.addEventListener("keydown", e => {
+    const d = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+    if (d) { e.preventDefault(); showTab(tabs[(i + d + tabs.length) % tabs.length].id.slice(4), true); }
+  });
+});
+on("goto-tab", name => showTab(name));
+// settings may have been changed from the console: show what the plotter has now
+on("tab", name => { if (name === "settings" && S.online) loadSettings().catch(() => {}); });
+
+// ---------- header + job bar ----------
+const STATE_TEXT = {idle: "Ready", moving: "Moving", drawing: "Drawing", pausing: "Pausing", paused: "Paused", uploading: "Copying", homing: "Homing", alarm: "Alarm"};
+let lastJobActive = false, wasWaiting = false, audio = null;
+
+function alertUser(text) {
+  toast(text);
+  try { if (navigator.vibrate) navigator.vibrate([180, 90, 180]); } catch (e) { /* not supported */ }
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    for (const [f, t] of [[880, 0], [1175, 0.18]]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, audio.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.18, audio.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + t + 0.16);
+      o.connect(g).connect(audio.destination);
+      o.start(audio.currentTime + t);
+      o.stop(audio.currentTime + t + 0.18);
+    }
+  } catch (e) { /* no sound available */ }
+}
+
+function render() {
+  const st = S.status, dot = $("stateDot");
+  if (!S.online || !st) {
+    dot.className = "dot err";
+    $("stateText").textContent = conn.mode === "none" ? "Connecting" : "Not connected";
+  } else {
+    dot.className = "dot " + (st.state === "idle" ? "ok" : st.state === "alarm" ? "err" : "busy");
+    $("stateText").textContent = (conn.mode === "demo" ? "Demo · " : "") + (STATE_TEXT[st.state] || st.state);
+    $("posX").textContent = st.x.toFixed(1);
+    $("posY").textContent = st.y.toFixed(1);
+    $("penText").textContent = st.pen ? "Down" : "Up";
+    $("chipPen").classList.toggle("down", !!st.pen);
+  }
+  // banner: alarm, demo mode, messages
+  const banner = $("banner"), btn = $("bannerBtn");
+  let text = "", err = false, action = null;
+  if (S.online && st && st.alarm) { text = "Stopped: " + st.alarm + ". Check the plotter, then clear the alarm or find home."; err = true; action = ["Clear alarm", () => api.gcode("M999")]; }
+  else if (S.online && st && st.unsaved) {
+    text = "A command changed a setting. It will be forgotten at power-off unless you save it.";
+    action = ["Save to the plotter", async () => {
+      try { await api.saveSettings({}); await loadSettings(); toast("Saved: the plotter will remember it", "ok"); } catch (e) { toast(e.message, "err"); }
+    }];
+  }
+  else if (conn.mode === "demo") { text = "Demo mode: no plotter connected. Everything works, but nothing moves."; if (api.canUsb()) action = ["Connect by USB", connectUsb]; }
+  else if (!S.online && lost) { text = "Lost the connection to the plotter. Trying again…"; err = true; }
+  else if (S.online && st && st.message) text = st.message;
+  banner.hidden = !text;
+  banner.classList.toggle("err", err);
+  $("bannerText").textContent = text;
+  btn.hidden = !action;
+  if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
+
+  // job bar
+  const active = S.uploading || (S.online && st && st.job.active);
+  $("jobBar").hidden = !active;
+  // phones: the Move screen shows the paper only once home is set or a drawing is running
+  document.querySelector(".app").classList.toggle("showpaper", !!(active || (S.status && S.status.homed)));
+  if (active && st) {
+    const j = st.job, frac = S.uploading ? S.uploadFrac || 0 : (j.total ? j.done / j.total : 0);
+    $("jobName").textContent = S.uploading ? "Copying to the plotter" : (j.name || "Drawing");
+    $("jobPct").textContent = Math.round(frac * 100) + "%";
+    $("jobFill").style.width = (frac * 100).toFixed(1) + "%";
+    $("jobProg").setAttribute("aria-valuenow", Math.round(frac * 100));
+    const paused = st.state === "paused" || st.state === "pausing";
+    $("pauseBtn").hidden = paused || S.uploading;
+    $("resumeBtn").hidden = !paused;
+    $("resumeBtn").disabled = st.state !== "paused";
+    $("jobMsg").hidden = !(paused && j.pauseMessage);
+    $("jobMsg").textContent = j.pauseMessage && j.pauseMessage !== "Paused" ? j.pauseMessage + " Then press Continue." : "Paused. Press Continue to carry on.";
+    let t = "";
+    if (!S.uploading && S.plan && S.plan.seconds && frac > 0.02) t = fmtTime(j.elapsed) + " · about " + fmtTime(Math.max(0, j.elapsed / frac - j.elapsed)) + " left";
+    else if (!S.uploading) t = fmtTime(j.elapsed);
+    $("jobTime").textContent = t;
+    // light up what has been drawn so far
+    if (!predicting() && !S.uploading && S.plan && S.plan.lineDist && S.plan.jobLines === j.total) S.paper.set({progress: S.plan.lineDist[Math.min(j.done, S.plan.lineDist.length - 1)]});
+  }
+  // a pen change needs a person: make it noticeable even from across the room
+  const waiting = !!(S.online && st && st.state === "paused" && st.job.pauseMessage);
+  if (waiting && !wasWaiting) alertUser(st.job.pauseMessage);
+  wasWaiting = waiting;
+  document.title = waiting ? "\u23f8 Pen change \u00b7 Pen Plotter" : (active && st && !S.uploading ? Math.round((st.job.total ? st.job.done / st.job.total : 0) * 100) + "% \u00b7 Pen Plotter" : "Pen Plotter");
+  if (lastJobActive && !active && st) {
+    S.paper.set({progress: null});
+    if (st.alarm) toast("Drawing stopped: " + st.alarm, "err");
+    else if (st.job.errors) toast(`Finished with ${st.job.errors} rejected commands. ${st.lastError}`, "err");
+    else if (st.job.total && st.job.done >= st.job.total) toast("Drawing finished", "ok");
+  }
+  lastJobActive = !!active;
+  emit("status");
+}
+
+$("stopBtn").onclick = async () => {
+  S.uploading = false;
+  try { await api.stop(); toast("Stopped. Pen lifted."); } catch (e) { toast("Could not stop: " + e.message, "err"); }
+};
+$("cancelBtn").onclick = async () => {
+  if (await confirmBox("Stop this drawing?", "The pen lifts and the rest is not drawn.", "Stop drawing", "danger")) $("stopBtn").click();
+};
+$("pauseBtn").onclick = () => api.pause().catch(e => toast(e.message, "err"));
+$("resumeBtn").onclick = () => api.resume().catch(e => toast(e.message, "err"));
+$("fitBtn").onclick = () => S.paper.resize();
+$("travelBtn").onclick = e => {
+  const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  S.paper.set({showTravel: on});
+};
+
+async function connectUsb() {
+  try {
+    await api.connectUsb();
+    await loadSettings();
+    toast("Connected over USB", "ok");
+  } catch (e) { if (e.name !== "NotFoundError") toast("USB: " + e.message, "err"); }
+}
+
+// ---------- status loop ----------
+let fails = 0, lost = false;
+async function poll() {
+  try {
+    S.status = await api.status();
+    if (!S.online) { S.online = true; loadSettings().catch(() => {}); }
+    fails = 0;
+    lost = false;
+  } catch (e) {
+    if (++fails >= 3) { S.online = false; lost = true; }
+  }
+  render();
+  const busy = S.online && S.status && S.status.state !== "idle";
+  setTimeout(poll, document.hidden ? 2500 : busy ? 300 : 900);
+}
+
+// ---------- boot ----------
+S.paper = new Paper($("paper"), $("paperWrap"));
+window.__S = S;            // handles for the automated tests
+window.__clear = () => { clearAll(); resetHistory(); };
+window.__replan = replan;
+window.__paper = S.paper;
+initControl();
+initDraw();
+initCreate();
+initConsole();
+initLibrary();
+initSettings({applyTheme, connectUsb});
+initFollow();
+initLayers();
+initDock();
+initLink();
+initLive();
+// On a phone the paper is pinned under the header. Tell the browser how tall that is, so anything
+// scrolled into view (by the keyboard, a link, or a script) ends up below it, not underneath.
+{
+  const stage = document.querySelector(".stage");
+  const measure = () => {
+    const cs = getComputedStyle(stage), pinned = cs.position === "sticky" && cs.display !== "none";
+    document.documentElement.style.setProperty("--pinned", (pinned ? Math.round(stage.getBoundingClientRect().height) + 8 : 0) + "px");
+  };
+  new ResizeObserver(measure).observe(stage);
+  on("tab", () => requestAnimationFrame(measure));
+  on("doc-changed", () => requestAnimationFrame(measure));
+  measure();
+}
+initTips();
+initHelp();
+const themeSeg = segmented($("themeSeg"), "theme", v => { prefs.set("theme", v); applyTheme(v); });
+themeSeg.set(theme);
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(prefs.get("theme", "dark")));
+showTab(prefs.get("tab", "control"));
+on("conn", render);
+api.connect().then(poll);
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // a new version of the app takes over the offline cache: show it straight away instead of after a second reload
+  const had = !!navigator.serviceWorker.controller;
+  let turned = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !turned && !jobActive()) { turned = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {});
+}

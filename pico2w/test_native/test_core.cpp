@@ -1,0 +1,693 @@
+// PC tests for lib/plotcore: motion, G-code machine, controller and HTTP API.
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+#include "controller.h"
+
+struct TestHal : Hal {
+  uint64_t us = 4294000000ull;                 // start near 32-bit wrap on purpose
+  long rotor[2] = {0, 0};
+  int lastIdx[2] = {-1, -1};
+  bool bad = false;
+  float servoAngle = -1;
+  std::vector<float> servoLog;
+  std::vector<std::pair<long, long>> trace;
+  std::vector<double> stepTimes;
+  long switchAt[2] = {-1000000, -1000000};     // rotor position at/below which the switch closes
+  Settings saved{};
+  bool haveSaved = false;
+  std::string job;
+  size_t jobPos = 0;
+  int invert[2] = {1, 1};
+  bool restarted = false;
+
+  void coils(int axis, uint8_t bits) override {
+    static const uint8_t SEQ[8] = {0x1, 0x3, 0x2, 0x6, 0x4, 0xC, 0x8, 0x9};
+    if (!bits) return;
+    int idx = -1;
+    for (int i = 0; i < 8; i++) if (SEQ[i] == bits) idx = i;
+    if (idx < 0) { bad = true; return; }
+    if (lastIdx[axis] >= 0) {
+      int d = (idx - lastIdx[axis] + 8) % 8;
+      if (d == 1) rotor[axis] += invert[axis];
+      else if (d == 7) rotor[axis] -= invert[axis];
+      else if (d != 0) bad = true;
+    }
+    lastIdx[axis] = idx;
+    trace.push_back({rotor[0], rotor[1]});
+    stepTimes.push_back((double)us);
+  }
+  uint32_t micros() override { us += 2; return (uint32_t)us; }
+  uint32_t millis() override { return (uint32_t)(us / 1000); }
+  void delayMs(uint32_t ms) override { us += (uint64_t)ms * 1000; }
+  void servo(float a) override { servoAngle = a; servoLog.push_back(a); }
+  bool endstopClosed(int axis) override { return rotor[axis] <= switchAt[axis]; }
+  void lock() override {}
+  void unlock() override {}
+  bool loadSettings(void *d, size_t n) override { if (!haveSaved) return false; memcpy(d, &saved, n); return true; }
+  bool saveSettings(const void *s, size_t n) override { memcpy(&saved, s, n); haveSaved = true; return true; }
+  bool jobOpen(bool w) override { if (w) job.clear(); jobPos = 0; return true; }
+  bool jobWrite(const char *d, size_t n) override { job.append(d, n); return true; }
+  int jobReadLine(char *dst, size_t n) override {
+    if (jobPos >= job.size()) return -1;
+    size_t e = job.find('\n', jobPos);
+    if (e == std::string::npos) e = job.size();
+    size_t len = std::min(e - jobPos, n - 1);
+    memcpy(dst, job.data() + jobPos, len);
+    dst[len] = 0;
+    jobPos = e + 1;
+    return (int)len;
+  }
+  void jobClose() override {}
+  std::string netJson() override { return "{\"ap\":true}"; }
+  void restart() override { restarted = true; }
+};
+
+static int fails = 0, checks = 0;
+#define CHECK(c) do { checks++; if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+#define EQ(a, b) do { checks++; std::string _a = (a), _b = (b); if (_a != _b) { printf("FAIL line %d: got \"%s\" want \"%s\"\n", __LINE__, _a.c_str(), _b.c_str()); fails++; } } while (0)
+static bool near(double a, double b, double rel) { return fabs(a - b) <= rel * fabs(b) + 1e-9; }
+static bool starts(const std::string &s, const char *p) { return s.compare(0, strlen(p), p) == 0; }
+static bool contains(const std::string &s, const char *p) { return s.find(p) != std::string::npos; }
+
+struct Rig {
+  TestHal hal;
+  Controller ctl{hal};
+  Machine &m = ctl.machine;
+  Rig() { ctl.begin(); ctl.backBegin(); }
+  std::string g(const char *line) { return m.execute(line); }
+  void run(int maxIter = 200000) {           // pump both "cores" until nothing is left to do
+    for (int i = 0; i < maxIter; i++) {
+      ctl.frontPoll();
+      ctl.backPoll();
+      if (status().find("\"state\":\"idle\"") != std::string::npos || status().find("\"state\":\"paused\"") != std::string::npos ||
+          status().find("\"state\":\"alarm\"") != std::string::npos) {
+        ctl.frontPoll();
+        ctl.backPoll();
+        if (status() == lastStatus) return;
+        lastStatus = status();
+      }
+    }
+    printf("FAIL: run() never settled\n");
+    fails++;
+  }
+  std::string lastStatus;
+  HttpResponse http(const char *method, const char *path, const std::string &body = "", bool goodHeaders = true) {
+    HttpRequest r;
+    r.method = method;
+    std::string p = path;
+    size_t q = p.find('?');
+    r.path = p.substr(0, q);
+    if (q != std::string::npos) r.query = p.substr(q + 1);
+    r.body = body;
+    r.host = "192.168.4.1";
+    if (goodHeaders) r.requestedWith = "plotter";
+    HttpResponse res;
+    ctl.handleHttp(r, res);
+    return res;
+  }
+  std::string status() { return http("GET", "/api/status").body; }
+  void resetTrace() { hal.trace.clear(); hal.stepTimes.clear(); }
+};
+
+static void testMotion() {
+  Rig r;
+  r.g("G0 X12.34 Y0");
+  CHECK(r.hal.rotor[0] == 1234 && r.hal.rotor[1] == 0);
+  r.g("G0 X-0.5 Y0.77");
+  CHECK(r.hal.rotor[0] == -50 && r.hal.rotor[1] == 77 && !r.hal.bad);
+
+  long targets[][2] = {{1000, 1000}, {1000, 370}, {-333, 900}, {7, -1000}, {1, 1}};
+  for (auto &t : targets) {
+    Rig q;
+    q.m.motion.lineTo(t[0], t[1], 800);
+    CHECK(q.hal.rotor[0] == t[0] && q.hal.rotor[1] == t[1]);
+    double len = hypot((double)t[0], (double)t[1]), worst = 0;
+    for (auto &p : q.hal.trace) worst = fmax(worst, fabs((double)p.first * t[1] - (double)p.second * t[0]) / len);
+    CHECK(worst <= 1.0 && !q.hal.bad);
+  }
+  {  // trapezoid timing, capped speed, starts at start speed
+    Rig q;
+    q.m.motion.energize();
+    q.resetTrace();
+    double t0 = (double)q.hal.us;
+    q.m.motion.lineTo(8000, 0, 5000);
+    double v = 800, v0 = 250, a = 1500, n = 8000;
+    double expect = 2 * (v - v0) / a + (n - (v * v - v0 * v0) / a) / v;
+    CHECK(near(((double)q.hal.us - t0) / 1e6, expect, 0.02));
+    double minGap = 1e9;
+    for (size_t i = 1; i < q.hal.stepTimes.size(); i++) minGap = fmin(minGap, q.hal.stepTimes[i] - q.hal.stepTimes[i - 1]);
+    CHECK(minGap >= 1e6 / 800 * 0.99);
+    CHECK(near(q.hal.stepTimes[1] - q.hal.stepTimes[0], 1e6 / 250, 0.03));
+  }
+  {  // speed override halves the speed
+    Rig q;
+    q.m.motion.energize();
+    q.g("M220 S50");
+    double t0 = (double)q.hal.us;
+    q.m.motion.lineTo(4000, 0, 100);
+    CHECK(near(((double)q.hal.us - t0) / 1e6, 80.0, 0.03));
+  }
+  {  // invert flips the motor, not the coordinates
+    Rig q;
+    q.ctl.cfg.invertY = 1;
+    q.m.applySettings();
+    q.g("G0 X1 Y1");
+    CHECK(q.hal.rotor[0] == 100 && q.hal.rotor[1] == -100 && q.m.motion.pos[1] == 100);
+  }
+}
+
+static void testGcode() {
+  Rig r;
+  EQ(r.g("G0 X1 Y2"), "OK");
+  EQ(r.g("g1 x2 y2 f300 ; lower case + comment"), "OK");
+  EQ(r.g("M3"), "OK PEN DOWN");
+  EQ(r.g("M114"), "X:2.00 Y:2.00 PEN:DOWN");
+  CHECK(r.hal.servoAngle == 80);
+  EQ(r.g("M5"), "OK PEN UP");
+  CHECK(r.hal.servoAngle == 60);
+  EQ(r.g("M3 S95"), "OK PEN DOWN");           // per-move pen angle (pressure)
+  CHECK(r.hal.servoAngle == 95);
+  r.g("M5");
+  EQ(r.g(""), "OK");
+  EQ(r.g("(only a comment)"), "OK");
+  EQ(r.g("N10 G0 X3"), "OK");
+  CHECK(r.hal.rotor[0] == 300);
+  EQ(r.g("G99"), "ERR UNKNOWN G99");
+  EQ(r.g("M9999"), "ERR UNKNOWN M9999");
+  EQ(r.g("T1"), "ERR UNKNOWN CMD");
+  EQ(r.g("hello"), "ERR UNKNOWN CMD");
+  CHECK(starts(r.g("M115"), "OK FIRMWARE_NAME:PenPlotter"));
+  CHECK(starts(r.g("M503"), "OK STEPS/MM"));
+  EQ(r.g("M119"), "OK ENDSTOPS: none fitted");
+  EQ(r.g("M117 Hello World"), "OK");
+  CHECK(contains(r.status(), "\"message\":\"Hello World\""));
+
+  // relative, inches, origin
+  r.g("G92 X0 Y0");
+  r.g("G91");
+  r.g("G0 X2");
+  r.g("G0 X2 Y1");
+  CHECK(r.hal.rotor[0] == 700 && r.hal.rotor[1] == 300);
+  r.g("G90");
+  r.g("G20");
+  r.g("G0 X1 Y0");                             // 1 inch
+  CHECK(r.m.motion.pos[0] == 2540);
+  r.g("G21");
+  r.g("G92 X10");
+  EQ(r.g("M114"), "X:10.00 Y:0.00 PEN:UP");
+
+  // no rounding drift over many small moves with odd steps/mm
+  Rig d;
+  d.g("M92 X97.3");
+  for (int i = 1; i <= 500; i++) {
+    char b[40];
+    snprintf(b, sizeof(b), "G1 X%.2f F480", i * 0.03);
+    d.g(b);
+  }
+  CHECK(d.hal.rotor[0] == lround(15.0 * 97.3));
+
+  // feed is modal and sets the speed
+  Rig f;
+  f.m.motion.energize();
+  double t0 = (double)f.hal.us;
+  f.g("G1 X40 F60");                           // 1 mm/s
+  CHECK(near(((double)f.hal.us - t0) / 1e6, 40.0, 0.03));
+  t0 = (double)f.hal.us;
+  f.g("G1 X0");
+  CHECK(near(((double)f.hal.us - t0) / 1e6, 40.0, 0.03));
+
+  // dwell
+  t0 = (double)f.hal.us;
+  EQ(f.g("G4 P250"), "OK");
+  CHECK(near(((double)f.hal.us - t0) / 1e6, 0.25, 0.1));
+  t0 = (double)f.hal.us;
+  f.g("G4 S2");
+  CHECK(near(((double)f.hal.us - t0) / 1e6, 2.0, 0.1));
+}
+
+static void testArcs() {
+  Rig r;
+  r.g("G0 X35 Y20");
+  r.resetTrace();
+  EQ(r.g("G2 X35 Y20 I-15 J0 F480"), "OK");
+  CHECK(r.hal.rotor[0] == 3500 && r.hal.rotor[1] == 2000);
+  double rmin = 1e9, rmax = 0;
+  long ymin = 1 << 30, ymax = -(1 << 30);
+  for (auto &p : r.hal.trace) {
+    double rad = hypot(p.first - 2000.0, p.second - 2000.0);
+    rmin = fmin(rmin, rad);
+    rmax = fmax(rmax, rad);
+    ymin = std::min(ymin, p.second);
+    ymax = std::max(ymax, p.second);
+  }
+  CHECK(rmin > 1497 && rmax < 1503 && ymin < 510 && ymax > 3490);
+  CHECK(r.hal.trace[40].second < 2000);        // clockwise from 3 o'clock heads to -Y
+
+  Rig q;
+  q.g("G0 X10 Y0");
+  q.resetTrace();
+  q.g("G3 X0 Y10 I-10 J0");
+  CHECK(q.hal.rotor[0] == 0 && q.hal.rotor[1] == 1000);
+  for (auto &p : q.hal.trace) CHECK(p.first >= -2 && p.second >= -2);
+
+  // radius form: quarter circle, shorter arc
+  Rig a;
+  a.g("G0 X10 Y0");
+  a.resetTrace();
+  EQ(a.g("G3 X0 Y10 R10"), "OK");
+  CHECK(a.hal.rotor[0] == 0 && a.hal.rotor[1] == 1000);
+  rmin = 1e9; rmax = 0;
+  for (auto &p : a.hal.trace) { double rad = hypot((double)p.first, (double)p.second); rmin = fmin(rmin, rad); rmax = fmax(rmax, rad); }
+  CHECK(rmin > 997 && rmax < 1003);
+  EQ(a.g("G2 X50 Y10 R3"), "ERR ARC RADIUS");
+}
+
+static void testHomingAndLimits() {
+  {  // no switches: home sets the origin where the pen is
+    Rig r;
+    r.g("G0 X5 Y5");
+    CHECK(starts(r.g("G28"), "OK HOMED"));
+    EQ(r.g("M114"), "X:0.00 Y:0.00 PEN:UP");
+    CHECK(r.hal.rotor[0] == 500);
+  }
+  {  // switches: finds them, backs off, zeroes
+    Rig r;
+    r.ctl.cfg.endstops = 1;
+    r.m.applySettings();
+    r.hal.rotor[0] = 2300;                      // carriage starts 23 mm / 9 mm from the switches
+    r.hal.rotor[1] = 900;
+    r.hal.switchAt[0] = r.hal.switchAt[1] = 0;
+    EQ(r.g("M119"), "OK X:open Y:open");
+    EQ(r.g("G28"), "OK HOMED");
+    long back = lround(r.ctl.cfg.homeBackoff * 100);
+    CHECK(labs(r.hal.rotor[0] - back) <= 2 && labs(r.hal.rotor[1] - back) <= 2);
+    EQ(r.g("M114"), "X:0.00 Y:0.00 PEN:UP");
+    CHECK(contains(r.status(), "\"homed\":true"));
+    // hard limit: driving into the switch stops the move and raises an alarm
+    r.g("M3");
+    std::string rep = r.g("G1 X-20 F480");
+    EQ(rep, "ERR LIMIT X");
+    CHECK(r.hal.rotor[0] <= 0 && r.hal.rotor[0] > -5);
+    CHECK(!r.m.penIsDown && r.hal.servoAngle == 60);     // pen lifted
+    CHECK(starts(r.g("G0 X5"), "ERR ALARM"));
+    CHECK(contains(r.status(), "\"state\":\"alarm\""));
+    EQ(r.g("M999"), "OK ALARM CLEARED");
+    EQ(r.g("G0 X5"), "OK");                               // moving away from the switch is allowed
+    // homing one axis only
+    r.g("G0 X8 Y8");
+    EQ(r.g("G28 Y"), "OK HOMED");
+    EQ(r.g("M114"), "X:8.00 Y:0.00 PEN:UP");
+  }
+  {  // switch never found -> error + alarm, not an endless grind
+    Rig r;
+    r.ctl.cfg.endstops = 1;
+    r.m.applySettings();
+    r.hal.rotor[0] = 500;
+    CHECK(starts(r.g("G28 X"), "ERR HOMING X"));
+    CHECK(contains(r.status(), "\"state\":\"alarm\""));
+  }
+  {  // normally-closed switches and homing toward the far end
+    Rig r;
+    r.ctl.cfg.endstops = 1;
+    r.ctl.cfg.homeDirX = 1;
+    r.m.applySettings();
+    // X motor reversed, so machine +X drives the rotor down toward its switch at 0
+    r.ctl.cfg.invertX = 1;
+    r.m.applySettings();
+    r.hal.rotor[0] = 3000;
+    r.hal.rotor[1] = 400;
+    r.hal.switchAt[0] = r.hal.switchAt[1] = 0;
+    EQ(r.g("G28"), "OK HOMED");
+    EQ(r.g("M114"), "X:80.00 Y:0.00 PEN:UP");   // far-end home sits at the area width
+  }
+  {  // home in the top-left corner, no switches: X0 Y<height>, with Y still growing up the page
+    Rig r;
+    EQ(r.g("M114"), "X:0.00 Y:0.00 PEN:UP");             // default: home is bottom-left
+    r.ctl.cfg.homeDirY = 1;
+    r.ctl.cfg.areaH = 60;
+    r.m.applySettings();
+    EQ(r.g("G28"), "OK HOMED (no switches: home set here)");
+    EQ(r.g("M114"), "X:0.00 Y:60.00 PEN:UP");
+    long y0 = r.hal.rotor[1];
+    EQ(r.g("G0 X10 Y50"), "OK");                          // 10 mm down the page from home
+    CHECK(r.hal.rotor[1] != y0);
+    EQ(r.g("G0 X0 Y60"), "OK");                           // back to the parked corner
+    CHECK(r.hal.rotor[1] == y0);
+    r.g("M211 S1");
+    EQ(r.g("G0 Y61"), "ERR SOFT LIMIT");                  // cannot go past home
+    EQ(r.g("G0 Y0"), "OK");                               // the whole area below home is reachable
+    r.g("G0 X30 Y30");
+    EQ(r.g("G28 Y"), "OK HOMED (no switches: home set here)");
+    EQ(r.g("M114"), "X:30.00 Y:60.00 PEN:UP");            // only Y renamed
+    r.m.begin();                                          // switching on: the pen is taken to be parked at home
+    EQ(r.g("M114"), "X:0.00 Y:60.00 PEN:UP");
+    r.ctl.cfg.homeDirX = 1;
+    r.m.begin();
+    EQ(r.g("M114"), "X:80.00 Y:60.00 PEN:UP");
+  }
+  {  // status light: slow flash waiting, steady connected, fast flash talking, SOS for an alarm
+    Rig r;
+    typedef Controller C;
+    auto lit = [&](uint32_t from, uint32_t span, bool linked, bool ap = false) { int n = 0; for (uint32_t t = from; t < from + span; t++) n += r.ctl.ledOn(t, linked, ap); return n; };
+    auto flips = [&](uint32_t from, uint32_t span, bool linked) { int n = 0; for (uint32_t t = from + 1; t < from + span; t++) n += r.ctl.ledOn(t, linked) != r.ctl.ledOn(t - 1, linked); return n; };
+    uint32_t t0 = r.hal.millis() + 100000;
+    CHECK(r.ctl.ledMode(t0, false) == C::LED_WAITING);
+    CHECK(lit(t0, 4000, false) == 2000 && flips(t0, 4000, false) <= 4);       // half the time on, changing slowly
+    CHECK(r.ctl.ledMode(t0, true) == C::LED_CONNECTED);                       // a device joined the plotter's network
+    CHECK(lit(t0, 4000, true) == 4000);
+    // running its own network with nobody on it: CQ ( -.-. --.- ), "calling anyone"
+    CHECK(r.ctl.ledMode(t0, false, true) == C::LED_CALLING);
+    CHECK(r.ctl.ledMode(t0, true, true) == C::LED_CONNECTED);                 // someone joined: steady
+    std::string cq;
+    for (uint32_t t = 0; t < 34 * 110; t += 110) cq += r.ctl.ledOn(t + 55, false, true) ? '1' : '0';
+    EQ(cq, "1110101110100011101110101110000000");                             // dah-di-dah-dit  dah-dah-di-dah
+    HttpRequest q;
+    q.method = "GET"; q.path = "/api/status"; q.host = "192.168.4.1";
+    HttpResponse rs;
+    r.ctl.handleHttp(q, rs);
+    uint32_t n = r.hal.millis();
+    CHECK(r.ctl.ledMode(n + 10, false) == C::LED_CONNECTED);                  // a page polling status: steady, not flashing
+    CHECK(r.ctl.ledMode(n + 15000, false) == C::LED_CONNECTED);               // a background tab polls slowly: still there
+    CHECK(r.ctl.ledMode(n + 19000, false, true) == C::LED_CONNECTED);         // same on its own network
+    CHECK(r.ctl.ledMode(n + 21000, false) == C::LED_WAITING);                 // the page went away
+    CHECK(r.ctl.ledMode(n + 21000, false, true) == C::LED_CALLING);           // ...and on its own network it calls CQ again
+    q.path = "/api/settings";
+    HttpResponse rs2;
+    r.ctl.handleHttp(q, rs2);
+    n = r.hal.millis();
+    CHECK(r.ctl.ledMode(n + 10, false) == C::LED_TALKING);
+    CHECK(flips(n, 340, false) >= 4);                                         // fast flash
+    CHECK(r.ctl.ledMode(n + 400, false) == C::LED_CONNECTED);                 // then back to steady
+    r.ctl.serialLine("M114");
+    CHECK(r.ctl.ledMode(r.hal.millis() + 10, false) == C::LED_TALKING);       // USB commands count as talking
+    r.ctl.cfg.endstops = 1;
+    r.m.applySettings();
+    r.hal.rotor[0] = 500;
+    r.g("G28 X");                                                             // no switch found: alarm
+    CHECK(r.ctl.ledMode(t0, true) == C::LED_PROBLEM);
+    std::string morse;
+    for (uint32_t t = 0; t < 34 * 90; t += 90) morse += r.ctl.ledOn(t + 45, true) ? '1' : '0';
+    EQ(morse, "1010100011101110111000101010000000");                          // ... --- ... then a pause
+    r.g("M999");
+    CHECK(r.ctl.ledMode(t0, true) == C::LED_CONNECTED);                       // alarm cleared
+    // the network code can take the light over: dark before a change of mode, SOS after a failed join
+    r.ctl.forceLed(C::LED_DARK, 5000);
+    CHECK(lit(5000, 3000, true) == 0 && lit(5000, 3000, false, true) == 0);   // stays off, whatever else is going on
+    r.ctl.forceLed(C::LED_SOS, 777);
+    std::string twice;
+    for (uint32_t t = 0; t < 2 * C::SOS_MS; t += 90) twice += r.ctl.ledOn(777 + t + 45, false, true) ? '1' : '0';
+    EQ(twice, "1010100011101110111000101010000000" "1010100011101110111000101010000000");   // starts on the first dot, twice through
+    r.ctl.forceLed(C::LED_FAST, 0);                                           // joining the saved Wi-Fi: fast flash
+    CHECK(flips(9000, 1000, false) >= 14 && lit(9000, 1200, false) == 600);
+    r.ctl.forceLed(C::LED_AUTO, 0);
+    CHECK(r.ctl.ledMode(t0, false, true) == C::LED_CALLING);                  // handed back
+  }
+  {  // requested address: defaults to .200, is a setting, and settings saved by the previous firmware survive
+    Rig r;
+    CHECK(r.ctl.cfg.ipLast == 200);
+    {
+      HttpRequest q;
+      q.method = "GET"; q.path = "/api/settings"; q.host = "192.168.4.1";
+      HttpResponse rs;
+      r.ctl.handleHttp(q, rs);
+      CHECK(contains(rs.body, "\"ipLast\":200"));
+    }
+    Settings old;
+    settingsDefaults(old);
+    old.version = 3;                       // as written by the firmware before this setting existed
+    old.ipLast = 0;                        // that byte was unused padding
+    old.penDown = 77;
+    old.homeDirY = 1;
+    strcpy(old.ssid, "homewifi");
+    TestHal h2;
+    h2.saved = old;
+    h2.haveSaved = true;
+    Controller c2(h2);
+    c2.begin();
+    CHECK(c2.cfg.penDown == 77 && c2.cfg.homeDirY == 1 && std::string(c2.cfg.ssid) == "homewifi");   // nothing lost
+    CHECK(c2.cfg.ipLast == 200 && c2.cfg.version == SETTINGS_VERSION);
+    old.version = 2;                       // anything older still falls back to the factory values
+    h2.saved = old;
+    Controller c3(h2);
+    c3.begin();
+    CHECK(c3.cfg.penDown != 77);
+  }
+  {  // what the page needs for its lights and its live pen
+    Rig r;
+    std::string st = r.status();
+    CHECK(contains(st, "\"ph\":[") && contains(st, "\"motors\":") && contains(st, "\"led\":") && contains(st, "\"rel\":0"));
+    r.g("G91");
+    CHECK(contains(r.status(), "\"rel\":1"));
+    r.g("G90");
+    r.g("G0 X10 Y5");
+    CHECK(contains(r.status(), "\"x\":10") && contains(r.status(), "\"motors\":1"));   // at rest: the exact place asked for
+    int p0 = r.m.motion.phase(0);
+    r.g("G91"); r.g("G0 X0.01"); r.g("G90");                                           // one half-step
+    CHECK(r.m.motion.phase(0) != p0);
+    r.ctl.forceLed(Controller::LED_SOS, 0);
+    CHECK(contains(r.status(), "\"led\":6"));
+    r.ctl.forceLed(Controller::LED_AUTO, 0);
+    (void)r.ctl.ledOn(0, false, true);
+    CHECK(contains(r.status(), "\"led\":4") || contains(r.status(), "\"led\":1") || contains(r.status(), "\"led\":2"));
+  }
+  {  // soft limits
+    Rig r;
+    r.g("M211 S1");
+    EQ(r.g("G0 X81"), "ERR SOFT LIMIT");
+    EQ(r.g("G0 X-1"), "ERR SOFT LIMIT");
+    EQ(r.g("G0 X80 Y80"), "OK");
+    r.g("M211 S0");
+    EQ(r.g("G0 X-1"), "OK");
+  }
+}
+
+static void testNumbers() {
+  EQ(fmtNum(0), "0.00");
+  EQ(fmtNum(12.345), "12.35");
+  EQ(fmtNum(-0.004), "0.00");
+  EQ(fmtNum(-3.14159, 3), "-3.142");
+  EQ(fmtNum(99.999, 1), "100.0");
+  EQ(fmtNum(80, 0), "80");
+  EQ(fmtNum(0.05, 1), "0.1");
+  EQ(fmtNum(1234567.891, 2), "1234567.89");
+  EQ(fmtNum(7.005, 3), "7.005");
+}
+
+static void testSettings() {
+  Rig r;
+  EQ(r.g("M203 S6"), r.m.settingsReport());
+  CHECK(near(r.ctl.cfg.maxSpeed, 6, 1e-6) && near(r.m.motion.maxSpeed, 600, 1e-6));
+  CHECK(r.m.cfgDirty && contains(r.status(), "\"unsaved\":true"));      // changed by a command, not yet kept
+  CHECK(starts(r.g("M500"), "OK SAVED"));
+  CHECK(!r.m.cfgDirty && contains(r.status(), "\"unsaved\":false"));
+  r.g("M203 S9");
+  r.g("M501");
+  CHECK(near(r.ctl.cfg.maxSpeed, 6, 1e-6));
+  r.g("M502");
+  CHECK(near(r.ctl.cfg.maxSpeed, 8, 1e-6));
+  r.g("M500");
+  r.g("M281 U50 D100");
+  CHECK(r.hal.servoAngle == 50 && r.m.cfgDirty);
+  // a pen-down angle set by a command is temporary until saved...
+  { Controller again(r.hal); again.begin(); CHECK(near(again.cfg.penDown, 80, 1e-6)); }
+  r.g("M500");
+  { Controller again(r.hal); again.begin(); CHECK(near(again.cfg.penDown, 100, 1e-6) && near(again.cfg.penUp, 50, 1e-6)); }
+  // ...and saving from the web page keeps it and clears the flag
+  r.g("M281 D90");
+  r.run();
+  CHECK(r.http("POST", "/api/settings", "").code == 200 && !r.m.cfgDirty);
+  { Controller again(r.hal); again.begin(); CHECK(near(again.cfg.penDown, 90, 1e-6)); }
+  r.run();                                                              // the save nudges the pen: let it finish
+  CHECK(r.http("POST", "/api/settings", "penDown=77").code == 200);
+  { Controller again(r.hal); again.begin(); CHECK(near(again.cfg.penDown, 77, 1e-6)); }
+  CHECK(!r.m.cfgDirty && r.g("M114") != "" && !r.m.cfgDirty);          // reading does not dirty it
+  // settings survive a "power cycle"
+  Rig p;
+  p.g("M92 X101.5 Y99");
+  p.g("M500");
+  Controller again(p.hal);
+  again.begin();
+  CHECK(near(again.cfg.stepsPerMmX, 101.5, 1e-6) && near(again.cfg.stepsPerMmY, 99, 1e-6));
+}
+
+static void testController() {
+  Rig r;
+  // immediate commands via HTTP
+  auto res = r.http("POST", "/api/gcode", "G91\nG0 X5 Y2\nG90\n");
+  CHECK(res.code == 200 && contains(res.body, "\"accepted\":3"));
+  r.run();
+  CHECK(r.hal.rotor[0] == 500 && r.hal.rotor[1] == 200);
+  CHECK(contains(r.status(), "\"x\":5.00,\"y\":2.00"));
+  // the log carries replies for the console
+  r.http("POST", "/api/gcode", "M114\nBOGUS");
+  r.run();
+  auto log = r.http("GET", "/api/log?since=0").body;
+  CHECK(contains(log, "\"line\":\"M114\",\"reply\":\"X:5.00 Y:2.00 PEN:UP\""));
+  CHECK(contains(log, "\"reply\":\"ERR UNKNOWN CMD\""));
+  auto seqPos = log.find("\"seq\":");
+  uint32_t seq = (uint32_t)atoi(log.c_str() + seqPos + 6);
+  CHECK(contains(r.http("GET", ("/api/log?since=" + std::to_string(seq)).c_str()).body, "\"entries\":[]"));
+
+  // USB serial lines get replies in order
+  r.ctl.serialLine("G0 X0 Y0");
+  r.ctl.serialLine("M114");
+  r.run();
+  std::string a, b, c;
+  CHECK(r.ctl.popSerialReply(a) && r.ctl.popSerialReply(b) && !r.ctl.popSerialReply(c));
+  EQ(a, "OK");
+  EQ(b, "X:0.00 Y:0.00 PEN:UP");
+
+  // the HTTP API tunnelled over USB
+  CHECK(starts(r.ctl.serialLine("@GET /api/status"), "@200 {\"state\":\"idle\""));
+  EQ(r.ctl.serialLine("@POST /api/gcode G91\\nG0 X3\\nG90"), "@200 {\"accepted\":3,\"free\":29,\"logSeq\":" + std::to_string(seq + 2) + "}");
+  r.run();
+  CHECK(r.hal.rotor[0] == 300);
+  r.ctl.serialLine("@POST /api/gcode G0 X0");
+  r.run();
+  CHECK(starts(r.ctl.serialLine("@GET /index.html"), "@404"));
+  CHECK(starts(r.ctl.serialLine("@GET /api/log?since=999999"), "@200 {\"seq\""));
+
+  // a stored job: upload, run, pause on M0, resume, finish
+  CHECK(r.http("POST", "/api/job/begin", "square").code == 200);
+  CHECK(r.http("POST", "/api/gcode", "G0 X1").code == 409);        // no jogging during upload
+  r.http("POST", "/api/job/append", "G0 X10 Y10\nM3\nG1 X20 Y10 F480\nM0 Change to the red pen\nG1 X20 Y20\n");
+  res = r.http("POST", "/api/job/append", "G1 X10 Y20\nG1 X10 Y10\nM5\nG0 X0 Y0\n");
+  CHECK(contains(res.body, "\"lines\":9"));
+  CHECK(r.http("POST", "/api/job/start").code == 200);
+  CHECK(contains(r.status(), "\"state\":\"drawing\""));
+  CHECK(r.http("POST", "/api/gcode", "G0 X50").code == 409);       // and none while drawing
+  r.run();
+  std::string st = r.status();
+  CHECK(contains(st, "\"state\":\"paused\"") && contains(st, "\"pauseMessage\":\"Change to the red pen\""));
+  CHECK(r.hal.rotor[0] == 2000 && r.hal.rotor[1] == 1000);
+  CHECK(!r.m.penIsDown);                                           // pen lifted for the change
+  // jogging is allowed while paused; resume goes back and puts the pen down again
+  r.http("POST", "/api/gcode", "G0 X40 Y40");
+  r.run();
+  CHECK(r.hal.rotor[0] == 4000);
+  CHECK(r.http("POST", "/api/resume").code == 200);
+  r.run();
+  st = r.status();
+  CHECK(contains(st, "\"state\":\"idle\"") && contains(st, "\"done\":9") && contains(st, "\"errors\":0"));
+  CHECK(r.hal.rotor[0] == 0 && r.hal.rotor[1] == 0 && !r.m.penIsDown);
+
+  // stop in the middle of a move: position stays true, pen lifts, queue is dropped
+  r.http("POST", "/api/job/begin", "long");
+  r.http("POST", "/api/job/append", "M3\nG1 X60 Y0 F480\nG1 X60 Y60\nG1 X0 Y60\nM5\n");
+  r.http("POST", "/api/job/start");
+  for (int i = 0; i < 400; i++) { r.ctl.frontPoll(); r.ctl.backPoll(); if (r.m.penIsDown && r.ctl.machine.motion.energized) break; }
+  // interrupt from "another core" part-way through the long line
+  struct Stopper { Rig &r; long at; } stopper{r, 2500};
+  // emulate: run the move in pieces by aborting via the flag when the rotor passes 25 mm
+  // (the back loop is single-threaded here, so poke the flag from the HAL clock)
+  struct HookHal { };
+  // simplest: set the abort flag, then check behaviour on the next poll
+  r.http("POST", "/api/stop");
+  r.run();
+  st = r.status();
+  CHECK(contains(st, "\"state\":\"idle\"") && !r.m.penIsDown);
+  CHECK(near(r.m.x * 100, (double)r.hal.rotor[0], 0.001) || r.hal.rotor[0] == 0);
+  CHECK(r.http("POST", "/api/gcode", "G0 X1 Y1").code == 200);     // usable straight after
+  r.run();
+  CHECK(r.hal.rotor[0] == 100 && r.hal.rotor[1] == 100);
+
+  // real-time speed override applies without queueing
+  r.http("POST", "/api/gcode", "M220 S150");
+  CHECK(contains(r.status(), "\"override\":150"));
+  r.http("POST", "/api/gcode", "M220 S100");
+
+  // a limit hit ends the job with a clear error
+  Rig l;
+  l.ctl.cfg.endstops = 1;
+  l.m.applySettings();
+  l.hal.rotor[0] = l.hal.rotor[1] = 1000;
+  l.hal.switchAt[0] = l.hal.switchAt[1] = 0;
+  l.g("G92 X10 Y10");
+  l.http("POST", "/api/job/begin", "crash");
+  l.http("POST", "/api/job/append", "M3\nG1 X-30 Y10 F480\nG1 X40 Y40\nG1 X50 Y50\nM5\n");
+  l.http("POST", "/api/job/start");
+  l.run();
+  st = l.status();
+  CHECK(contains(st, "\"state\":\"alarm\"") && contains(st, "limit switch X hit"));
+  CHECK(l.hal.rotor[0] <= 0 && l.hal.rotor[0] > -5 && l.hal.rotor[1] == 1000);   // later lines never ran
+}
+
+static void testHttpSecurity() {
+  Rig r;
+  CHECK(r.http("POST", "/api/gcode", "G0 X5", false).code == 403);    // no X-Requested-With: cross-site form
+  CHECK(r.hal.rotor[0] == 0);
+  HttpRequest q;
+  q.method = "POST";
+  q.path = "/api/stop";
+  q.requestedWith = "plotter";
+  q.host = "192.168.4.1";
+  q.origin = "http://evil.example";
+  HttpResponse res;
+  r.ctl.handleHttp(q, res);
+  CHECK(res.code == 403);                                             // foreign Origin
+  q.origin = "http://192.168.4.1";
+  res = HttpResponse();
+  r.ctl.handleHttp(q, res);
+  CHECK(res.code == 200);
+  q.method = "GET";
+  q.path = "/api/status";
+  q.origin = "";
+  q.host = "evil.example";                                            // DNS rebinding
+  res = HttpResponse();
+  r.ctl.handleHttp(q, res);
+  CHECK(res.code == 403);
+  for (const char *h : {"penplotter.local", "192.168.1.77:80", "localhost:8176", ""}) {
+    q.host = h;
+    res = HttpResponse();
+    r.ctl.handleHttp(q, res);
+    CHECK(res.code == 200);
+  }
+  CHECK(r.http("DELETE", "/api/status").code == 405);
+  CHECK(r.http("GET", "/api/nope").code == 404);
+  CHECK(r.http("GET", "/../secret").code == 404);
+  // static files: gzip, etag, 304
+  auto page = r.http("GET", "/");
+  CHECK(page.code == 200 && page.data && page.gzip && starts(page.contentType, "text/html") && !page.etag.empty());
+  q.host = "192.168.4.1";
+  q.path = "/";
+  q.ifNoneMatch = page.etag;
+  res = HttpResponse();
+  r.ctl.handleHttp(q, res);
+  CHECK(res.code == 304 && res.data == nullptr);
+  bool csp = false;
+  for (int i = 0; i < SECURITY_HEADER_COUNT; i++)
+    if (!strcmp(SECURITY_HEADERS[i].name, "Content-Security-Policy"))
+      csp = !strstr(SECURITY_HEADERS[i].value, "unsafe") && strstr(SECURITY_HEADERS[i].value, "frame-ancestors 'none'");
+  CHECK(csp);
+
+  // settings over HTTP: validated, saved, secrets never echoed
+  r.run();
+  auto s = r.http("POST", "/api/settings", "areaW=120\nareaH=90\npenDown=85\nmaxSpeed=9999\nbogus=1\nssid=HomeNet\npass=hunter2hunter2\n");
+  CHECK(s.code == 200 && contains(s.body, "\"areaW\":120.000") && contains(s.body, "\"penDown\":85.000"));
+  CHECK(contains(s.body, "\"maxSpeed\":8.000"));                      // out of range: unchanged
+  CHECK(contains(s.body, "\"rejected\":\"maxSpeed bogus\""));
+  CHECK(contains(s.body, "\"ssid\":\"HomeNet\"") && !contains(s.body, "hunter2") && contains(s.body, "\"restartNeeded\":true"));
+  CHECK(!contains(r.http("GET", "/api/settings").body, "hunter2"));
+  CHECK(r.hal.haveSaved && !strcmp(r.hal.saved.pass, "hunter2hunter2"));
+  r.run();
+  CHECK(r.http("POST", "/api/settings", "apPass=short").code == 200 && !strcmp(r.ctl.cfg.apPass, "penplotter"));
+  r.run();
+  CHECK(r.http("POST", "/api/settings/reset").code == 200 && near(r.ctl.cfg.areaW, 80, 1e-6) && !strcmp(r.ctl.cfg.ssid, "HomeNet"));
+}
+
+int main() {
+  testMotion();
+  testGcode();
+  testArcs();
+  testHomingAndLimits();
+  testNumbers();
+  testSettings();
+  testController();
+  testHttpSecurity();
+  if (fails) printf("%d of %d checks FAILED\n", fails, checks);
+  else printf("all %d core checks passed\n", checks);
+  return fails ? 1 : 0;
+}

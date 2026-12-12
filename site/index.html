@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pen Plotter</title>
+<meta name="description" content="Control panel for the Pico 2 W pen plotter: move the pen, draw SVG files in several colours, create patterns and text, and send G-code.">
+<meta name="theme-color" content="#0b0f17">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.h-954d3168.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.h-5f95713b.png">
+<link rel="preload" href="fonts/space-grotesk.h-06408904.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.h-632812d1.css">
+<script type="module" src="app.h-662f9ab8.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM7 9l3 3-3 3M12 15h5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19l-5 1ZM14 6l4 4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5-12-7.5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-al-left" viewBox="0 0 24 24"><path d="M4 3v18"/><rect x="6" y="6" width="13" height="4" rx=".6" fill="currentColor" stroke="none"/><rect x="6" y="14" width="7" height="4" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-al-centre" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2.5"/><rect x="5" y="6" width="14" height="4" rx=".6" fill="currentColor" stroke="none"/><rect x="8.5" y="14" width="7" height="4" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-al-right" viewBox="0 0 24 24"><path d="M20 3v18"/><rect x="5" y="6" width="13" height="4" rx=".6" fill="currentColor" stroke="none"/><rect x="11" y="14" width="7" height="4" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-al-top" viewBox="0 0 24 24"><path d="M3 4h18"/><rect x="6" y="6" width="4" height="13" rx=".6" fill="currentColor" stroke="none"/><rect x="14" y="6" width="4" height="7" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-al-middle" viewBox="0 0 24 24"><path d="M3 12h18" stroke-dasharray="2 2.5"/><rect x="6" y="5" width="4" height="14" rx=".6" fill="currentColor" stroke="none"/><rect x="14" y="8.5" width="4" height="7" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-al-bottom" viewBox="0 0 24 24"><path d="M3 20h18"/><rect x="6" y="5" width="4" height="13" rx=".6" fill="currentColor" stroke="none"/><rect x="14" y="11" width="4" height="7" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-di-even" viewBox="0 0 24 24"><path d="M3 4v16M21 4v16"/><rect x="3" y="8" width="3.4" height="8" rx=".5" fill="currentColor" stroke="none"/><rect x="10.3" y="8" width="3.4" height="8" rx=".5" fill="currentColor" stroke="none" opacity=".6"/><rect x="17.6" y="8" width="3.4" height="8" rx=".5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-di-paper" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="1.5"/><rect x="3.6" y="8" width="3.2" height="8" rx=".5" fill="currentColor" stroke="none"/><rect x="10.4" y="8" width="3.2" height="8" rx=".5" fill="currentColor" stroke="none" opacity=".6"/><rect x="17.2" y="8" width="3.2" height="8" rx=".5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-di-spread" viewBox="0 0 24 24"><rect x="9" y="6" width="2.4" height="12" rx=".5" fill="currentColor" stroke="none"/><rect x="12.6" y="6" width="2.4" height="12" rx=".5" fill="currentColor" stroke="none"/><path d="M7 12H2m2.5-2.5L2 12l2.5 2.5M17 12h5m-2.5-2.5L22 12l-2.5 2.5"/></symbol>
+    <symbol id="i-di-tighten" viewBox="0 0 24 24"><rect x="9.6" y="6" width="2" height="12" rx=".5" fill="currentColor" stroke="none"/><rect x="12.4" y="6" width="2" height="12" rx=".5" fill="currentColor" stroke="none"/><path d="M2 12h5m-2.5-2.5L7 12l-2.5 2.5M22 12h-5m2.5-2.5L17 12l2.5 2.5"/></symbol>
+    <symbol id="i-di-touch" viewBox="0 0 24 24"><rect x="4" y="7" width="8" height="10" rx=".8"/><rect x="12" y="7" width="8" height="10" rx=".8"/></symbol>
+    <symbol id="i-di-overlap" viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="11" rx=".8"/><rect x="10" y="8" width="11" height="11" rx=".8"/><rect x="10" y="8" width="4" height="8" fill="currentColor" stroke="none" opacity=".45"/></symbol>
+    <symbol id="i-same-w" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="5" rx=".8"/><rect x="5" y="16" width="14" height="5" rx=".8"/><path d="M5 12h14m-2.5-2.5L19 12l-2.5 2.5M7.5 9.5 5 12l2.5 2.5"/></symbol>
+    <symbol id="i-same-h" viewBox="0 0 24 24"><rect x="3" y="5" width="5" height="14" rx=".8"/><rect x="16" y="5" width="5" height="14" rx=".8"/><path d="M12 5v14m-2.5-2.5L12 19l2.5-2.5M9.5 7.5 12 5l2.5 2.5"/></symbol>
+    <symbol id="i-centre-page" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4" stroke-width="1.4"/><rect x="9" y="9" width="6" height="6" rx=".6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9M14.5 12v5M12 14.5h5"/></symbol>
+    <symbol id="i-group" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5" stroke-dasharray="3 2.4"/><rect x="6" y="6" width="6" height="6" rx=".6" fill="currentColor" stroke="none"/><rect x="12" y="12" width="6" height="6" rx=".6" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-ungroup" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="9" height="9" rx="1" stroke-dasharray="2.4 2"/><rect x="12.5" y="12.5" width="9" height="9" rx="1" stroke-dasharray="2.4 2"/><rect x="5" y="5" width="4" height="4" rx=".4" fill="currentColor" stroke="none"/><rect x="15" y="15" width="4" height="4" rx=".4" fill="currentColor" stroke="none" opacity=".6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="8" width="11" height="13" rx="1.5"/><path d="M15 8V4.5A1.5 1.5 0 0 0 13.5 3h-8A1.5 1.5 0 0 0 4 4.5v10A1.5 1.5 0 0 0 5.5 16H9"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="1.5"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 10v7m-3-3 3 3 3-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-pen-up" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16" /></symbol>
+    <symbol id="i-pen-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-arrange" viewBox="0 0 24 24"><path d="M4 3v18M8 6h10v4H8zM8 14h6v4H8z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-dock" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM14 5v14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 21V6M12 6l-3 3M12 6l3 3M12 15l-5-3V9M12 18l5-3v-3"/><circle cx="7" cy="8" r="1.3"/><rect x="15.7" y="9.7" width="2.6" height="2.6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7v-6Z"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#panel">Skip to controls</a>
+
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" class="logo-bg"/><path class="logo-line" d="M8 22c4-10 7 4 10-6s5-6 6-3"/><circle class="logo-dot" cx="24" cy="13" r="2.4"/></svg>
+    <h1>Pen Plotter</h1>
+  </div>
+  <div class="readouts" aria-live="polite">
+    <span class="chip" id="chipState"><span class="dot" id="stateDot"></span><span id="stateText">Connecting</span></span>
+    <span class="chip mono" id="chipPos" title="Pen position in millimetres">X <b id="posX">0.0</b> Y <b id="posY">0.0</b></span>
+    <span class="chip" id="chipPen"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg><span id="penText">Up</span></span>
+  </div>
+  <nav class="toplinks" aria-label="Help and about">
+    <button class="toplink" id="helpBtn" type="button" title="Help"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
+    <button class="toplink" id="aboutBtn" type="button" title="About"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>About</span></button>
+    <a class="toplink" id="githubLink" href="#" target="_blank" rel="noopener noreferrer" title="Source code on GitHub" hidden><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><span>GitHub</span></a>
+  </nav>
+  <button class="btn danger stopbtn" id="stopBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+</header>
+
+<div class="banner" id="banner" hidden>
+  <span id="bannerText"></span>
+  <button class="btn small" id="bannerBtn" type="button" hidden></button>
+</div>
+
+<div class="app" data-tab="control" data-g="below" data-p="right">
+  <nav class="tabs" aria-label="Sections">
+    <div role="tablist" aria-orientation="horizontal" class="tablist">
+      <button role="tab" id="tab-control" aria-controls="p-control" aria-selected="true" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-move"/></svg><span>Move</span></button>
+      <button role="tab" id="tab-create" aria-controls="p-create" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg><span>Draw</span></button>
+      <button role="tab" id="tab-draw" aria-controls="p-draw" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span>Upload</span></button>
+      <button role="tab" id="tab-console" aria-controls="p-console" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-term"/></svg><span>Console</span></button>
+      <button role="tab" id="tab-library" aria-controls="p-library" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span>Library</span></button>
+      <button role="tab" id="tab-settings" aria-controls="p-settings" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
+    </div>
+  </nav>
+
+  <div class="stagecol">
+  <section class="stage" aria-label="Paper preview">
+    <div class="stagebar">
+      <span class="stagetitle" id="stageTitle">Nothing loaded</span>
+      <span class="stageinfo mono" id="stageInfo"></span>
+      <button class="iconbtn" id="undoBtn" type="button" disabled aria-label="Undo the last change to the drawing" title="Undo (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
+      <button class="iconbtn" id="redoBtn" type="button" disabled aria-label="Redo the change that was undone" title="Redo (Ctrl+Shift+Z)"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg></button>
+      <button class="btn primary small gobtn" id="goBtn" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="goLabel">Draw</span></button>
+      <button class="iconbtn" id="travelBtn" type="button" aria-pressed="false" aria-label="Show pen-up travel" title="Show pen-up travel"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+      <button class="iconbtn" id="fitBtn" type="button" aria-label="Fit paper to view" title="Fit paper to view"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button>
+    </div>
+    <div class="paperrow">
+    <div class="paperwrap" id="paperWrap">
+      <canvas id="paper" aria-label="Preview of the drawing on the paper" role="img"></canvas>
+      <button class="drop" id="drop" type="button">
+        <svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg>
+        <b>Drop an SVG, G-code or drawing file here</b>
+        <span>or tap to choose one</span>
+      </button>
+    </div>
+    <aside class="layerstrip" id="layerStrip" aria-label="Layers of the drawing" hidden>
+      <div class="layerlist" id="layerList" role="listbox" aria-label="Layers, drawn from the first to the last" aria-orientation="vertical"></div>
+      <div class="layertools" id="layerTools">
+        <button class="iconbtn" id="lyNew" type="button" aria-label="Start a new layer" title="New layer"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button class="iconbtn" id="lyUp" type="button" aria-label="Draw this layer earlier" title="Draw earlier"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
+        <button class="iconbtn" id="lyDown" type="button" aria-label="Draw this layer later" title="Draw later"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <button class="iconbtn" id="lyColor" type="button" aria-label="Change this layer's colour" title="Colour" aria-expanded="false"><span class="dot" id="lyDot"></span></button>
+        <button class="iconbtn" id="lyPause" type="button" aria-label="Add a pen change after this layer" title="Add a pen change"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
+        <button class="iconbtn" id="lyArrange" type="button" aria-label="Line up and space out the selected layers" title="Arrange" aria-expanded="false" aria-controls="arrangePanel"><svg class="ic" aria-hidden="true"><use href="#i-arrange"/></svg></button>
+        <button class="iconbtn" id="lyDel" type="button" aria-label="Delete this layer" title="Delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
+        <div class="swatches lyswatches" id="lySwatches" role="radiogroup" aria-label="Layer colour" hidden></div>
+      </div>
+    </aside>
+    </div>
+    <div class="leds" id="leds" role="group" aria-label="The lights on the plotter, as they are now">
+      <span class="ledgroup"><b class="tipme" tabindex="0" data-name="X motor driver board" data-tip="The four red lights on the board that drives the X motor (left and right).&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool.">X</b><span class="ledone tipme" tabindex="0" data-name="X motor, light A" data-tip="Coil 1 of the X motor (driver input IN1, Pico pin GP10): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledXA"></i><span>A</span></span><span class="ledone tipme" tabindex="0" data-name="X motor, light B" data-tip="Coil 2 of the X motor (driver input IN2, Pico pin GP11): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledXB"></i><span>B</span></span><span class="ledone tipme" tabindex="0" data-name="X motor, light C" data-tip="Coil 3 of the X motor (driver input IN3, Pico pin GP12): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledXC"></i><span>C</span></span><span class="ledone tipme" tabindex="0" data-name="X motor, light D" data-tip="Coil 4 of the X motor (driver input IN4, Pico pin GP13): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledXD"></i><span>D</span></span></span>
+      <span class="ledgroup"><b class="tipme" tabindex="0" data-name="Y motor driver board" data-tip="The four red lights on the board that drives the Y motor (up and down the page).&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool.">Y</b><span class="ledone tipme" tabindex="0" data-name="Y motor, light A" data-tip="Coil 1 of the Y motor (driver input IN1, Pico pin GP21): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledYA"></i><span>A</span></span><span class="ledone tipme" tabindex="0" data-name="Y motor, light B" data-tip="Coil 2 of the Y motor (driver input IN2, Pico pin GP20): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledYB"></i><span>B</span></span><span class="ledone tipme" tabindex="0" data-name="Y motor, light C" data-tip="Coil 3 of the Y motor (driver input IN3, Pico pin GP19): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledYC"></i><span>C</span></span><span class="ledone tipme" tabindex="0" data-name="Y motor, light D" data-tip="Coil 4 of the Y motor (driver input IN4, Pico pin GP18): lit while that coil is switched on.&#10;The motor turns by switching its four coils on in order: A, A+B, B, B+C, C, C+D, D, D+A. The lights chase one way for one direction and the other way for the other. All four dark means the motor is resting to stay cool."><i class="led" id="ledYD"></i><span>D</span></span></span>
+      <span class="ledgroup"><span class="ledone tipme" tabindex="0" data-name="Pen" data-tip="Lit while the pen is down on the paper."><i class="led pen" id="ledPen"></i><span>Pen</span></span></span>
+      <span class="ledgroup"><span class="ledone tipme" tabindex="0" data-name="Status light" data-tip="The light on the Pico itself, flashing here the way it is flashing there.&#10;Steady: a phone or computer is connected.&#10;Slow flash: on your Wi-Fi, waiting for someone.&#10;CQ in Morse (dah-di-dah-dit, dah-dah-di-dah): running its own PenPlotter network, waiting for someone.&#10;Fast flash: talking (a command, file or page is being sent), or joining your Wi-Fi.&#10;SOS: a problem; or, three times after power-on, it could not join your Wi-Fi.&#10;Dark for 3 seconds: about to change network."><i class="led stat" id="ledStatus"></i><span>Light</span></span><span class="ledtext" id="ledStatusText"></span></span>
+    </div>
+    <div class="jobbar" id="jobBar" hidden>
+      <div class="jobtop">
+        <b id="jobName">Drawing</b>
+        <span class="mono" id="jobPct">0%</span>
+        <span class="jobtime mono" id="jobTime"></span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Drawing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="jobProg"><i id="jobFill"></i></div>
+      <div class="jobmsg" id="jobMsg" hidden></div>
+      <div class="row">
+        <button class="btn" id="pauseBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button>
+        <button class="btn primary" id="resumeBtn" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Continue</span></button>
+        <button class="btn danger" id="cancelBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg><span>Stop</span></button>
+      </div>
+    </div>
+  </section>
+  <section class="follow idle" id="follow" aria-label="Follow along, line by line">
+    <div class="followhead">
+      <button class="iconbtn" id="followToggle" type="button" aria-expanded="false" aria-controls="followBody" aria-label="Show the line-by-line view"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <span class="followstate" id="followState">Idle</span>
+      <span class="followcount mono" id="followCount"></span>
+      <button class="btn small" id="followLive" type="button" hidden>Back to live</button>
+      <button class="iconbtn" id="followPrev" type="button" aria-label="Previous line" title="Previous line"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+      <button class="iconbtn" id="followPlay" type="button" aria-label="Play through the lines" title="Play through the lines"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
+      <button class="iconbtn" id="followNext" type="button" aria-label="Next line" title="Next line"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+      <button class="iconbtn dockbtn" id="dockG" type="button" aria-label="Move the line-by-line view to the side" title="Move to the side"><svg class="ic" aria-hidden="true"><use href="#i-dock"/></svg></button>
+    </div>
+    <input class="scrub" type="range" id="followScrub" min="1" max="1" step="1" value="1" aria-label="Line of the drawing">
+    <div class="follownow">
+      <div class="mono followline" id="followLine"></div>
+      <p id="followSum"></p>
+    </div>
+    <div class="followbody" id="followBody" hidden>
+      <ol class="followlist mono" id="followList" aria-label="The lines around this one"></ol>
+      <div class="followwhy" id="followWhy" tabindex="0" role="group" aria-label="This line, piece by piece"></div>
+    </div>
+  </section>
+  </div>
+
+  <aside class="grips" aria-label="Window size handles">
+  <div class="grip" id="gripG" role="separator" aria-label="Resize the line-by-line view" tabindex="0" aria-valuemin="150" aria-valuemax="1200" aria-valuenow="300"></div>
+  <div class="grip" id="gripP" role="separator" aria-label="Resize the controls" tabindex="0" aria-valuemin="140" aria-valuemax="900" aria-valuenow="440"></div>
+  </aside>
+  <main class="panel" id="panel">
+    <div class="panelbar"><button class="btn small ghost dockbtn" id="dockP" type="button"><svg class="ic" aria-hidden="true"><use href="#i-dock"/></svg><span id="dockPLabel">Controls below the paper</span></button></div>
+    <div class="arrange" id="arrangePanel" role="group" aria-label="Arrange the selected layers" hidden>
+      <div class="arrhead"><b>Arrange</b><span class="hint" id="arrCount"></span><span class="arrnote">Ctrl-click or Shift-click layers to select several. Point at a button to try it; click to keep it.</span><button class="iconbtn" id="arrClose" type="button" aria-label="Close the arrange panel"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="arrline"><div class="arrrow"><span class="lab" id="arrToLab">Line up with</span>
+        <div class="seg" role="radiogroup" aria-labelledby="arrToLab" id="arrTo">
+          <button type="button" role="radio" aria-checked="true" data-to="selection">each other</button>
+          <button type="button" role="radio" aria-checked="false" data-to="paper">the paper</button>
+        </div></div>
+      <div class="arrgrid" id="arrAlign">
+        <button type="button" class="btn small" data-al="left"><svg class="ic" aria-hidden="true"><use href="#i-al-left"/></svg><span>Left</span></button><button type="button" class="btn small" data-al="centre"><svg class="ic" aria-hidden="true"><use href="#i-al-centre"/></svg><span>Centre</span></button><button type="button" class="btn small" data-al="right"><svg class="ic" aria-hidden="true"><use href="#i-al-right"/></svg><span>Right</span></button>
+        <button type="button" class="btn small" data-al="top"><svg class="ic" aria-hidden="true"><use href="#i-al-top"/></svg><span>Top</span></button><button type="button" class="btn small" data-al="middle"><svg class="ic" aria-hidden="true"><use href="#i-al-middle"/></svg><span>Middle</span></button><button type="button" class="btn small" data-al="bottom"><svg class="ic" aria-hidden="true"><use href="#i-al-bottom"/></svg><span>Bottom</span></button>
+      </div></div>
+      <div class="arrline"><div class="arrrow"><span class="lab" id="arrAxLab">Space out</span>
+        <div class="seg" role="radiogroup" aria-labelledby="arrAxLab" id="arrAxis">
+          <button type="button" role="radio" aria-checked="true" data-axis="x">across</button>
+          <button type="button" role="radio" aria-checked="false" data-axis="y">up and down</button>
+        </div></div>
+      <div class="arrgrid" id="arrDist">
+        <button type="button" class="btn small" data-di="even" title="Equal gaps, keeping the two outer layers where they are"><svg class="ic" aria-hidden="true"><use href="#i-di-even"/></svg><span>Evenly</span></button>
+        <button type="button" class="btn small" data-di="paper" title="Equal gaps from one edge of the paper to the other"><svg class="ic" aria-hidden="true"><use href="#i-di-paper"/></svg><span>Fill the paper</span></button>
+        <button type="button" class="btn small" data-di="spread" title="3 mm more between each"><svg class="ic" aria-hidden="true"><use href="#i-di-spread"/></svg><span>Spread out</span></button>
+        <button type="button" class="btn small" data-di="tighten" title="3 mm less between each"><svg class="ic" aria-hidden="true"><use href="#i-di-tighten"/></svg><span>Pull together</span></button>
+        <button type="button" class="btn small" data-di="touch" title="Edge to edge, no gap"><svg class="ic" aria-hidden="true"><use href="#i-di-touch"/></svg><span>Touching</span></button>
+        <button type="button" class="btn small" data-di="overlap" title="Each one a quarter over the next"><svg class="ic" aria-hidden="true"><use href="#i-di-overlap"/></svg><span>Overlap</span></button>
+      </div></div>
+      <div class="arrgrid" id="arrMore">
+        <button type="button" class="btn small" id="arrSameW"><svg class="ic" aria-hidden="true"><use href="#i-same-w"/></svg><span>Same width</span></button><button type="button" class="btn small" id="arrSameH"><svg class="ic" aria-hidden="true"><use href="#i-same-h"/></svg><span>Same height</span></button>
+        <button type="button" class="btn small" id="arrCentre"><svg class="ic" aria-hidden="true"><use href="#i-centre-page"/></svg><span>Centre on paper</span></button><button type="button" class="btn small" id="arrDup"><svg class="ic" aria-hidden="true"><use href="#i-duplicate"/></svg><span>Duplicate</span></button>
+        <button type="button" class="btn small" id="arrGroup" title="Ctrl+G: treat the selected layers as one"><svg class="ic" aria-hidden="true"><use href="#i-group"/></svg><span>Group</span></button><button type="button" class="btn small" id="arrUngroup" title="Ctrl+Shift+G: open the group one level"><svg class="ic" aria-hidden="true"><use href="#i-ungroup"/></svg><span>Ungroup</span></button>
+        <button type="button" class="btn small" id="arrCopy" title="Ctrl+C"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button><button type="button" class="btn small" id="arrPaste" title="Ctrl+V: goes below the selected layer"><svg class="ic" aria-hidden="true"><use href="#i-paste"/></svg><span>Paste below</span></button>
+      </div>
+    </div>
+    <!-- ================= CONTROL ================= -->
+    <div role="tabpanel" id="p-control" aria-labelledby="tab-control" class="pane">
+      <div class="card c-move">
+        <div class="cardhead"><h2>Move the pen</h2><span class="hint" id="jogHint">Arrow keys work too</span></div>
+        <div class="seg" role="radiogroup" aria-label="Step size" id="stepSeg">
+          <button type="button" role="radio" aria-checked="false" data-step="0.1">0.1</button>
+          <button type="button" role="radio" aria-checked="false" data-step="1">1</button>
+          <button type="button" role="radio" aria-checked="true" data-step="5">5</button>
+          <button type="button" role="radio" aria-checked="false" data-step="25">25</button>
+          <span class="segunit">mm</span>
+        </div>
+        <div class="dpad" id="dpad">
+          <button type="button" class="jog up" data-dx="0" data-dy="1" aria-label="Move up (Y plus)"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button type="button" class="jog left" data-dx="-1" data-dy="0" aria-label="Move left (X minus)"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+          <button type="button" class="jog mid" id="goHome" aria-label="Go to home"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></button>
+          <button type="button" class="jog right" data-dx="1" data-dy="0" aria-label="Move right (X plus)"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+          <button type="button" class="jog down" data-dx="0" data-dy="-1" aria-label="Move down (Y minus)"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+        </div>
+        <div class="row">
+          <button class="btn" id="penUpBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pen-up"/></svg><span>Pen up</span></button>
+          <button class="btn" id="penDownBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pen-down"/></svg><span>Pen down</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardhead"><h2>Home</h2><span class="pillrow" id="switchPills" hidden><span class="pill" id="swX">X</span><span class="pill" id="swY">Y</span></span></div>
+        <div class="row">
+          <button class="btn primary" id="setHomeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Set home here</span></button>
+          <button class="btn" id="homeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span id="homeBtnLabel">Find home</span></button>
+        </div>
+        <p class="note" id="homeNote">Home is the bottom-left corner of the drawing. Move the pen there, then press <b>Set home here</b>.</p>
+        <form class="goto" id="gotoForm">
+          <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" value="0"></label>
+          <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" value="0"></label>
+          <button class="btn" type="submit">Go</button>
+        </form>
+        <label class="switch"><input type="checkbox" id="tapMove"><span class="track"></span><span>Tap the paper to move there</span></label>
+        <div class="row">
+          <button class="btn ghost" id="motorsOffBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg><span>Motors off</span></button>
+          <button class="btn ghost" id="clearAlarmBtn" type="button" hidden>Clear alarm</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardhead"><h2>Live adjust</h2></div>
+        <label class="slider">Speed <output id="ovrOut" class="mono">100%</output>
+          <input type="range" id="ovr" min="10" max="200" step="5" value="100"></label>
+        <label class="slider">Pen angle <output id="angOut" class="mono">60&deg;</output>
+          <input type="range" id="ang" min="0" max="180" step="1" value="60"></label>
+        <div class="row">
+          <button class="btn small" id="angUp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pen-up"/></svg><span>Save as pen up</span></button>
+          <button class="btn small" id="angDown" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pen-down"/></svg><span>Save as pen down</span></button>
+        </div>
+      </div>
+      <details class="card guide" id="guide" open>
+        <summary><h2>How to use it</h2><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <ol>
+          <li><b>Paper and pen.</b> Tape the paper down and fit the pen so its tip clears the paper by a couple of millimetres when it is up.</li>
+          <li><b>Set home.</b> Use the arrows to bring the pen to the bottom-left corner of the paper, a few millimetres clear of both end stops, then press <b>Set home here</b>. With limit switches fitted, press <b>Find home</b> instead.</li>
+          <li><b>Pick something to draw.</b> <b>Draw</b> makes lettering, sketches, patterns and photo tracings. <b>Upload</b> takes an SVG or G-code file. <b>Library</b> has ready-made demos.</li>
+          <li><b>Check the preview.</b> It shows exactly what will be drawn, in each pen's colour. Change the size, position and the settings for each colour.</li>
+          <li><b>Start drawing.</b> The drawing is copied to the plotter first, so you can close this page or let your phone sleep. When it asks for a new pen, swap it and press <b>Continue</b>.</li>
+        </ol>
+        <h3>Good to know</h3>
+        <ul>
+          <li><b>Stop</b> (top right) halts at once and lifts the pen. The position stays correct.</li>
+          <li>Without limit switches the plotter cannot feel its end stops. If a move runs into one, the motor skips and the position is lost: go back to the corner and set home again.</li>
+          <li><b>The light</b> on the plotter: steady means a phone or computer is connected, Morse <b>CQ</b> (&ndash;&middot;&ndash;&middot; &ndash;&ndash;&middot;&ndash;) means it is running its own network and waiting for you, a slow flash means it is on your Wi-Fi and waiting, a fast flash means it is being sent something, and <b>SOS</b> (&middot;&middot;&middot; &ndash;&ndash;&ndash; &middot;&middot;&middot;) means a problem: open this page to see what.</li>
+          <li>The motors switch off after a few seconds idle to stay cool. The gears hold the position.</li>
+          <li>If lines come out the wrong length, draw the <b>50 mm square</b> from Draw and enter what you measure under Settings, Calibration.</li>
+          <li>If the pen skips or presses too hard, try the <b>Pen pressure</b> test in Draw, or move the pen-angle slider below and save the angle that works.</li>
+          <li>Each colour in a drawing is one pen, with its own speed, pen angle, number of passes and fill style.</li>
+          <li><b>Console</b> sends G-code directly and lists every command the plotter understands.</li>
+        </ul>
+        <h3>Limit switches (optional)</h3>
+        <p class="note">One switch per axis, at the home end. Wire the X switch between <b>GP2</b> and ground, the Y switch between <b>GP3</b> and ground, then switch them on under Settings, Limit switches.</p>
+      </details>
+    </div>
+
+    <!-- ================= DRAW ================= -->
+    <div role="tabpanel" id="p-draw" aria-labelledby="tab-draw" class="pane" hidden>
+      <div class="card">
+        <input type="file" id="file" accept=".svg,.gcode,.nc,.gc,.ngc,.txt,.json,image/svg+xml,application/json" class="visually-hidden" tabindex="-1" aria-label="Choose a drawing file">
+        <div class="row">
+          <button class="btn ghost small" id="openFile" type="button"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span>Open a file</span></button>
+          <button class="btn ghost small" id="openDemos" type="button"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span>Browse demo drawings</span></button>
+          <button class="btn ghost small" id="openCreate" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg><span>Make something new</span></button>
+        </div>
+      </div>
+
+      <div id="docArea" hidden>
+        <div class="card">
+          <div class="cardhead"><h2 id="docName">Drawing</h2><button class="iconbtn" id="closeDoc" type="button" aria-label="Close this drawing"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+          <div class="stats" id="docStats"></div>
+          <div class="row">
+            <button class="btn primary grow" id="startBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Start drawing</span></button>
+            <button class="btn" id="saveBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button>
+            <button class="btn ghost" id="newBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-page"/></svg><span>New</span></button>
+          </div>
+          <p class="note" id="docNote"></p>
+        </div>
+
+        <div class="card" id="placeCard">
+          <div class="cardhead"><h2>Size and position</h2></div>
+          <p class="note" id="placeNote" hidden>This layer was placed by hand. Drag it on the paper, or use Size or Margin to fit it to the paper again.</p>
+          <label class="slider">Size <output id="sizeOut" class="mono">100%</output>
+            <input type="range" id="size" min="5" max="100" step="1" value="100"></label>
+          <div class="fieldrow">
+            <div class="field"><span class="lab" id="rotLab">Rotate</span>
+              <div class="seg" role="radiogroup" aria-labelledby="rotLab" id="rotSeg">
+                <button type="button" role="radio" aria-checked="true" data-rot="0">0&deg;</button>
+                <button type="button" role="radio" aria-checked="false" data-rot="90">90&deg;</button>
+                <button type="button" role="radio" aria-checked="false" data-rot="180">180&deg;</button>
+                <button type="button" role="radio" aria-checked="false" data-rot="270">270&deg;</button>
+              </div>
+            </div>
+            <div class="field"><span class="lab" id="alignLab">Position</span>
+              <div class="aligngrid" role="radiogroup" aria-labelledby="alignLab" id="alignGrid"></div>
+            </div>
+          </div>
+          <div class="fieldrow">
+            <label class="switch"><input type="checkbox" id="mirX"><span class="track"></span><span>Mirror left-right</span></label>
+            <label class="switch"><input type="checkbox" id="mirY"><span class="track"></span><span>Mirror top-bottom</span></label>
+          </div>
+          <div class="fieldrow">
+            <label class="num">Margin <span class="unit">mm</span><input type="number" id="margin" min="0" max="50" step="1" value="3" inputmode="decimal"></label>
+            <label class="num">Join gaps under <span class="unit">mm</span><input type="number" id="joinTol" min="0" max="5" step="0.1" value="0.3" inputmode="decimal"></label>
+          </div>
+          <label class="switch"><input type="checkbox" id="optimize" checked><span class="track"></span><span>Shortest pen-up travel</span></label>
+        </div>
+
+        <div class="card" id="layersCard">
+          <div class="cardhead"><h2>Colours</h2><span class="hint">One pen per colour</span></div>
+          <div id="layers"></div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <button class="btn ghost" id="shareBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Share the drawing (all layers)</span></button>
+            <button class="btn ghost" id="exportBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Export G-code</span></button>
+            <button class="btn ghost" id="frameBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg><span>Trace the outline box</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= CREATE ================= -->
+    <div role="tabpanel" id="p-create" aria-labelledby="tab-create" class="pane" hidden>
+      <div class="card">
+        <div class="cardhead"><h2>Make a drawing</h2></div>
+        <div class="toolgrid" id="toolGrid" role="radiogroup" aria-label="What to make"></div>
+      </div>
+      <div class="card" id="toolCard">
+        <div class="cardhead"><h2 id="toolTitle">Pattern</h2><button class="btn small ghost" id="toolRandom" type="button"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span>Surprise me</span></button></div>
+        <div id="toolForm"></div>
+        <div id="sketchWrap" hidden>
+          <div class="swatches" id="sketchColors" role="radiogroup" aria-label="Sketch colour"></div>
+          <div class="row"><button class="btn small" id="sketchUndo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button><button class="btn small" id="sketchClear" type="button"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear</span></button></div>
+        </div>
+        <div id="photoWrap" hidden>
+          <button class="drop" id="photoDrop" type="button"><svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg><b>Choose a photo or picture</b><span>It stays on this device</span></button>
+          <input type="file" id="photoFile" accept="image/*" class="visually-hidden" tabindex="-1" aria-label="Choose a picture">
+        </div>
+        <div class="row">
+          <button class="btn" id="toolNew" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New layer</span></button>
+          <button class="btn primary grow" id="toolUse" type="button"><span>Next: colours, size and start</span><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+        </div>
+        <p class="note" id="toolNote"></p>
+      </div>
+    </div>
+
+    <!-- ================= CONSOLE ================= -->
+    <div role="tabpanel" id="p-console" aria-labelledby="tab-console" class="pane" hidden>
+      <div class="card">
+        <div class="cardhead"><h2>G-code console</h2><button class="btn small ghost" id="logClear" type="button">Clear</button></div>
+        <div class="log mono" id="log" role="log" aria-label="Plotter replies" tabindex="0"></div>
+        <form class="cmd" id="cmdForm">
+          <label class="visually-hidden" for="cmd">G-code command</label>
+          <input id="cmd" class="mono" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="G0 X10 Y10" enterkeyhint="send">
+          <button class="iconbtn" id="cmdKeep" type="button" aria-label="Keep this command as a snippet" title="Keep this command as a snippet"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg></button>
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+        <div class="chips" id="quick"></div>
+      </div>
+      <div class="card">
+        <div class="cardhead"><h2>My snippets</h2><button class="btn small ghost" id="macroAdd" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button></div>
+        <div class="chips" id="macros"></div>
+        <p class="note">Tap a snippet to run it; the pencil edits it. Snippets are kept on this device.</p>
+        <div class="row">
+          <button class="btn small ghost" id="snipExport" type="button">Export</button>
+          <button class="btn small ghost" id="snipImport" type="button">Import</button>
+        </div>
+        <input type="file" id="snipFile" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-label="Import snippets from a file">
+      </div>
+      <div class="card">
+        <div class="cardhead"><h2>Cheat sheet</h2><button class="btn small ghost" id="cheatPrint" type="button"><svg class="ic" aria-hidden="true"><use href="#i-print"/></svg><span>Print</span></button></div>
+        <label class="visually-hidden" for="refSearch">Search the cheat sheet</label>
+        <input id="refSearch" type="search" placeholder="Search commands and recipes" autocomplete="off">
+        <div class="ref" id="ref"></div>
+      </div>
+    </div>
+
+    <!-- ================= LIBRARY ================= -->
+    <div role="tabpanel" id="p-library" aria-labelledby="tab-library" class="pane" hidden>
+      <div class="card">
+        <div class="cardhead"><h2>My drawings</h2><button class="btn small ghost" id="importProj" type="button">Import</button></div>
+        <input type="file" id="projFile" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-label="Import a saved drawing">
+        <div class="gallery" id="projects"></div>
+        <p class="note" id="projNote">Drawings you save are kept on this phone or computer, with their colour and pen settings.</p>
+      </div>
+      <div class="card">
+        <div class="cardhead"><h2>Demo drawings</h2></div>
+        <div class="gallery" id="demos"></div>
+      </div>
+    </div>
+
+    <!-- ================= SETTINGS ================= -->
+    <div role="tabpanel" id="p-settings" aria-labelledby="tab-settings" class="pane" hidden>
+      <div id="settingsForm"></div>
+      <div class="card">
+        <div class="cardhead"><h2>This device</h2></div>
+        <div class="fieldrow">
+          <div class="field"><span class="lab" id="themeLab">Appearance</span>
+            <div class="seg" role="radiogroup" aria-labelledby="themeLab" id="themeSeg">
+              <button type="button" role="radio" aria-checked="true" data-theme="dark">Dark</button>
+              <button type="button" role="radio" aria-checked="false" data-theme="light">Light</button>
+              <button type="button" role="radio" aria-checked="false" data-theme="auto">Auto</button>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn ghost" id="usbBtn" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-usb"/></svg><span>Connect by USB</span></button>
+          <button class="btn ghost" id="backupBtn" type="button">Back up settings</button>
+          <button class="btn ghost" id="copyLink" type="button">Copy a link to this view</button>
+          <a class="btn ghost" id="sourceLink" href="penplotter-source.tar.gz" download>Download the source code</a>
+          <button class="btn ghost" id="restoreBtn" type="button">Restore</button>
+        </div>
+        <input type="file" id="restoreFile" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-label="Restore settings from a file">
+        <p class="note" id="aboutNote"></p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<dialog id="dlg" class="dlg" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="row end" id="dlgBtns"></div></dialog>
+<div id="svghost" class="svghost" aria-hidden="true"></div>
+<div id="printArea" class="printarea"></div>
+<noscript><p class="noscript">This control panel needs JavaScript.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M30 62 L30 58 L34 58 L38 58 L42 58 L46 58 L46 62 L42 62" stroke="#2a9d4b" fill="none"/>
+<circle cx="30" cy="62" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="30" cy="62" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="42" cy="62" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="42" cy="62" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M38 14 L38 10 L42 10 L46 10 L50 10 L54 10 L58 10 L58 14 L62 14 L66 14 L70 14" stroke="#2a9d4b" fill="none"/>
+<circle cx="38" cy="14" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="38" cy="14" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="70" cy="14" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="70" cy="14" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M70 38 L70 42 L66 42 L62 42 L58 42 L54 42 L54 46 L50 46" stroke="#2a9d4b" fill="none"/>
+<circle cx="70" cy="38" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="70" cy="38" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="50" cy="46" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="50" cy="46" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M74 58 L70 58 L70 54 L74 54 L74 58 L74 62 L74 66 L70 66 L66 66 L62 66 L62 62 L62 58" stroke="#2a9d4b" fill="none"/>
+<circle cx="74" cy="58" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="74" cy="58" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="62" cy="58" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="62" cy="58" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M30 62 L26 62 L22 62 L18 62 L14 62 L10 62 L6 62" stroke="#2a9d4b" fill="none"/>
+<circle cx="30" cy="62" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="30" cy="62" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="6" cy="62" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="6" cy="62" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M82 10 L78 10 L74 10 L70 10 L70 6" stroke="#2a9d4b" fill="none"/>
+<circle cx="82" cy="10" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="82" cy="10" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="70" cy="6" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="70" cy="6" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M46 14 L42 14 L38 14 L34 14 L34 10 L34 6" stroke="#2a9d4b" fill="none"/>
+<circle cx="46" cy="14" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="46" cy="14" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="34" cy="6" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="34" cy="6" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M42 26 L42 22 L42 18" stroke="#2a9d4b" fill="none"/>
+<circle cx="42" cy="26" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="42" cy="26" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="42" cy="18" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="42" cy="18" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M26 54 L26 50 L26 46 L26 42 L26 38 L22 38 L18 38 L18 34 L22 34 L26 34 L30 34 L34 34" stroke="#2a9d4b" fill="none"/>
+<circle cx="26" cy="54" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="26" cy="54" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="34" cy="34" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="34" cy="34" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M26 26 L26 30 L22 30 L18 30 L18 26 L18 22" stroke="#2a9d4b" fill="none"/>
+<circle cx="26" cy="26" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="26" cy="26" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="18" cy="22" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="18" cy="22" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M78 50 L78 46 L78 42 L82 42 L82 46 L82 50 L82 54 L82 58 L86 58 L90 58 L94 58" stroke="#2a9d4b" fill="none"/>
+<circle cx="78" cy="50" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="78" cy="50" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="94" cy="58" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="94" cy="58" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M82 30 L82 34 L82 38" stroke="#2a9d4b" fill="none"/>
+<circle cx="82" cy="30" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="82" cy="30" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="82" cy="38" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="82" cy="38" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M46 74 L46 70 L50 70 L54 70 L58 70 L62 70" stroke="#2a9d4b" fill="none"/>
+<circle cx="46" cy="74" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="46" cy="74" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="62" cy="70" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="62" cy="70" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M74 78 L74 82 L74 86 L78 86 L82 86 L86 86" stroke="#2a9d4b" fill="none"/>
+<circle cx="74" cy="78" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="74" cy="78" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="86" cy="86" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="86" cy="86" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M22 18 L26 18 L30 18 L34 18 L38 18" stroke="#2a9d4b" fill="none"/>
+<circle cx="22" cy="18" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="22" cy="18" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="38" cy="18" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="38" cy="18" r="1.5" stroke="#f2b705" fill="none"/>
+<path d="M58 18 L54 18 L54 22 L54 26 L54 30" stroke="#2a9d4b" fill="none"/>
+<circle cx="58" cy="18" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="58" cy="18" r="1.5" stroke="#f2b705" fill="none"/>
+<circle cx="54" cy="30" r="1.5" stroke="none" fill="#f2b705"/>
+<circle cx="54" cy="30" r="1.5" stroke="#f2b705" fill="none"/>
+<rect x="38" y="40" width="24" height="20" rx="1" stroke="#111111" fill="none"/>
+<path d="M40 40 L40 36" stroke="#111111" fill="none"/>
+<path d="M40 60 L40 64" stroke="#111111" fill="none"/>
+<path d="M44 40 L44 36" stroke="#111111" fill="none"/>
+<path d="M44 60 L44 64" stroke="#111111" fill="none"/>
+<path d="M48 40 L48 36" stroke="#111111" fill="none"/>
+<path d="M48 60 L48 64" stroke="#111111" fill="none"/>
+<path d="M52 40 L52 36" stroke="#111111" fill="none"/>
+<path d="M52 60 L52 64" stroke="#111111" fill="none"/>
+<path d="M56 40 L56 36" stroke="#111111" fill="none"/>
+<path d="M56 60 L56 64" stroke="#111111" fill="none"/>
+<path d="M60 40 L60 36" stroke="#111111" fill="none"/>
+<path d="M60 60 L60 64" stroke="#111111" fill="none"/>
+<circle cx="42" cy="44" r="1.2" stroke="#111111" fill="none"/>
+<rect x="3" y="3" width="94" height="94" rx="3" stroke="#2a9d4b" fill="none"/>
+</svg>

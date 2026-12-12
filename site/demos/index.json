@@ -1,0 +1,112 @@
+[
+{
+"file": "smiley.svg",
+"name": "Smiley",
+"note": "2 colours"
+},
+{
+"file": "rocket.svg",
+"name": "Rocket",
+"note": "4 colours"
+},
+{
+"file": "sailboat.svg",
+"name": "Sailboat",
+"note": "6 colours"
+},
+{
+"file": "robot.svg",
+"name": "Robot",
+"note": "3 colours, filled eyes"
+},
+{
+"file": "house-and-tree.svg",
+"name": "House and tree",
+"note": "6 colours"
+},
+{
+"file": "butterfly.svg",
+"name": "Butterfly",
+"note": "3 colours"
+},
+{
+"file": "mandala.svg",
+"name": "Mandala",
+"note": "3 colours"
+},
+{
+"file": "spirograph.svg",
+"name": "Spirograph",
+"note": "2 colours"
+},
+{
+"file": "five-rings.svg",
+"name": "Five rings",
+"note": "5 colours"
+},
+{
+"file": "rainbow.svg",
+"name": "Rainbow",
+"note": "7 colours"
+},
+{
+"file": "mountains.svg",
+"name": "Mountains",
+"note": "1 colour"
+},
+{
+"file": "city-at-night.svg",
+"name": "City at night",
+"note": "3 colours, filled windows"
+},
+{
+"file": "flowers.svg",
+"name": "Flowers",
+"note": "4 colours"
+},
+{
+"file": "maze.svg",
+"name": "Maze",
+"note": "3 colours"
+},
+{
+"file": "hilbert-curve.svg",
+"name": "Hilbert curve",
+"note": "1 colour"
+},
+{
+"file": "fish.svg",
+"name": "Fish",
+"note": "3 colours"
+},
+{
+"file": "solar-system.svg",
+"name": "Solar system",
+"note": "6 colours, filled planets"
+},
+{
+"file": "snowflakes.svg",
+"name": "Snowflakes",
+"note": "1 colour"
+},
+{
+"file": "circuit-board.svg",
+"name": "Circuit board",
+"note": "3 colours, filled pads"
+},
+{
+"file": "contour-map.svg",
+"name": "Contour map",
+"note": "2 colours"
+},
+{
+"file": "compass-rose.svg",
+"name": "Compass rose",
+"note": "2 colours"
+},
+{
+"file": "guilloche.svg",
+"name": "Guilloche",
+"note": "2 colours"
+}
+]

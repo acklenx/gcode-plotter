@@ -1,0 +1,23 @@
+# Pen plotter on a Raspberry Pi Zero 2 W.
+# Pin numbers are BCM GPIO numbers (not physical header positions).
+
+[x]
+pins = [17, 27, 22, 23]   # ULN2003 IN1, IN2, IN3, IN4
+invert = false            # true if +X moves the wrong way
+
+[y]
+pins = [5, 6, 13, 19]     # ULN2003 IN1, IN2, IN3, IN4
+invert = false
+
+[pen]
+pin = 18                  # servo signal; 18 can use hardware PWM
+up = 80                   # servo angle, pen lifted
+down = 95                 # servo angle, pen on paper
+driver = "auto"           # auto | pwm | lgpio
+
+[motion]
+steps_per_mm = 100        # half-steps per mm; calibrate (see README)
+max_speed = 800           # half-steps per second
+start_speed = 200         # speed a move may start/stop at without ramping
+accel = 1000              # half-steps per second^2
+idle_release = 5          # seconds idle before coils switch off; 0 = hold

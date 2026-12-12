@@ -1,0 +1,268 @@
+// The live paper view: drawing area, grid, the planned strokes in their pen
+// colours, progress, and the pen itself.
+export class Paper {
+  constructor(canvas, wrap) {
+    this.cv = canvas;
+    this.wrap = wrap;
+    this.ctx = canvas.getContext("2d");
+    this.area = {w: 80, h: 80};
+    this.plan = null;
+    this.pen = null;            // {x, y, down}
+    this.progress = null;       // drawn distance in mm, or null
+    this.showTravel = false;
+    this.onTap = null;
+    this.tapMode = false;
+    this.ghost = null;          // {x0,y0,x1,y1} bounding box hint
+    this.sketch = null;         // {down(x,y), move(x,y), up()}: set while the paper is being drawn on by hand
+    this.live = null;           // {color, pts}: the stroke being drawn right now
+    this.sketchOwner = null;    // () => id of the sketch layer being drawn: its handles stay out of the pen's way
+    this.picker = null;         // {down(x,y,tol,grab) -> bool, move(x,y), up()}: selects, moves and resizes layers
+    this.pick = false;          // the picker is listening (Draw and Upload screens)
+    this.selMore = [];          // boxes of the other selected layers
+    this.selBox = null;         // {x0,y0,x1,y1,move,resize}: box round the selected layer
+    this.dragT = null;          // {id,s,ax,ay,dx,dy}: the selected layer as it is being dragged
+    this.dirty = true;
+    new ResizeObserver(() => this.resize()).observe(wrap);
+    const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left - this.ox) / this.k, (this.oy - (e.clientY - r.top)) / this.k]; };
+    const inside = ([x, y]) => x >= 0 && y >= 0 && x <= this.area.w && y <= this.area.h;
+    const clampTo = ([x, y]) => [Math.min(this.area.w, Math.max(0, x)), Math.min(this.area.h, Math.max(0, y))];
+    let drawing = false, picking = false;
+    const grabPx = e => (e.pointerType === "touch" ? 22 : 11);
+    // a corner handle of the selected layer wins over everything else, so a layer can always be resized
+    const onHandle = (p, e) => { const b = this.selBox, g = grabPx(e) / this.k; return !!(b && b.resize && [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].some(c => Math.hypot(p[0] - c[0], p[1] - c[1]) <= g)); };
+    canvas.addEventListener("pointerdown", e => {
+      const p = at(e);
+      if (this.pick && this.picker && !this.tapMode && (!this.sketch || (!this.ownSketch() && onHandle(p, e)))) {
+        if (this.picker.down(p[0], p[1], (e.pointerType === "touch" ? 14 : 7) / this.k, grabPx(e) / this.k, e.ctrlKey || e.metaKey || e.shiftKey)) {
+          e.preventDefault();
+          canvas.setPointerCapture(e.pointerId);
+          picking = true;
+        }
+        return;
+      }
+      if (this.sketch) {
+        if (!inside(p)) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        drawing = true;
+        this.sketch.down(p[0], p[1]);
+        return;
+      }
+      if (!this.tapMode || !this.onTap) return;
+      if (inside(p)) { e.preventDefault(); this.onTap(p[0], p[1]); }
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (picking && this.picker) { const p = at(e); this.picker.move(p[0], p[1]); return; }
+      if (drawing && this.sketch) { const p = clampTo(at(e)); this.sketch.move(p[0], p[1]); }
+    });
+    const stop = () => {
+      if (picking) { picking = false; if (this.picker) this.picker.up(); return; }
+      if (!drawing) return;
+      drawing = false;
+      if (this.sketch) this.sketch.up();
+    };
+    canvas.addEventListener("pointerup", stop);
+    canvas.addEventListener("pointercancel", stop);
+    this.resize();
+    const tick = () => { if (this.dirty) { this.dirty = false; this.draw(); } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  invalidate() { this.dirty = true; }
+  // true while the selected layer is the sketch that is being drawn right now
+  ownSketch() { return !!(this.sketch && this.selBox && this.sketchOwner && this.selBox.id === this.sketchOwner()); }
+  set(props) { Object.assign(this, props); this.dirty = true; }
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = this.wrap.clientWidth, hgt = this.wrap.clientHeight;
+    if (!w || !hgt) return;
+    this.cv.width = Math.round(w * dpr);
+    this.cv.height = Math.round(hgt * dpr);
+    this.dpr = dpr;
+    this.w = w;
+    this.h = hgt;
+    this.dirty = true;
+  }
+  colors() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = n => cs.getPropertyValue(n).trim();
+    return {paper: v("--paper"), edge: v("--paper-edge"), mut: v("--mut"), acc: v("--acc"), ok: v("--ok"), warn: v("--warn"), faint: v("--faint")};
+  }
+  draw() {
+    const c = this.ctx, {w, h, dpr, area} = this;
+    if (!w) return;
+    const col = this.colors();
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const padL = 30, padB = 22, padT = 12, padR = 12;
+    const k = Math.min((w - padL - padR) / area.w, (h - padT - padB) / area.h);
+    const ox = padL + (w - padL - padR - area.w * k) / 2, oy = h - padB - (h - padT - padB - area.h * k) / 2;
+    this.k = k; this.ox = ox; this.oy = oy;
+    const X = x => ox + x * k, Y = y => oy - y * k;
+
+    // sheet
+    c.save();
+    c.shadowColor = "#0009"; c.shadowBlur = 18; c.shadowOffsetY = 6;
+    c.fillStyle = col.paper;
+    c.fillRect(X(0), Y(area.h), area.w * k, area.h * k);
+    c.restore();
+    // grid
+    const minor = k * 10 >= 14 ? 10 : (k * 50 >= 14 ? 50 : 100);
+    c.lineWidth = 1;
+    for (let gx = 0; gx <= area.w + 0.01; gx += minor) {
+      c.strokeStyle = gx % 50 === 0 ? "#1b2a4a2e" : "#1b2a4a14";
+      c.beginPath(); c.moveTo(Math.round(X(gx)) + .5, Y(0)); c.lineTo(Math.round(X(gx)) + .5, Y(area.h)); c.stroke();
+    }
+    for (let gy = 0; gy <= area.h + 0.01; gy += minor) {
+      c.strokeStyle = gy % 50 === 0 ? "#1b2a4a2e" : "#1b2a4a14";
+      c.beginPath(); c.moveTo(X(0), Math.round(Y(gy)) + .5); c.lineTo(X(area.w), Math.round(Y(gy)) + .5); c.stroke();
+    }
+    c.strokeStyle = col.edge; c.lineWidth = 1.5;
+    c.strokeRect(X(0), Y(area.h), area.w * k, area.h * k);
+    // rulers
+    c.fillStyle = col.mut; c.font = "11px ui-monospace,Menlo,Consolas,monospace"; c.textBaseline = "top"; c.textAlign = "center";
+    const lab = k * 10 >= 28 ? 10 : (k * 20 >= 28 ? 20 : (k * 50 >= 28 ? 50 : 100));
+    for (let gx = 0; gx <= area.w + 0.01; gx += lab) c.fillText(String(gx), X(gx), Y(0) + 5);
+    c.textAlign = "right"; c.textBaseline = "middle";
+    for (let gy = lab; gy <= area.h + 0.01; gy += lab) c.fillText(String(gy), X(0) - 6, Y(gy));
+
+    c.save();
+    c.beginPath(); c.rect(X(0) - 1, Y(area.h) - 1, area.w * k + 2, area.h * k + 2); c.clip();
+    if (this.ghost) {
+      const g = this.ghost;
+      c.setLineDash([6, 5]); c.strokeStyle = col.acc; c.lineWidth = 1.5;
+      c.strokeRect(X(g.x0), Y(g.y1), (g.x1 - g.x0) * k, (g.y1 - g.y0) * k);
+      c.setLineDash([]);
+    }
+    const plan = this.plan;
+    if (this.live && this.live.pts.length > 1) {
+      c.strokeStyle = this.live.color; c.lineWidth = Math.max(1.2, 0.45 * k); c.lineJoin = c.lineCap = "round";
+      c.beginPath();
+      this.live.pts.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))));
+      c.stroke();
+    }
+    if (plan) {
+      if (this.showTravel && plan.travel.length) {
+        c.strokeStyle = "#5b6b8a"; c.lineWidth = 1; c.setLineDash([4, 4]);
+        c.beginPath();
+        for (const t of plan.travel) { c.moveTo(X(t[0]), Y(t[1])); c.lineTo(X(t[2]), Y(t[3])); }
+        c.stroke(); c.setLineDash([]);
+      }
+      c.lineJoin = "round"; c.lineCap = "round";
+      c.lineWidth = Math.max(1.3, Math.min(3, 0.45 * k));
+      const prog = this.progress;
+      const strokeSet = (from, to, alpha) => {
+        // batch consecutive strokes of one colour into a single path
+        let cur = null;
+        c.globalAlpha = alpha;
+        for (let i = from; i < to; i++) {
+          const s = plan.strokes[i];
+          if (s.color !== cur) { if (cur !== null) c.stroke(); c.beginPath(); c.strokeStyle = cur = s.color; }
+          const p = s.pts;
+          c.moveTo(X(p[0][0]), Y(p[0][1]));
+          for (let j = 1; j < p.length; j++) c.lineTo(X(p[j][0]), Y(p[j][1]));
+        }
+        if (cur !== null) c.stroke();
+        c.globalAlpha = 1;
+      };
+      if (prog === null) {
+        strokeSet(0, plan.strokes.length, 1);
+      } else {
+        // strokes fully done, one partly done, the rest faint
+        let i = 0;
+        while (i < plan.strokes.length && plan.strokes[i].start + plan.strokes[i].len <= prog) i++;
+        strokeSet(i, plan.strokes.length, 0.22);
+        strokeSet(0, i, 1);
+        if (i < plan.strokes.length && prog > plan.strokes[i].start) {
+          const s = plan.strokes[i], p = s.pts;
+          let left = prog - s.start;
+          c.beginPath(); c.strokeStyle = s.color; c.moveTo(X(p[0][0]), Y(p[0][1]));
+          for (let j = 1; j < p.length && left > 0; j++) {
+            const d = Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]);
+            if (d <= left) c.lineTo(X(p[j][0]), Y(p[j][1]));
+            else { const t = left / d; c.lineTo(X(p[j - 1][0] + (p[j][0] - p[j - 1][0]) * t), Y(p[j - 1][1] + (p[j][1] - p[j - 1][1]) * t)); this.head = [p[j - 1][0] + (p[j][0] - p[j - 1][0]) * t, p[j - 1][1] + (p[j][1] - p[j - 1][1]) * t]; }
+            left -= d;
+          }
+          c.stroke();
+        }
+      }
+    }
+    // the selected layer while it is being dragged or resized
+    const dt = this.dragT;
+    if (dt && plan) {
+      c.strokeStyle = col.acc; c.lineWidth = 1.2; c.globalAlpha = 0.9;
+      c.beginPath();
+      const tx = x => dt.ax + (x - dt.ax) * dt.s + dt.dx, ty = y => dt.ay + (y - dt.ay) * dt.s + dt.dy;
+      for (const s of plan.strokes) {
+        if (dt.ids ? !dt.ids.includes(s.item) : s.item !== dt.id) continue;
+        const p = s.pts, step = Math.max(1, Math.floor(p.length / 400));
+        c.moveTo(X(tx(p[0][0])), Y(ty(p[0][1])));
+        for (let j = step; j < p.length; j += step) c.lineTo(X(tx(p[j][0])), Y(ty(p[j][1])));
+        c.lineTo(X(tx(p[p.length - 1][0])), Y(ty(p[p.length - 1][1])));
+      }
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    c.restore();
+
+    // box and corner handles round the selected layer
+    // the other layers of a selection of several
+    c.setLineDash([3, 4]); c.strokeStyle = col.acc; c.lineWidth = 1.2;
+    for (const m of this.selMore || []) c.strokeRect(X(m.x0) - 4, Y(m.y1) - 4, (m.x1 - m.x0) * k + 8, (m.y1 - m.y0) * k + 8);
+    c.setLineDash([]);
+    const sb = this.selBox;
+    if (sb) {
+      const x0 = X(sb.x0) - 4, y0 = Y(sb.y1) - 4, bw = (sb.x1 - sb.x0) * k + 8, bh = (sb.y1 - sb.y0) * k + 8;
+      c.setLineDash([5, 4]); c.strokeStyle = col.acc; c.lineWidth = 1.5;
+      c.strokeRect(x0, y0, bw, bh);
+      c.setLineDash([]);
+      if (sb.resize && !this.ownSketch()) {
+        c.fillStyle = col.paper; c.lineWidth = 2;
+        for (const [hx, hy] of [[X(sb.x0), Y(sb.y0)], [X(sb.x1), Y(sb.y0)], [X(sb.x1), Y(sb.y1)], [X(sb.x0), Y(sb.y1)]]) {
+          c.beginPath(); c.rect(hx - 5, hy - 5, 10, 10); c.fill(); c.stroke();
+        }
+      }
+    }
+
+    // home marker
+    c.fillStyle = col.ok;
+    const hm = this.home || [0, 0], hx = X(hm[0]), hy = Y(hm[1]), dx = hm[0] > 0 ? -12 : 12, dy = hm[1] > 0 ? 12 : -12;
+    c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + dx, hy); c.lineTo(hx, hy + dy); c.closePath(); c.fill();
+    // pen
+    const pen = this.simPen || this.pen;
+    if (pen) {
+      const px = X(pen.x), py = Y(pen.y);
+      c.lineWidth = 2;
+      if (pen.down) {
+        c.fillStyle = col.warn; c.beginPath(); c.arc(px, py, 6, 0, 7); c.fill();
+        c.strokeStyle = "#fff"; c.beginPath(); c.arc(px, py, 6, 0, 7); c.stroke();
+        c.strokeStyle = col.warn; c.globalAlpha = .45; c.beginPath(); c.arc(px, py, 12, 0, 7); c.stroke(); c.globalAlpha = 1;
+      } else {
+        c.strokeStyle = col.acc;
+        c.beginPath(); c.arc(px, py, 8, 0, 7); c.stroke();
+        c.beginPath(); c.moveTo(px - 13, py); c.lineTo(px - 4, py); c.moveTo(px + 4, py); c.lineTo(px + 13, py);
+        c.moveTo(px, py - 13); c.lineTo(px, py - 4); c.moveTo(px, py + 4); c.lineTo(px, py + 13); c.stroke();
+      }
+    }
+  }
+}
+
+// Draw a plan (or raw polylines) into a small canvas: thumbnails and tool icons.
+export function thumbnail(canvas, strokes, size = 256, pad = 0.08) {
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#f6f2e6";
+  c.fillRect(0, 0, size, size);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of strokes) for (const p of s.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  if (!isFinite(x0)) return;
+  const k = size * (1 - 2 * pad) / Math.max(x1 - x0, y1 - y0, 1e-6);
+  const ox = (size - (x1 - x0) * k) / 2, oy = (size - (y1 - y0) * k) / 2;
+  c.lineWidth = Math.max(1, size / 180); c.lineJoin = c.lineCap = "round";
+  let cur = null;
+  for (const s of strokes) {
+    if (s.color !== cur) { if (cur !== null) c.stroke(); c.beginPath(); c.strokeStyle = cur = s.color; }
+    c.moveTo(ox + (s.pts[0][0] - x0) * k, size - oy - (s.pts[0][1] - y0) * k);
+    for (let i = 1; i < s.pts.length; i++) c.lineTo(ox + (s.pts[i][0] - x0) * k, size - oy - (s.pts[i][1] - y0) * k);
+  }
+  if (cur !== null) c.stroke();
+}

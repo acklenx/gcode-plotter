@@ -1,0 +1,12 @@
+{
+  "name": "gcode-plotter-web",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Web app for the Pico 2 W pen plotter",
+  "type": "module",
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.25.0",
+    "lighthouse": "^13.8.0"
+  }
+}

@@ -1,0 +1,61 @@
+# Troubleshooting
+
+[Home](../README.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+
+## Connecting
+
+| What you see | Why, and what to do |
+|---|---|
+| No **PenPlotter** network | When a Wi-Fi network is saved, the plotter's own network only lasts 20 seconds after power-on unless someone joins. Unplug it, plug it in and join straight away. If the light never comes on, the firmware is not flashed: see [getting started](getting-started.md) |
+| Joined, but the page does not open | Use `http://192.168.4.1` with `http://` typed out. Turn off mobile data if the phone keeps leaving for the internet |
+| "No internet" warning on the phone | Expected. Choose to stay connected |
+| Cannot find it on your own Wi-Fi | Try `http://penplotter.local`, then the address ending in `.200` on your network. Look in your router's list of devices. Or power-cycle it, join **PenPlotter** within 20 seconds, and read the address under Settings, Wi-Fi |
+| It will not join your Wi-Fi (dark, SOS three times) | Wrong name or password, or a 5 GHz-only network: the Pico uses 2.4 GHz. It returns to its own network so you can correct it |
+| Phone and plotter are on different networks or VLANs | The phone's network must be allowed to reach the plotter's. `penplotter.local` does not cross networks without an mDNS reflector: use the numeric address |
+| The fixed `.200` address is not taken | The plotter only takes it if nothing else answers there and the network is an ordinary /24. Otherwise it keeps the address the router gave it. Reserve the address on the router |
+| I want internet and the plotter at once | Put the plotter on your Wi-Fi (Settings, Wi-Fi), or use a USB cable with the [hosted copy](https://acklenx.github.io/gcode-plotter/site/) |
+
+## The status light
+
+| Pattern | Meaning |
+|---|---|
+| Morse **CQ**, repeating | Its own network is up, nobody connected |
+| Slow flash | On your Wi-Fi, nobody connected |
+| Steady | A phone or computer is connected |
+| Fast flash | Talking, or joining your Wi-Fi |
+| **SOS**, repeating | Alarm: a limit switch was hit or homing failed. Clear it on the page or send `M999` |
+| Dark 2 s, **SOS** three times, dark 3 s | Could not join your Wi-Fi; going back to its own network |
+| Dark for 3 s | About to change network |
+| Nothing at all | No power, or no firmware |
+
+## Drawing
+
+| What you see | Why, and what to do |
+|---|---|
+| Mirrored or upside down | The home corner setting does not match where your pen parks. **Settings, Drawing area, Home corner** |
+| One axis runs the wrong way | The same setting, or the *reverse* switch for that axis in Settings |
+| Everything is too big or too small | Steps per mm. Draw the 50 mm calibration square (Draw, Calibration), measure it, and use the calculator in Settings |
+| Circles come out as ovals | Steps per mm differs between X and Y: calibrate each |
+| Lines wobble or corners are rounded | Slow down (Settings, Speed), and check the belts or racks for slack |
+| The pen drags between strokes | Raise the pen-up angle on Move and *Save as pen up* |
+| The pen does not mark, or presses too hard | Adjust the pen-down angle and *Save as pen down*. Each pen colour can have its own angle on Upload |
+| The motors hum but do not turn, or skip | Check all four wires of that motor go to the right pins in order; lower the speed and acceleration |
+| The drawing stops and asks for something | A pen change. Fit the pen it names and press **Continue** |
+| It stopped part way | A limit switch was touched (alarm), or power dipped. Motors and servo together need a supply that holds 5 V |
+| "Outside the drawing area" | Soft limits are on and the drawing does not fit: make it smaller on Upload, or enlarge the drawing area in Settings if your plotter really has the room |
+
+## The page
+
+| What you see | Why, and what to do |
+|---|---|
+| The on-screen pen lags or jumps | It follows reports from the plotter about three times a second and predicts in between. A weak Wi-Fi signal makes the reports late |
+| An old version of the page after updating | Reload once. The hosted copy keeps an offline cache and reloads itself when a new version arrives |
+| "Demo mode" banner | The page cannot reach a plotter. On the hosted copy that is normal: use *Connect by USB* (Chrome or Edge) |
+| My drawings are gone on another device | Saved drawings live in each browser. Export from the Library, or share a `.plot.json` |
+| Undo is greyed out | Nothing has changed since the page was opened, or a drawing is running |
+
+## Starting again
+
+- **Factory settings:** Settings, This device, *Reset*, or send `M502` then `M500`.
+- **Reflash:** hold BOOTSEL while plugging in and copy the `.uf2` again. Settings survive.
+- **Read the log:** the Console shows everything the plotter says, including why a command was refused.

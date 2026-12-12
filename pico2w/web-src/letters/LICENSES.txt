@@ -1,0 +1,25 @@
+Lettering data in this folder, made by tools/make_fonts.py
+
+Single-line styles: the Hershey fonts (Dr. A. V. Hershey, U.S. National Bureau of Standards), public domain,
+via https://github.com/techninja/hersheytextjs
+
+Outline styles are outlines converted to straight segments from these typefaces. They are shown in the app
+under descriptive names because the original names are reserved. Sources: https://github.com/google/fonts
+
+poster.json  "Poster"  from Anton  (ofl/anton/Anton-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+heavy.json  "Heavy"  from Archivo Black  (ofl/archivoblack/ArchivoBlack-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+round.json  "Bubble"  from Titan One  (ofl/titanone/TitanOne-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+friendly.json  "Friendly"  from Comic Neue Bold  (ofl/comicneue/ComicNeue-Bold.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+slab.json  "Slab"  from Alfa Slab One  (ofl/alfaslabone/AlfaSlabOne-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+serif.json  "Classic"  from DM Serif Display  (ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+fat.json  "Fat serif"  from Abril Fatface  (ofl/abrilfatface/AbrilFatface-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+deco.json  "Deco"  from Righteous  (ofl/righteous/Righteous-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+comic.json  "Comic book"  from Bangers  (ofl/bangers/Bangers-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+sign.json  "Sign"  from Bungee  (ofl/bungee/Bungee-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+shadow.json  "Sign shadow"  from Bungee Shade  (ofl/bungeeshade/BungeeShade-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+brush.json  "Brush script"  from Pacifico  (ofl/pacifico/Pacifico-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+retro.json  "Retro script"  from Lobster  (ofl/lobster/Lobster-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+marker.json  "Marker"  from Permanent Marker  (apache/permanentmarker/PermanentMarker-Regular.ttf)  Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+paint.json  "Paint brush"  from Caveat Brush  (ofl/caveatbrush/CaveatBrush-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+stencil.json  "Stencil"  from Black Ops One  (ofl/blackopsone/BlackOpsOne-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)
+arcade.json  "Arcade"  from Press Start 2P  (ofl/pressstart2p/PressStart2P-Regular.ttf)  SIL Open Font License 1.1 (https://openfontlicense.org)

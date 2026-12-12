@@ -1,0 +1,104 @@
+// Hardware abstraction + persistent settings for the pen plotter core.
+// Everything in lib/plotcore is plain C++17: it builds for the Pico and for a PC.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include <string>
+
+#define PLOTTER_VERSION "2.0.0"
+
+struct Hal {
+  // motors / pen / switches (used from the motion core)
+  virtual void coils(int axis, uint8_t bits) = 0;   // bit0..3 = IN1..IN4
+  virtual uint32_t micros() = 0;
+  virtual uint32_t millis() = 0;
+  virtual void delayMs(uint32_t ms) = 0;
+  virtual void servo(float angleDeg) = 0;
+  virtual bool endstopClosed(int axis) = 0;          // true = switch contact closed (pin pulled to GND)
+  // short critical sections shared by the two cores
+  virtual void lock() = 0;
+  virtual void unlock() = 0;
+  // storage
+  virtual bool loadSettings(void *dst, size_t n) = 0;
+  virtual bool saveSettings(const void *src, size_t n) = 0;
+  virtual bool jobOpen(bool forWrite) = 0;
+  virtual bool jobWrite(const char *data, size_t n) = 0;
+  virtual int jobReadLine(char *dst, size_t n) = 0;  // length, or -1 at end of file
+  virtual void jobClose() = 0;
+  // misc
+  virtual std::string netJson() = 0;                 // {"ap":true,"ssid":"..","ip":".."}
+  virtual void restart() = 0;
+  virtual ~Hal() {}
+};
+
+struct Settings {
+  uint32_t magic;
+  uint16_t version;
+  uint16_t size;
+  // geometry
+  float stepsPerMmX, stepsPerMmY;
+  float areaW, areaH;                 // mm
+  uint8_t invertX, invertY;
+  // speed (mm/s, mm/s^2)
+  float maxSpeed, drawSpeed, startSpeed, accel;
+  // pen
+  float penUp, penDown;               // servo degrees
+  uint16_t penSettleMs;
+  float penRate;                      // degrees per second at cruise
+  // switches
+  uint8_t endstops;                   // 0 = none fitted
+  uint8_t endstopNC;                  // 1 = normally-closed switches
+  int8_t homeDirX, homeDirY;          // -1 toward 0, +1 toward the far end
+  float homeSpeed, homeBackoff;       // mm/s, mm
+  uint8_t softLimits, hardLimits;
+  uint16_t idleReleaseS;              // 0 = hold forever
+  // network
+  char name[24];
+  char ssid[33], pass[65];
+  char apPass[33];
+  uint8_t ipLast;                     // on the saved Wi-Fi, ask for the address ending in this number (0 = whatever the router gives)
+};
+
+static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
+static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
+static const uint16_t SETTINGS_VERSION = 4;
+
+#ifndef DEFAULT_INVERT_X
+#define DEFAULT_INVERT_X 0
+#endif
+#ifndef DEFAULT_INVERT_Y
+#define DEFAULT_INVERT_Y 0
+#endif
+#ifndef DEFAULT_PEN_UP
+#define DEFAULT_PEN_UP 60
+#endif
+#ifndef DEFAULT_PEN_DOWN
+#define DEFAULT_PEN_DOWN 80
+#endif
+#ifndef DEFAULT_STEPS_PER_MM
+#define DEFAULT_STEPS_PER_MM 100.0f
+#endif
+
+// Fixed-point number formatting that does not rely on printf's float support
+// (the Pico's C library leaves that out unless asked).
+inline std::string fmtNum(double v, int dec = 2) {
+  if (v != v) return "0";
+  bool neg = v < 0;
+  if (neg) v = -v;
+  if (v > 4e15) v = 4e15;
+  double scale = 1;
+  for (int i = 0; i < dec; i++) scale *= 10;
+  unsigned long long n = (unsigned long long)(v * scale + 0.5);
+  unsigned long long whole = n / (unsigned long long)scale, frac = n % (unsigned long long)scale;
+  std::string out = std::to_string(whole);
+  if (dec > 0) {
+    std::string f = std::to_string(frac);
+    out += "." + std::string(dec - f.size(), '0') + f;
+  }
+  if (neg && n != 0) out = "-" + out;
+  return out;
+}
+
+void settingsDefaults(Settings &s);
+bool settingsValid(const Settings &s);
+void settingsUpgrade(Settings &s);    // bring settings saved by an older firmware up to date, keeping their values

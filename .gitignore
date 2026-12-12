@@ -1,0 +1,9 @@
+upstream/
+__pycache__/
+.pytest_cache/
+*.pyc
+.pio/
+.env
+.env.*
+*.env
+pico2w/tools/deploy-playground.sh
