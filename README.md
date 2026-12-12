@@ -6,7 +6,7 @@ the heavy work (reading SVGs, lettering, patterns, planning strokes) and hands t
 finished G-code.
 
 **[Try it in your browser](https://acklenx.github.io/gcode-plotter/site/)** (demo mode, no plotter needed) ·
-**[Guide](docs/getting-started.md)** · **[Firmware download](penplotter-pico2w.uf2)**
+**[Guide](docs/getting-started.md)** · **[Firmware download](https://github.com/acklenx/gcode-plotter/raw/main/penplotter-pico2w.uf2)**
 
 ![A drawing running, with the line-by-line view](docs/img/drawing.png)
 

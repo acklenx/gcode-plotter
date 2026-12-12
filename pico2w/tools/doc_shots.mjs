@@ -47,7 +47,7 @@ await text(page, "Hello");
 await text(page, "big wide world");
 await text(page, "!");
 await place(page, [[30, 22, 64], [44, 50, 36], [5, 30, 50]]);
-await page.locator(".lthumb").nth(1).click(); await wait(300);
+await page.locator(".lthumb").nth(1).click(); await wait(4500);      // let the pop-up messages go
 await shot(page, "draw-text");
 await page.locator(".lthumb").nth(0).click(); await page.locator(".lthumb").nth(2).click({ modifiers: ["Shift"] });
 await page.click("#lyArrange"); await wait(300);

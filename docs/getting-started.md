@@ -32,7 +32,7 @@ later that an axis runs backwards, there is a setting for that: you do not need 
 
 ## 3. Flash the firmware
 
-1. Download [`penplotter-pico2w.uf2`](../penplotter-pico2w.uf2).
+1. Download [`penplotter-pico2w.uf2`](https://github.com/acklenx/gcode-plotter/raw/main/penplotter-pico2w.uf2).
 2. Hold the white **BOOTSEL** button on the Pico and plug it into the computer. Let go.
 3. A drive called **RP2350** appears. Copy the `.uf2` file onto it.
 4. The drive disappears and the Pico restarts. That is all.
