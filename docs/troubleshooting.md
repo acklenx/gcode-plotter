@@ -40,6 +40,7 @@
 | The pen drags between strokes | Raise the pen-up angle on Move and *Save as pen up* |
 | The pen does not mark, or presses too hard | Adjust the pen-down angle and *Save as pen down*. Each pen colour can have its own angle on Upload |
 | The motors hum but do not turn, or skip | Check all four wires of that motor go to the right pins in order; lower the speed and acceleration |
+| A drawing starts in the middle instead of at one end | Shapes and files are drawn in the order that needs the least pen-up travel. Turn off *Shortest pen-up travel* on Upload to keep the file's own order. Typed text is always written in reading order |
 | The drawing stops and asks for something | A pen change. Fit the pen it names and press **Continue** |
 | It stopped part way | A limit switch was touched (alarm), or power dipped. Motors and servo together need a supply that holds 5 V |
 | "Outside the drawing area" | Soft limits are on and the drawing does not fit: make it smaller on Upload, or enlarge the drawing area in Settings if your plotter really has the room |

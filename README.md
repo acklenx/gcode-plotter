@@ -53,7 +53,8 @@ The guide has the same material as step-by-step pages:
 - **No app to install.** Join the plotter's Wi-Fi and open `http://192.168.4.1`, or put it on your
   own network. It also works over a USB cable from Chrome or Edge.
 - **Draw anything.** Sketch with a finger, type words in 28 lettering styles, generate patterns,
-  trace a photo, or upload SVG and G-code files. One pen per colour, with pauses to swap pens.
+  trace a photo, or upload SVG and G-code files. Typed words are
+  written the way they are read: first letter first, line by line. One pen per colour, with pauses to swap pens.
 - **Layers.** Everything you add is a layer you can move, resize, recolour, reorder, group, line
   up, copy and paste, with undo and redo.
 - **See what it is doing.** The G-code is shown line by line with every word explained, the
@@ -377,7 +378,7 @@ pieces fit together.
 | What | How | Result |
 |---|---|---|
 | Firmware core (motion, G-code, homing, limits, jobs, API security) | `make test`, on a PC with simulated motors and switches | 2,211 checks pass |
-| Web app against the real core | Playwright driving the simulator: jogging, multi-colour jobs with pen changes, stop, every Draw tool, every demo, layers, arranging, undo, groups, sharing, follow-along and tooltips, lettering styles and fills, console, library, settings, homing | 288 checks pass |
+| Web app against the real core | Playwright driving the simulator: jogging, multi-colour jobs with pen changes, stop, every Draw tool, every demo, layers, arranging, undo, groups, sharing, follow-along and tooltips, lettering styles and fills, console, library, settings, homing | 293 checks pass |
 | G-code explainer | `node test_web/gexplain.test.mjs` | 63 checks pass |
 | Lettering and fill engine | `node test_web/fonts.test.mjs`: every style draws all of ASCII, layout, even-odd and non-zero fill areas, joined solid fill | 201 checks pass |
 | Hosted copy with no plotter | Playwright against the static `site/` folder | 8 checks pass |

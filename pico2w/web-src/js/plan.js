@@ -140,7 +140,8 @@ export function buildPlan(items, st) {
       firstLayer = false;
       let mm = 0, count = 0;
       for (let pass = 0; pass < Math.max(1, layer.passes | 0); pass++) {
-        const ord = orderStrokes(polys, cur, pl.optimise);
+        // words are written the way they are read: first letter first, line by line
+        const ord = orderStrokes(polys, cur, pl.optimise && doc.toolId !== "text");
         for (const p of ord.polys) {
           const len = length(p);
           const d0 = Math.hypot(p[0][0] - cur[0], p[0][1] - cur[1]);

@@ -1130,6 +1130,22 @@ await page.evaluate(() => document.activeElement && document.activeElement.blur(
 await page.click("#undoBtn"); await page.waitForTimeout(250);
 check((await names()).startsWith("One") && await page.inputValue("#toolForm textarea") === "One", "Undo restores the words, in the box as well as on the paper");
 
+// ---------- typed words are written in reading order ----------
+await fresh(page); await page.waitForTimeout(300);
+await page.click("#tab-create"); await page.click('#toolGrid [data-id="text"]');
+await page.fill("#toolForm textarea", "Maker Lab Kids\nsecond line"); await page.waitForTimeout(600);
+for (const [cx, cy, what] of [[40, 40, "in the middle of the paper"], [60, 15, "low on the right"]]) {
+  await page.evaluate(([cx, cy]) => { const S = window.__S, d = S.items[0]; d.place.fix = { k: 0.5 * (d.place.fix ? d.place.fix.k : 1), cx, cy }; window.__replan(); const b = S.plan.boxes[d.id]; d.place.fix.k *= 50 / b.w; window.__replan(); }, [cx, cy]);
+  const wr = await page.evaluate(() => { const S = window.__S, b = S.plan.boxes[S.items[0].id], st = S.plan.strokes.map(s => s.pts); const xs = st.map(p => (p[0][0] + p.at(-1)[0]) / 2), ys = st.map(p => (p[0][1] + p.at(-1)[1]) / 2);
+    const mid = (b.y0 + b.y1) / 2, top = st.map((p, i) => i).filter(i => ys[i] > mid), firstLow = ys.findIndex(y => y < mid), lastTop = ys.findLastIndex(y => y > mid);
+    const topX = top.map(i => xs[i]); let back = 0; for (let i = 1; i < topX.length; i++) back = Math.max(back, topX[i - 1] - topX[i]);
+    return { n: st.length, first: (xs[0] - b.x0) / b.w, firstTop: ys[0] > mid, linesInOrder: lastTop < firstLow, back: back / b.w }; });
+  check(wr.n > 10 && wr.first < 0.12 && wr.firstTop, `text ${what} starts with the first letter of the first line (${wr.first.toFixed(2)} of the way across)`);
+  check(wr.linesInOrder && wr.back < 0.15, `text ${what} runs left to right, the first line before the second (largest step back ${wr.back.toFixed(2)} of the width)`);
+}
+await page.click("#tab-draw"); await page.waitForTimeout(200);
+check(await page.isDisabled("#optimize") && !(await page.isChecked("#optimize")), "the shortest-travel switch is off and locked for a text layer");
+
 // ---------- help and about, in the top bar ----------
 await page.click("#helpBtn");
 check(await page.isVisible("#dlg") && (await page.textContent("#dlgTitle")) === "Help" && (await page.textContent("#dlgBody")).includes("Ctrl+Z"), "Help in the top bar opens the help, keys included");

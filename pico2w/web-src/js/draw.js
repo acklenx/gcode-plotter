@@ -476,7 +476,9 @@ function syncControls() {
   $("placeNote").hidden = !pinned;
   rotSeg.set(pl.rot);
   $("mirX").checked = pl.mirX; $("mirY").checked = pl.mirY;
-  $("margin").value = pl.margin; $("joinTol").value = pl.joinTol; $("optimize").checked = pl.optimise;
+  $("margin").value = pl.margin; $("joinTol").value = pl.joinTol; const words = doc.toolId === "text";      // text is always written in reading order
+  $("optimize").checked = pl.optimise && !words; $("optimize").disabled = words;
+  $("optimizeLabel").textContent = words ? "Shortest pen-up travel (off for text: written in reading order)" : "Shortest pen-up travel";
   for (const b of $("alignGrid").children) b.setAttribute("aria-checked", b.dataset.align === pl.align ? "true" : "false");
   renderLayers();
 }
