@@ -7,3 +7,9 @@ __pycache__/
 .env.*
 *.env
 pico2w/tools/deploy-playground.sh
+plotter.3mf
+*.webp
+hardware/src-3mf/
+makerplot/
+hardware/out/
+hardware/
