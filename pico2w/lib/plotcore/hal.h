@@ -75,6 +75,10 @@ static const uint16_t SETTINGS_VERSION = 4;
 #ifndef DEFAULT_PEN_DOWN
 #define DEFAULT_PEN_DOWN 80
 #endif
+// The largest speed (mm/s) and acceleration (mm/s^2) a setting may hold. Not a limit on the machine: only a guard
+// against typing errors and corrupt settings. What the motors can really do is found with Test speed on the Settings page.
+#define SPEED_CEILING 1000.0f
+#define ACCEL_CEILING 20000.0f
 #ifndef DEFAULT_STEPS_PER_MM
 #define DEFAULT_STEPS_PER_MM 100.0f
 #endif

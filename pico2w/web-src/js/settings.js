@@ -20,11 +20,12 @@ const GROUPS = [
     ["penSettleMs", "Wait after moving", "ms", {min: 0, max: 2000, step: 10}]],
     extra: "penTest"},
   {id: "speed", title: "Speed", note: "If a motor buzzes and loses its place, lower the start speed and acceleration first, then the top speed.", fields: [
-    ["maxSpeed", "Top speed", "mm/s", {min: 0.5, max: 40, step: 0.5}],
-    ["drawSpeed", "Drawing speed", "mm/s", {min: 0.5, max: 40, step: 0.5}],
-    ["startSpeed", "Start speed", "mm/s", {min: 0.1, max: 40, step: 0.1}],
-    ["accel", "Acceleration", "mm/s²", {min: 0.5, max: 500, step: 0.5}],
-    ["idleReleaseS", "Motors off after idle", "s", {min: 0, max: 3600, step: 1}]]},
+    ["maxSpeed", "Top speed", "mm/s", {min: 0.5, max: 1000, step: 0.5}],
+    ["drawSpeed", "Drawing speed", "mm/s", {min: 0.5, max: 1000, step: 0.5}],
+    ["startSpeed", "Start speed", "mm/s", {min: 0.1, max: 1000, step: 0.1}],
+    ["accel", "Acceleration", "mm/s²", {min: 0.5, max: 20000, step: 0.5}],
+    ["idleReleaseS", "Motors off after idle", "s", {min: 0, max: 3600, step: 1}]],
+    extra: "speedTest"},
   {id: "calib", title: "Calibration", note: "Draw the 50 mm square from the Draw screen, measure it, and enter what you measured.", fields: [
     ["stepsPerMmX", "Steps per mm, X", "", {min: 1, max: 4000, step: 0.01}],
     ["stepsPerMmY", "Steps per mm, Y", "", {min: 1, max: 4000, step: 0.01}],
@@ -48,6 +49,30 @@ const GROUPS = [
     extra: "wifi"},
 ];
 const inputs = {};
+
+// ---- speed test: runs the numbers typed in the Speed card, saved or not ----
+const typedSpeeds = () => ({v: +inputs.maxSpeed.value, v0: +inputs.startSpeed.value, a: +inputs.accel.value});
+// how far the test goes on each axis: 90 % of the drawing area, away from home
+const testSpan = st => [Math.round(st.areaW * 0.9), Math.round(st.areaH * 0.9)];
+// the speed a move of d mm gets up to before it has to brake again
+const peakSpeed = (d, {v, v0, a}) => Math.min(v, Math.sqrt(Math.min(v0, v) ** 2 + a * d));
+function speedTestLines(st) {
+  const {v, v0, a} = typedSpeeds(), [hx, hy] = homeXY(st), [dx, dy] = testSpan(st);
+  const fx = hx > 0 ? hx - dx : dx, fy = hy > 0 ? hy - dy : dy;
+  const lines = ["M203 S" + v, "M205 S" + v0, "M204 S" + a, "M5", "G90", "G21", `G92 X${hx} Y${hy}`];
+  for (let i = 0; i < 2; i++) lines.push("G0 X" + fx, "G0 X" + hx);          // X there and back, twice
+  for (let i = 0; i < 2; i++) lines.push("G0 Y" + fy, "G0 Y" + hy);          // then Y
+  for (let i = 0; i < 2; i++) lines.push(`G0 X${fx} Y${fy}`, `G0 X${hx} Y${hy}`);   // then both together
+  return lines;
+}
+function speedNote() {
+  const el = $("speedNote"), t = typedSpeeds(), st = S.settings;
+  if (!el || !st) return;
+  if (!(t.v > 0 && t.v0 > 0 && t.a > 0)) { el.textContent = ""; return; }
+  const [dx, dy] = testSpan(st), px = peakSpeed(dx, t), py = peakSpeed(dy, t), n = x => +x.toFixed(x < 10 ? 1 : 0);
+  el.textContent = px >= t.v && py >= t.v ? `In the test both directions reach ${n(t.v)} mm/s.`
+    : `In the test X gets up to ${n(px)} mm/s over ${dx} mm and Y to ${n(py)} mm/s over ${dy} mm. Raise the acceleration to reach ${n(t.v)}.`;
+}
 
 function fieldEl([key, label, kind, opt]) {
   let input;
@@ -135,6 +160,16 @@ export function initSettings({connectUsb}) {
     if (g.extra === "penTest") extras.push(
       h("button", {type: "button", class: "btn small ghost", onclick: () => send("M280 S" + inputs.penUp.value)}, "Try up"),
       h("button", {type: "button", class: "btn small ghost", onclick: () => send("M280 S" + inputs.penDown.value)}, "Try down"));
+    if (g.extra === "speedTest") {
+      body.append(h("p", {class: "note wide", id: "speedNote", "aria-live": "polite"}),
+        h("p", {class: "note wide", text: "Test speed uses the numbers above without saving them. Park the pen at home first: it takes the present place as home, lifts the pen, then runs X, Y and both together, twice each. If it does not stop where it started, the motors lost steps."}));
+      g.testBtn = h("button", {type: "button", class: "btn small ghost", id: "speedTestBtn", onclick: async () => {
+        const t = typedSpeeds();
+        if (!(t.v > 0 && t.v0 > 0 && t.a > 0)) return toast("Fill in the top speed, start speed and acceleration first.", "err");
+        if (await send(speedTestLines(S.settings))) toast("Testing. Stop is at the top right.");
+      }}, "Test speed");
+      extras.push(g.testBtn);
+    }
     if (g.extra === "calc") {
       const asked = h("input", {type: "number", value: 50, "aria-label": "Length asked for, in mm", inputmode: "decimal"});
       const mx = h("input", {type: "number", placeholder: "X", "aria-label": "Measured X length in mm", inputmode: "decimal", step: 0.1});
@@ -192,10 +227,11 @@ export function initSettings({connectUsb}) {
       toast("Settings restored", "ok");
     } catch (err) { toast("Could not restore: " + err.message, "err"); }
   };
-  on("settings", fill);
+  for (const k of ["maxSpeed", "startSpeed", "accel"]) inputs[k].addEventListener("input", speedNote);
+  on("settings", () => { fill(); speedNote(); });
   on("status", () => {
     const busy = moving();
-    for (const g of GROUPS) g.saveBtn.disabled = busy;
+    for (const g of GROUPS) { g.saveBtn.disabled = busy; if (g.testBtn) g.testBtn.disabled = busy; }
     const el = $("switchLive"), st = S.status;
     if (el && st) el.textContent = st.endstops ? `X ${st.endstopX ? "pressed" : "open"} · Y ${st.endstopY ? "pressed" : "open"}` : "";
   });

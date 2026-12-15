@@ -86,7 +86,7 @@ computer; export them to move them.
 |---|---|
 | Drawing area | Width and height in mm, home corner, axis directions |
 | Pen | Up and down angles, how long to wait for the servo |
-| Speed | Drawing and travel speed, acceleration, starting speed |
+| Speed | Drawing and travel speed, acceleration, starting speed. **Test speed** tries the numbers as typed, without saving: park the pen at home, press it, and the pen (lifted) runs X, Y and both together and comes back. If it does not stop where it started, the motors lost steps. The line above the button says what speed the pen really reaches |
 | Calibration | Steps per mm, with a calculator: draw 50 mm, measure it, type what you measured |
 | Limit switches | On or off, which end, normally open or closed |
 | Wi-Fi | Your network's name and password, the fixed address number, the plotter's own network password |

@@ -408,17 +408,17 @@ std::string Machine::execute(const char *rawLine) {
     case 119:
       return endstopReport();
     case 203:
-      cfg.maxSpeed = clampf(wordOr(l, 'S', cfg.maxSpeed), 0.5f, 40);
+      cfg.maxSpeed = clampf(wordOr(l, 'S', cfg.maxSpeed), 0.5f, SPEED_CEILING);
       cfgDirty = cfgDirty || has(l, 'S');
       applySettings();
       return settingsReport();
     case 204:
-      cfg.accel = clampf(wordOr(l, 'S', cfg.accel), 0.5f, 500);
+      cfg.accel = clampf(wordOr(l, 'S', cfg.accel), 0.5f, ACCEL_CEILING);
       cfgDirty = cfgDirty || has(l, 'S');
       applySettings();
       return settingsReport();
     case 205:
-      cfg.startSpeed = clampf(wordOr(l, 'S', cfg.startSpeed), 0.1f, 40);
+      cfg.startSpeed = clampf(wordOr(l, 'S', cfg.startSpeed), 0.1f, SPEED_CEILING);
       cfgDirty = cfgDirty || has(l, 'S');
       applySettings();
       return settingsReport();

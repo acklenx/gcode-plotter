@@ -39,6 +39,7 @@
 | Lines wobble or corners are rounded | Slow down (Settings, Speed), and check the belts or racks for slack |
 | The pen drags between strokes | Raise the pen-up angle on Move and *Save as pen up* |
 | The pen does not mark, or presses too hard | Adjust the pen-down angle and *Save as pen down*. Each pen colour can have its own angle on Upload |
+| Raising the top speed changes nothing | The pen never gets that fast before it has to brake. Raise the acceleration too; **Settings, Speed** says what speed is reached |
 | The motors hum but do not turn, or skip | Check all four wires of that motor go to the right pins in order; lower the speed and acceleration |
 | A drawing starts in the middle instead of at one end | Shapes and files are drawn in the order that needs the least pen-up travel. Turn off *Shortest pen-up travel* on Upload to keep the file's own order. Typed text is always written in reading order |
 | The drawing stops and asks for something | A pen change. Fit the pen it names and press **Continue** |

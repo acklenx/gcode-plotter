@@ -718,6 +718,27 @@ await page.mouse.move(700, 100);
 
 // ---------- settings ----------
 await page.click("#tab-settings");
+// speed test: runs what is typed, unsaved, from the home corner and back to it
+{
+  const before = await page.evaluate(() => ({ ...window.__S.settings }));
+  if (!(await page.evaluate(() => document.getElementById("set-speed").open))) await page.click("#set-speed summary");
+  const typed = async (label, v) => { const el = page.locator("#set-speed label.num", { hasText: label }).locator("input"); await el.fill(String(v)); };
+  await typed("Top speed", 200); await typed("Start speed", 50); await typed("Acceleration", 15);
+  check(/gets up to .*Raise the acceleration/.test(await page.textContent("#speedNote")), "speed test: says when the acceleration keeps the pen from reaching the top speed");
+  await typed("Acceleration", 9000);
+  check(/both directions reach 200 mm\/s/.test(await page.textContent("#speedNote")), "speed test: says when the top speed is reached");
+  await page.click("#speedTestBtn");
+  await page.waitForTimeout(300); await idle();
+  const st = await (await fetch(base + "/api/status")).json(), used = await (await fetch(base + "/api/settings")).json();
+  check(used.maxSpeed === 200 && used.accel === 9000 && used.startSpeed === 50, "speed test: uses the typed numbers, above the old 40 mm/s");
+  check(st.unsaved === true, "speed test: nothing is stored until Save");
+  const home = [before.homeDirX >= 0 ? before.areaW : 0, before.homeDirY >= 0 ? before.areaH : 0];
+  check(Math.abs(st.x - home[0]) < 0.02 && Math.abs(st.y - home[1]) < 0.02 && !st.alarm, "speed test: ends at the home corner");
+  await page.screenshot({ path: path.join(shots, "settings-speed-test.png") });
+  await post("/api/settings/reset"); await idle();
+  await page.reload(); await until(page, () => document.getElementById("stateText").textContent === "Ready");
+  await page.click("#tab-settings");
+}
 await page.fill("#set-paper input >> nth=0", "120"); await page.fill("#set-paper input >> nth=1", "60");
 await page.click("#set-paper .btn.primary");
 await until(page, () => window.__S.settings.areaW === 120);

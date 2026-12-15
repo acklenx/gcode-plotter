@@ -99,7 +99,7 @@ export function step(st, p) {
     }
     case "M3": case "M4": st.pen = true; break;
     case "M5": st.pen = false; break;
-    case "M203": if (w("S")) st.maxSpeed = Math.min(40, Math.max(0.5, w("S").v)); break;
+    case "M203": if (w("S")) st.maxSpeed = Math.min(1000, Math.max(0.5, w("S").v)); break;
     case "M220": st.override = Math.min(200, Math.max(10, w("S") ? w("S").v : 100)); break;
     case "M281": if (w("U")) st.penUp = w("U").v; if (w("D")) st.penDown = w("D").v; break;
   }

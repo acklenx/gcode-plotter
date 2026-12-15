@@ -488,6 +488,22 @@ static void testSettings() {
   CHECK(near(r.ctl.cfg.maxSpeed, 6, 1e-6));
   r.g("M502");
   CHECK(near(r.ctl.cfg.maxSpeed, 8, 1e-6));
+  // no 40 mm/s ceiling: what is typed is what is used, and a fast move really is that fast
+  r.g("M203 S120");
+  r.g("M204 S5000");
+  r.g("M205 S60");
+  CHECK(near(r.ctl.cfg.maxSpeed, 120, 1e-6) && near(r.ctl.cfg.accel, 5000, 1e-3) && near(r.ctl.cfg.startSpeed, 60, 1e-6));
+  CHECK(near(r.m.motion.maxSpeed, 12000, 1e-2));
+  {
+    r.g("G92 X0 Y0");
+    uint32_t t0 = r.hal.micros();
+    r.g("G0 X60");
+    float s = (r.hal.micros() - t0) * 1e-6f;
+    CHECK(s > 0.49f && s < 0.62f);                       // 60 mm at 120 mm/s is 0.5 s; it was 1.5 s at the old limit
+  }
+  auto fast = r.http("POST", "/api/settings", "maxSpeed=250\ndrawSpeed=90\naccel=3000\n");
+  CHECK(contains(fast.body, "\"maxSpeed\":250.000") && contains(fast.body, "\"drawSpeed\":90.000") && !contains(fast.body, "rejected\":\"max"));
+  r.g("M502");
   r.g("M500");
   r.g("M281 U50 D100");
   CHECK(r.hal.servoAngle == 50 && r.m.cfgDirty);
