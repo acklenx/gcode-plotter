@@ -76,7 +76,7 @@ const STARTER = [
   {name: "Half speed", code: "M220 S50"},
   {name: "Full speed", code: "M220 S100"},
 ];
-const QUICK = [["Where am I?", "M114"], ["Pen up", "M5"], ["Pen down", "M3"], ["Home", "G28"], ["Switches", "M119"], ["Settings", "M503"], ["Keep settings", "M500"], ["Motors off", "M18"], ["Wi-Fi", "M552"]];
+const QUICK = [["Where am I?", "M114"], ["Pen up", "M5"], ["Pen down", "M3"], ["Set or find home", "G28"], ["Switches", "M119"], ["Settings", "M503"], ["Keep settings", "M500"], ["Motors off", "M18"], ["Wi-Fi", "M552"]];
 
 let lastSeq = 0, fetching = false, history = prefs.get("history", []), hpos = -1;
 const loadSnippets = () => prefs.get("snippets", prefs.get("macros", null) || STARTER);

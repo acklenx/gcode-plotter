@@ -41,7 +41,13 @@ export function initControl() {
   });
 
   const hxy = () => { const [x, y] = homeXY(S.settings); return `X${x} Y${y}`; };
-  $("goHome").onclick = () => send(["M5", "G90", "G0 " + hxy()]);
+  $("goHome").onclick = () => {
+    const [x, y] = homeXY(S.settings), st = S.status;
+    // the position is counted, not measured: after a skipped motor the plotter can believe it is home while the pen is not
+    if (st && st.state === "idle" && Math.hypot(st.x - x, st.y - y) < 0.05)
+      toast(`The plotter counts itself as home already. If the pen is not in the ${cornerName(S.settings)} corner, a motor skipped: move it there with the arrows, press Set home here, and lower the top speed in Settings.`, "err");
+    send(["M5", "G90", "G0 " + hxy()]);
+  };
   $("penUpBtn").onclick = () => send("M5");
   $("penDownBtn").onclick = () => send("M3");
   $("setHomeBtn").onclick = async () => { if (await send("G92 " + hxy())) toast("Home set here", "ok"); };
@@ -84,7 +90,7 @@ export function initControl() {
     $("switchPills").hidden = !st.endstops;
     $("swX").classList.toggle("on", !!st.endstopX);
     $("swY").classList.toggle("on", !!st.endstopY);
-    $("homeBtnLabel").textContent = st.endstops ? "Find home" : "Reset home";
+    $("homeBtn").hidden = !st.endstops;      // without switches it would only repeat Set home here, under a name that sounds as if the pen will move
     $("homeNote").textContent = st.endstops
       ? "Find home drives to the limit switches and sets the origin exactly. Do it once after switching on."
       : `Home is the ${cornerName(S.settings)} corner of the drawing area (change it in Settings). Move the pen there, then press Set home here.`;

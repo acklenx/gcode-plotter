@@ -348,6 +348,38 @@ static void testHomingAndLimits() {
     r.m.begin();
     EQ(r.g("M114"), "X:80.00 Y:60.00 PEN:UP");
   }
+  for (int corner = 0; corner < 4; corner++) {  // a whole drawing ends where it began: counted in coil steps, from each home corner
+    Rig r;
+    r.ctl.cfg.homeDirX = corner & 1 ? 1 : -1;
+    r.ctl.cfg.homeDirY = corner & 2 ? 1 : -1;
+    r.ctl.cfg.areaW = 101;
+    r.ctl.cfg.areaH = 108;
+    r.ctl.cfg.maxSpeed = 40;
+    r.m.begin();
+    r.g("G28");
+    r.g("M17");
+    long x0 = r.hal.rotor[0], y0 = r.hal.rotor[1];
+    HttpRequest q;
+    HttpResponse a;
+    auto post = [&](const char *path, const std::string &body) {
+      q.method = "POST"; q.path = path; q.body = body; q.requestedWith = "plotter";
+      a = HttpResponse();
+      r.ctl.handleHttp(q, a);
+      CHECK(a.code == 200);
+    };
+    post("/api/job/begin", "corner");
+    std::string body = "M5\nG90\n";
+    for (int i = 0; i < 120; i++)
+      body += "G0 X" + std::to_string(5 + i * 37 % 90) + " Y" + std::to_string(5 + i * 53 % 95) + "\nM3 S80\nG1 X" +
+              std::to_string(5 + i * 61 % 90) + ".37 Y" + std::to_string(5 + i * 29 % 95) + ".81 F480\nM5\n";
+    body += "G0 X50.5 Y20\n";
+    body += std::string("G0 X") + (corner & 1 ? "101" : "0") + " Y" + (corner & 2 ? "108" : "0");   // as the app sends it: no newline after the last line
+    post("/api/job/append", body);
+    post("/api/job/start", "");
+    r.run(2000000);
+    CHECK(r.hal.rotor[0] == x0 && r.hal.rotor[1] == y0);
+    CHECK(!r.hal.bad);
+  }
   {  // status light: slow flash waiting, steady connected, fast flash talking, SOS for an alarm
     Rig r;
     typedef Controller C;
