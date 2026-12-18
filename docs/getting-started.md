@@ -68,7 +68,8 @@ The plotter does not know where the pen is when it is switched on. Tell it:
 1. Open **Move**.
 2. Use the arrows to jog the pen to the home corner of the paper. Top-left is what the
    firmware starts with (bottom-left before 2026-12-17); if your plotter parks somewhere else, choose that corner under **Settings, Drawing area, Home corner**.
-3. Press **Set home here**.
+3. Press **Set home**, then **Set Home** in the box that opens.
+4. To set the size of the drawing area, drive the pen to the opposite corner and press **Set max**, then **Set Max**.
 
 Try **Pen down** and **Pen up**. If the pen does not touch the paper, or drags when up, move the
 pen-angle sliders until it is right and press *Save as pen down* or *Save as pen up*.

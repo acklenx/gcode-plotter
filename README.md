@@ -73,7 +73,7 @@ The guide has the same material as step-by-step pages:
 3. **Connect.** Join the Wi-Fi network `PenPlotter` (password `penplotter`) and open
    `http://192.168.4.1`.
 4. **Set home.** On **Move**, jog the pen to the home corner of the paper and press
-   *Set home here*.
+   *Set home*.
 5. **Draw.** Open **Draw**, sketch or type something, and press the **Draw** button above the
    paper. Or open one of the demos in the **Library**.
 

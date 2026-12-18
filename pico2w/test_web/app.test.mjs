@@ -58,7 +58,9 @@ const text = id => page.textContent("#" + id);
 
 // ---------- control ----------
 await page.click("#tab-control");
-await page.click("#setHomeBtn"); await idle();
+await page.click("#setHomeBtn");
+check((await page.textContent("#dlgBody")).includes("changes home to the pen's current location") && (await page.$$eval("#dlgBtns button", bs => bs.map(b => b.textContent))).join() === "Cancel,Go Home,Set Home", "Set home asks first: Cancel, Go Home, Set Home");
+await page.click('#dlgBtns button:has-text("Set Home")'); await idle();
 await page.click('[aria-label^="Move right"]'); await idle();
 await page.click('#stepSeg [data-step="25"]');
 await page.click('[aria-label^="Move up"]'); await idle();
@@ -76,6 +78,24 @@ await until(page, () => document.getElementById("penText").textContent === "Down
 await page.click("#penUpBtn"); s = await idle(); check(s.pen === 0, "pen up");
 await page.fill("#gotoX", "30"); await page.fill("#gotoY", "12.5"); await page.click("#gotoForm button"); s = await idle();
 check(s.x === 30 && s.y === 12.5, "go to X/Y");
+// Set max: the pen's place becomes the far corner of the drawing area
+await page.click("#setMaxBtn");
+check((await page.textContent("#dlgBody")).includes("sets the max X and Y of the drawing area to the pen's current position") && (await page.$$eval("#dlgBtns button", bs => bs.map(b => b.textContent))).join() === "Cancel,Go to Max,Set Max", "Set max asks first: Cancel, Go to Max, Set Max");
+await page.click('#dlgBtns button:has-text("Cancel")');
+check(await page.evaluate(() => window.__S.settings.areaW === 80 && window.__S.settings.areaH === 80), "Set max: Cancel changes nothing");
+await page.click("#setMaxBtn"); await page.click('#dlgBtns button:has-text("Set Max")');
+await until(page, () => window.__S.settings.areaW === 30 && window.__S.settings.areaH === 12);
+check((await (await fetch(base + "/api/settings")).json()).areaW === 30, "Set max: the area is the pen's distance from home, in whole mm, and is saved (30 x 12)");
+await page.fill("#gotoX", "5"); await page.fill("#gotoY", "5"); await page.click("#gotoForm button"); await idle();
+await page.click("#setMaxBtn"); await page.click('#dlgBtns button:has-text("Go to Max")'); s = await idle();
+check(s.x === 30 && s.y === 12, `Set max: Go to Max drives to the far corner (${s.x}, ${s.y})`);
+await page.fill("#gotoX", "80"); await page.fill("#gotoY", "80"); await page.click("#gotoForm button"); await idle();
+await page.click("#setMaxBtn"); await page.click('#dlgBtns button:has-text("Set Max")');
+await until(page, () => window.__S.settings.areaW === 80 && window.__S.settings.areaH === 80);
+await idle();
+await page.click("#setHomeBtn"); await page.click('#dlgBtns button:has-text("Go Home")'); s = await idle();
+check(s.x === 0 && s.y === 0, "Set home: Go Home drives home");
+await page.fill("#gotoX", "30"); await page.fill("#gotoY", "12.5"); await page.click("#gotoForm button"); await idle();
 await page.click("#goHome"); s = await idle(); check(s.x === 0 && s.y === 0, "go home");
 await until(page, () => document.getElementById("posX").textContent === "0.0");
 await page.fill("#ovr", "150"); await page.dispatchEvent("#ovr", "input");

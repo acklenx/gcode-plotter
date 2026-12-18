@@ -135,7 +135,7 @@ async function save(group) {
     if (moved && !r.rejected) {
       // without switches the plotter cannot know where the pen is: take its present place as the new home
       if (!r.endstops) await send("G28");
-      toast(r.endstops ? "Home corner changed. Press Find home before drawing." : "Home corner changed. Park the pen in that corner, then press Set home here on the Move screen. If an arrow drives the pen the wrong way, use Reverse X or Y direction under Calibration.", "ok");
+      toast(r.endstops ? "Home corner changed. Press Find home before drawing." : "Home corner changed. Park the pen in that corner, then press Set home on the Move screen. If an arrow drives the pen the wrong way, use Reverse X or Y direction under Calibration.", "ok");
       return r;
     }
     if (r.rejected) toast("Not accepted (out of range): " + r.rejected, "err");

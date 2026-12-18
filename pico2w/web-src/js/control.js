@@ -1,5 +1,5 @@
 // Control screen: jog pad, home, go-to, live speed and pen angle.
-import {$, segmented, toast, prefs, on, clamp, debounce} from "./util.js";
+import {$, segmented, toast, prefs, on, emit, clamp, debounce, dialog} from "./util.js";
 import {homeXY} from "./geom.js";
 export const cornerName = st => (st.homeDirY >= 0 ? "top" : "bottom") + "-" + (st.homeDirX >= 0 ? "right" : "left");
 import {S, send, canJog, loadSettings} from "./app.js";
@@ -41,16 +41,44 @@ export function initControl() {
   });
 
   const hxy = () => { const [x, y] = homeXY(S.settings); return `X${x} Y${y}`; };
-  $("goHome").onclick = () => {
+  const goHome = () => {
     const [x, y] = homeXY(S.settings), st = S.status;
     // the position is counted, not measured: after a skipped motor the plotter can believe it is home while the pen is not
     if (st && st.state === "idle" && Math.hypot(st.x - x, st.y - y) < 0.05)
-      toast(`The plotter counts itself as home already. If the pen is not in the ${cornerName(S.settings)} corner, a motor skipped: move it there with the arrows, press Set home here, and lower the top speed in Settings.`, "err");
+      toast(`The plotter counts itself as home already. If the pen is not in the ${cornerName(S.settings)} corner, a motor skipped: move it there with the arrows, press Set home, and lower the top speed in Settings.`, "err");
     send(["M5", "G90", "G0 " + hxy()]);
   };
+  $("goHome").onclick = goHome;
+  // The corner opposite home: the far end of both axes, as far as the drawing area goes.
+  const maxXY = st => { const [hx, hy] = homeXY(st); return [hx > 0 ? 0 : st.areaW, hy > 0 ? 0 : st.areaH]; };
   $("penUpBtn").onclick = () => send("M5");
   $("penDownBtn").onclick = () => send("M3");
-  $("setHomeBtn").onclick = async () => { if (await send("G92 " + hxy())) toast("Home set here", "ok"); };
+  $("setHomeBtn").onclick = async () => {
+    const what = await dialog({title: "Set home", body: `This changes home to the pen's current location. Home is the ${cornerName(S.settings)} corner of the drawing area.`,
+      buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "Go Home", value: "go"}, {label: "Set Home", value: "set", kind: "primary"}]});
+    if (what === "set") { if (await send("G92 " + hxy())) toast("Home set here", "ok"); }
+    else if (what === "go") goHome();
+  };
+  $("setMaxBtn").onclick = async () => {
+    const what = await dialog({title: "Set max", body: "This sets the max X and Y of the drawing area to the pen's current position. Drive the pen to the corner opposite home first.",
+      buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "Go to Max", value: "go"}, {label: "Set Max", value: "set", kind: "primary"}]});
+    if (what === "go") { const [x, y] = maxXY(S.settings); send(["M5", "G90", `G0 X${x} Y${y}`]); }
+    if (what !== "set") return;
+    // ask the plotter where the pen is now: what the page last heard may be a moment old
+    let st = S.status;
+    try { st = await api.status(); } catch (e) { /* use what we have */ }
+    if (st && st.state && st.state !== "idle") return toast("Wait until the pen has stopped.", "err");
+    const [hx, hy] = homeXY(S.settings), w = Math.floor(Math.abs(st ? st.x - hx : 0)), hh = Math.floor(Math.abs(st ? st.y - hy : 0));
+    if (!st || w < 5 || hh < 5) return toast("The pen is at home, or level with it. Move it to the corner opposite home first.", "err");
+    try {
+      const r = await api.saveSettings({areaW: w, areaH: hh});
+      if (r.rejected) return toast("Not accepted (out of range): " + r.rejected, "err");
+      S.settings = r;
+      S.paper.set({area: {w: r.areaW, h: r.areaH}, home: homeXY(r)});
+      emit("settings");
+      toast(`Drawing area is now ${w} x ${hh} mm`, "ok");
+    } catch (e) { toast(e.message, "err"); }
+  };
   $("homeBtn").onclick = () => send("G28");
   $("motorsOffBtn").onclick = () => send("M18");
   $("clearAlarmBtn").onclick = () => send("M999");
@@ -94,7 +122,7 @@ export function initControl() {
     $("homeBtn").hidden = !st.endstops;      // without switches it would only repeat Set home here, under a name that sounds as if the pen will move
     $("homeNote").textContent = st.endstops
       ? "Find home drives to the limit switches and sets the origin exactly. Do it once after switching on."
-      : `Home is the ${cornerName(S.settings)} corner of the drawing area (change it in Settings). Move the pen there, then press Set home here.`;
+      : `Home is the ${cornerName(S.settings)} corner of the drawing area (change it in Settings). Move the pen there, then press Set home.`;
     if (document.activeElement !== ovr) { ovr.value = clamp(st.override, 10, 200); $("ovrOut").textContent = Math.round(st.override) + "%"; }
     if (document.activeElement !== ang && Date.now() - angTouched > 1500) { ang.value = st.penAngle; $("angOut").textContent = Math.round(st.penAngle) + "°"; }
   });

@@ -26,7 +26,7 @@ view on all of them. **Help** and **About** are in the top bar, next to **Stop**
 
 - **Jog pad**: move the pen by 0.1, 1, 5 or 25 mm. Hold a button to repeat. The arrow keys work too.
 - **Pen up, Pen down**, and sliders for both servo angles with *Save as pen up / pen down*.
-- **Set home here** (or **Find home** with limit switches), **Go home**, **Motors off**.
+- **Set home** asks first, and offers **Go Home** as well. **Set max** makes the pen's present place the far corner of the drawing area, and offers **Go to Max**. **Find home** appears with limit switches. **Motors off**.
 - **Go to**: type an X and Y, or tap the paper to send the pen there.
 - **Speed**: a live override, also while drawing.
 
