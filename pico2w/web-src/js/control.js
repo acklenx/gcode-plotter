@@ -90,6 +90,7 @@ export function initControl() {
     $("switchPills").hidden = !st.endstops;
     $("swX").classList.toggle("on", !!st.endstopX);
     $("swY").classList.toggle("on", !!st.endstopY);
+    if ($("guideCorner").textContent !== cornerName(S.settings)) $("guideCorner").textContent = cornerName(S.settings);
     $("homeBtn").hidden = !st.endstops;      // without switches it would only repeat Set home here, under a name that sounds as if the pen will move
     $("homeNote").textContent = st.endstops
       ? "Find home drives to the limit switches and sets the origin exactly. Do it once after switching on."

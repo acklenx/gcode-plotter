@@ -1092,6 +1092,12 @@ check(hcPlan.t0[0] === 0 && hcPlan.t0[1] === hc1.areaH && hcPlan.tN[2] === 0 && 
 check(Math.min(...hcPlan.ys) >= 0 && Math.max(...hcPlan.ys) <= hc1.areaH, "home corner: the drawing stays inside the area below home");
 await page.click("#tab-control");
 check((await page.textContent("#homeNote")).includes("top-left"), "home corner: the Control screen names the corner");
+check((await page.textContent("#guideCorner")) === "top-left" && !(await page.textContent("#guide")).includes("bottom-left"), "home corner: the How to use it guide names the corner too");
+{
+  const con = await page.evaluate(() => ({ recipes: [...document.querySelectorAll(".cheat.recipes .recipe")].map(r => r.textContent), chip: [...document.querySelectorAll("#macros .chipbtn")].find(b => b.textContent === "Go home") }).recipes);
+  const goHome = con.find(t => t.startsWith("Lift the pen and go home")) || "", setHome = con.find(t => t.startsWith("Set home where the pen is")) || "";
+  check(goHome.includes(`X0 Y${hc1.areaH}`) && setHome.includes(`X0 Y${hc1.areaH}`) && !goHome.includes("X0 Y0"), "home corner: the Console's ready-made home commands go to the top-left, not to X0 Y0 (" + goHome.replace(/\s+/g, " ").slice(0, 60) + ")");
+}
 check(!(await page.isVisible("#homeBtn")), "without limit switches there is no second home button");
 await page.click("#goHome");
 await page.waitForTimeout(400);

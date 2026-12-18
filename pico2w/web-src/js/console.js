@@ -4,6 +4,7 @@ import {$, h, icon, on, prefs, toast, dialog, download, promptBox} from "./util.
 import {S} from "./app.js";
 import {api} from "./api.js";
 import {gline, gblock} from "./gview.js";
+import {homeXY} from "./geom.js";
 
 // [command, arguments, what it does, example]
 export const CHEATS = [
@@ -56,30 +57,32 @@ export const CHEATS = [
 ];
 export const REFERENCE = CHEATS.flatMap(g => g[1]);
 
-const RECIPES = [
+// Home is a corner chosen in Settings, and X0 Y0 is always the bottom left: so anything that names home is written for this plotter's corner.
+const homeWord = () => { const [x, y] = S.settings ? homeXY(S.settings) : [0, 0]; return `X${+x.toFixed(2)} Y${+y.toFixed(2)}`; };
+const recipes = () => [
   ["Draw a 20 mm square from here", "G91\nM3\nG1 X20 F300\nG1 Y20\nG1 X-20\nG1 Y-20\nM5\nG90"],
   ["Draw a 20 mm circle from here", "G91\nM3\nG2 X0 Y0 I10 J0 F300\nM5\nG90"],
   ["Change the pen-down height and keep it", "M281 D85\nM500"],
   ["Try a pen height without keeping it", "M280 S85"],
   ["Slow a running drawing to half speed", "M220 S50"],
   ["Back to normal speed", "M220 S100"],
-  ["Set home where the pen is", "G92 X0 Y0"],
-  ["Lift the pen and go home", "M5\nG90\nG0 X0 Y0"],
+  ["Set home where the pen is", "G92 " + homeWord()],
+  ["Lift the pen and go home", "M5\nG90\nG0 " + homeWord()],
   ["Correct the scale after measuring, and keep it", "M92 X101.5 Y99.2\nM500"],
-  ["A complete tiny drawing file", "G90\nM5\nG0 X10 Y10\nM3\nG1 X30 Y10 F400\nG1 X30 Y30\nG1 X10 Y10\nM5\nG0 X0 Y0"],
+  ["A complete tiny drawing file", "G90\nM5\nG0 X10 Y10\nM3\nG1 X30 Y10 F400\nG1 X30 Y30\nG1 X10 Y10\nM5\nG0 " + homeWord()],
 ];
-const STARTER = [
-  {name: "Square 20 mm", code: RECIPES[0][1]},
-  {name: "Circle 20 mm", code: RECIPES[1][1]},
+const starter = () => [
+  {name: "Square 20 mm", code: recipes()[0][1]},
+  {name: "Circle 20 mm", code: recipes()[1][1]},
   {name: "Pen tap test", code: "M3\nG4 P400\nM5\nG4 P400\nM3\nG4 P400\nM5"},
-  {name: "Go home", code: RECIPES[7][1]},
+  {name: "Go home", code: recipes()[7][1]},
   {name: "Half speed", code: "M220 S50"},
   {name: "Full speed", code: "M220 S100"},
 ];
 const QUICK = [["Where am I?", "M114"], ["Pen up", "M5"], ["Pen down", "M3"], ["Set or find home", "G28"], ["Switches", "M119"], ["Settings", "M503"], ["Keep settings", "M500"], ["Motors off", "M18"], ["Wi-Fi", "M552"]];
 
 let lastSeq = 0, fetching = false, history = prefs.get("history", []), hpos = -1;
-const loadSnippets = () => prefs.get("snippets", prefs.get("macros", null) || STARTER);
+const loadSnippets = () => prefs.get("snippets", prefs.get("macros", null) || starter());
 const saveSnippets = list => { prefs.set("snippets", list); renderSnippets(); };
 
 function addLine(cls, text, src) {
@@ -142,8 +145,8 @@ function renderSnippets() {
 // ---------- cheat sheet ----------
 function renderCheats(filter) {
   const f = (filter || "").trim().toLowerCase(), kids = [];
-  if (!f || RECIPES.some(r => r.join(" ").toLowerCase().includes(f))) {
-    const rows = RECIPES.filter(r => !f || r.join(" ").toLowerCase().includes(f));
+  if (!f || recipes().some(r => r.join(" ").toLowerCase().includes(f))) {
+    const rows = recipes().filter(r => !f || r.join(" ").toLowerCase().includes(f));
     kids.push(h("section", {class: "cheat recipes"}, h("h3", {text: "How do I…"}), ...rows.map(([title, code]) =>
       h("div", {class: "recipe"}, h("b", {text: title}), h("pre", {class: "mono"}, gblock(code)),
         h("div", {class: "recipebtns"},
@@ -170,7 +173,7 @@ function printCheats() {
     h("div", {class: "pcols"},
       ...CHEATS.map(([group, rows]) => h("section", {}, h("h2", {text: group}),
         h("table", {}, ...rows.map(([code, args, text]) => h("tr", {}, h("td", {class: "pc", text: code + (args ? " " + args : "")}), h("td", {text})))))),
-      h("section", {}, h("h2", {text: "How do I…"}), ...RECIPES.map(([title, code]) => h("div", {class: "prec"}, h("b", {text: title}), h("pre", {text: code}))))),
+      h("section", {}, h("h2", {text: "How do I…"}), ...recipes().map(([title, code]) => h("div", {class: "prec"}, h("b", {text: title}), h("pre", {text: code}))))),
     h("p", {class: "pfoot", text: "Speeds: F is mm per minute, M203 is mm per second. Angles are servo degrees. Settings changed by a command are forgotten at power-off unless you send M500."}));
   document.documentElement.classList.add("printing");
   const done = () => { document.documentElement.classList.remove("printing"); window.removeEventListener("afterprint", done); };
@@ -227,6 +230,8 @@ export function initConsole() {
   $("cheatPrint").onclick = printCheats;
   renderSnippets();
   renderCheats("");
+  // the ready-made commands that name home follow the home corner
+  on("settings", () => { renderSnippets(); renderCheats($("refSearch").value); });
   addLine("src", "Replies from the plotter appear here.");
   on("status", pullLog);
 }

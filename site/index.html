@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.h-5f95713b.png">
 <link rel="preload" href="fonts/space-grotesk.h-06408904.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.h-4f83e541.css">
-<script type="module" src="app.h-6d9e6fd3.js"></script>
+<script type="module" src="app.h-7c16b335.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
@@ -266,7 +266,7 @@
           <button class="btn primary" id="setHomeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Set home here</span></button>
           <button class="btn" id="homeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span id="homeBtnLabel">Find home</span></button>
         </div>
-        <p class="note" id="homeNote">Home is the bottom-left corner of the drawing. Move the pen there, then press <b>Set home here</b>.</p>
+        <p class="note" id="homeNote">Home is one corner of the drawing area. Move the pen there, then press <b>Set home here</b>.</p>
         <form class="goto" id="gotoForm">
           <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" value="0"></label>
           <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" value="0"></label>
@@ -294,7 +294,7 @@
         <summary><h2>How to use it</h2><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
         <ol>
           <li><b>Paper and pen.</b> Tape the paper down and fit the pen so its tip clears the paper by a couple of millimetres when it is up.</li>
-          <li><b>Set home.</b> Use the arrows to bring the pen to the bottom-left corner of the paper, a few millimetres clear of both end stops, then press <b>Set home here</b>. With limit switches fitted, press <b>Find home</b> instead.</li>
+          <li><b>Set home.</b> Use the arrows to bring the pen to the <span id="guideCorner">home</span> corner of the drawing area, a few millimetres clear of both end stops, then press <b>Set home here</b>. With limit switches fitted, press <b>Find home</b> instead.</li>
           <li><b>Pick something to draw.</b> <b>Draw</b> makes lettering, sketches, patterns and photo tracings. <b>Upload</b> takes an SVG or G-code file. <b>Library</b> has ready-made demos.</li>
           <li><b>Check the preview.</b> It shows exactly what will be drawn, in each pen's colour. Change the size, position and the settings for each colour.</li>
           <li><b>Start drawing.</b> The drawing is copied to the plotter first, so you can close this page or let your phone sleep. When it asks for a new pen, swap it and press <b>Continue</b>.</li>
