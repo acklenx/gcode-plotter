@@ -1,6 +1,6 @@
 # G-code reference
 
-[Home](../README.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 The plotter understands plain G-code: over USB serial at 115200 baud, from the Console screen, and
 in uploaded files. One command per line. Positions are in millimetres from the bottom-left corner

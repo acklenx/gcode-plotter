@@ -7,6 +7,8 @@ import {conn} from "./api.js";
 export const REPO_URL = "https://github.com/acklenx/gcode-plotter";
 // The full guide, with pictures.
 export const GUIDE_URL = "https://acklenx.github.io/gcode-plotter/";
+// Building the plotter: parts list, screws, steps, wiring.
+export const ASSEMBLY_URL = "https://acklenx.github.io/gcode-plotter/docs/assembly.html";
 const DESIGN_URL = "https://yamanekovillage.com/articles/penplotter/";
 
 const ext = (href, text) => h("a", {href, target: "_blank", rel: "noopener noreferrer", text});
@@ -15,7 +17,7 @@ const keys = rows => h("dl", {class: "helpkeys"}, ...rows.flatMap(([k, t]) => [h
 
 function helpBody() {
   return [
-    h("p", {}, "This is the short version. ", ext(GUIDE_URL, "The full guide, with pictures"), " covers building, wiring, every screen and troubleshooting."),
+    h("p", {}, "This is the short version. ", ext(GUIDE_URL, "The full guide, with pictures"), " covers wiring, every screen and troubleshooting. ", ext(ASSEMBLY_URL, "The assembly guide"), " shows how to build the plotter: parts list, screws and every step."),
     h("h3", {text: "The screens"}),
     list([
       ["Move", "jog the pen, lift and lower it, and tell the plotter where home is. Do this first."],
@@ -69,6 +71,7 @@ export function initHelp() {
   // on a phone the question mark opens the page with every other screen on it; Help itself is a button there
   $("helpBtn").onclick = () => { if (matchMedia("(max-width:979px)").matches) emit("more-toggle"); else showHelp(); };
   $("moreHelp").onclick = showHelp;
+  $("assemblyLink").href = ASSEMBLY_URL;
   $("aboutBtn").onclick = showAbout;
   const g = $("githubLink");
   if (REPO_URL) { g.href = REPO_URL; g.hidden = false; }

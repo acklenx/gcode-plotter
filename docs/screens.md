@@ -1,6 +1,6 @@
 # The screens
 
-[Home](../README.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 The six screens are on the left on a computer and along the bottom on a phone. The paper stays in
 view on all of them. **Help** and **About** are in the top bar, next to **Stop**.

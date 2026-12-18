@@ -1353,6 +1353,10 @@ const wiring = await page.evaluate(() => ({
   full: document.querySelector(".wiringpic").getAttribute("href") === document.querySelector(".wiringpic img").getAttribute("src"),
 }));
 check(wiring.tab === "wiring" && wiring.shown && wiring.full, "Wiring is a screen of its own, and its picture opens full size");
+check(await page.evaluate(() => { const a = document.getElementById("assemblyLink"), inText = document.querySelector("#p-wiring .note a"); return /github\.io\/gcode-plotter\/docs\/assembly\.html$/.test(a.href) && a.target === "_blank" && a.textContent === "Assembly guide" && inText.href === a.href; }), "the Wiring screen links to the assembly guide");
+await page.click("#helpBtn");
+check(await page.locator('#dlgBody a[href$="docs/assembly.html"]').count() === 1, "Help links to the assembly guide too");
+await page.click('#dlgBtns button:has-text("Close")');
 check(wiring.rows.length === 3 && /Left Y driver GP6 pin 9 GP7 pin 10 GP8 pin 11 GP9 pin 12/.test(wiring.rows[0]) && /Right Y driver GP10 pin 14 .*GP13 pin 17/.test(wiring.rows[1]) && /X driver GP18 pin 24 GP19 pin 25 GP20 pin 26 GP21 pin 27/.test(wiring.rows[2]), "the Wiring table gives the firmware's pins: " + wiring.rows.join(" | "));
 check(wiring.wide > 600 && wiring.stage === "none", "on a wide screen the wiring picture has the whole width (" + Math.round(wiring.wide) + " px)");
 await page.click("#tab-control");

@@ -1,12 +1,12 @@
 # Getting started
 
-[Home](../README.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 This page takes a built plotter from a blank Pico to its first drawing. It takes about ten minutes.
 
 ## 1. What you need
 
-- The plotter, assembled ([build instructions](https://yamanekovillage.com/articles/penplotter/)).
+- The plotter, assembled: [build instructions for version 5](assembly.md), with the parts list, the screws and the wiring. (The plotter this software was first written for is described at [yamanekovillage.com](https://yamanekovillage.com/articles/penplotter/).)
 - A Raspberry Pi Pico 2 W or 2 WH.
 - A USB cable that carries data (some only charge), and a computer for the one-time flashing.
 - A phone, tablet or computer with a web browser.
