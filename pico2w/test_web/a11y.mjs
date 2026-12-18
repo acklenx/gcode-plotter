@@ -20,7 +20,7 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["desktop", { 
   for (const theme of ["dark", "light"]) {
     await page.click("#tab-settings");
     await page.click("#themeSeg [data-theme=" + theme + "]");
-    for (const tab of ["control", "draw", "create", "console", "library", "settings"]) {
+    for (const tab of ["control", "draw", "create", "console", "library", "settings", "wiring"]) {
       await page.click("#tab-" + tab);
       if (tab === "draw" && !(await page.isVisible("#docArea"))) {
         await page.setInputFiles("#file", path.join(here, "colors.svg"));

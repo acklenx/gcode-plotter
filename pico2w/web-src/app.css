@@ -146,7 +146,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ---------- tabs ---------- */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--bg2) 88%,transparent);
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tablist{display:grid;grid-template-columns:repeat(6,1fr);height:var(--tabh);max-width:720px;margin:0 auto}
+.tablist{display:grid;grid-template-columns:repeat(7,1fr);height:var(--tabh);max-width:720px;margin:0 auto}
 .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:var(--mut);
   font-size:11.5px;font-weight:600;cursor:pointer;position:relative;min-width:0;padding:0 2px}
 .tab .ic{width:22px;height:22px}
@@ -497,7 +497,20 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
   .app[data-tab=control] :is(.stage,.follow){order:1;position:static}
   .app[data-tab=control]:not(.showpaper) .stage{display:none}
 }
-@media(max-width:979px){.app[data-tab=console] :is(.stage,.follow),.app[data-tab=library] :is(.stage,.follow),.app[data-tab=settings] :is(.stage,.follow){display:none}}
+@media(max-width:979px){.app[data-tab=console] :is(.stage,.follow),.app[data-tab=library] :is(.stage,.follow),.app[data-tab=settings] :is(.stage,.follow),.app[data-tab=wiring] :is(.stage,.follow){display:none}}
+/* ---------- wiring ---------- */
+.wiringpic{display:block;background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.wiringpic img{display:block;width:100%;height:auto}
+.card.wiring{min-width:0}
+#p-wiring{min-width:0;grid-template-columns:minmax(0,1fr)}
+.tablewrap{overflow-x:auto;margin:10px 0;max-width:100%}
+@media(max-width:520px){.pins{font-size:12.5px}.pins th,.pins td{padding:5px 5px}}
+.pins{border-collapse:collapse;width:100%;font-size:14px}
+.pins caption{text-align:left;font-weight:600;padding:4px 0 6px}
+.pins th,.pins td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+.pins small{display:block;color:var(--mut);font-size:12px}
+.pinlist{padding-left:18px;margin:8px 0 0}
+.pinlist li{margin:4px 0}
 /* ---------- desktop ---------- */
 @media(min-width:980px){
   :root{--toph:60px}
@@ -535,6 +548,11 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
   .app[data-p=below] .panel{padding:4px 18px 18px 18px}
   .app[data-p=below] .pane{grid-template-columns:repeat(auto-fit,minmax(330px,1fr));align-items:start}
   .app[data-p=below][data-g=right] .stage{padding-bottom:8px}
+  /* the wiring picture is wide: on that screen the controls take the whole width, and the paper waits out of sight */
+  .app.app[data-tab=wiring]{grid-template-columns:84px minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"t p"}
+  .app.app[data-tab=wiring] :is(.stage,.follow,.grips,.grip,.panelbar){display:none}
+  .app.app[data-tab=wiring] .panel{padding:14px 18px;overflow:auto}
+  .app.app[data-tab=wiring] .pane{display:block;max-width:1320px;margin:0 auto}
   /* drag handles between the windows */
   .grips{display:contents}
   .grip{z-index:6;touch-action:none;position:relative}

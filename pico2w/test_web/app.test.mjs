@@ -1181,6 +1181,23 @@ await page.click("#aboutBtn");
 check((await page.textContent("#dlgTitle")).startsWith("About"), "About opens straight from the top bar too");
 await page.click('#dlgBtns button:has-text("Close")');
 
+// the Wiring screen: its own tab, the drawing loads, the pins match the firmware, and the other screens come back afterwards
+await page.click("#tab-wiring");
+await until(page, () => { const i = document.querySelector(".wiringpic img"); return i && i.complete && i.naturalWidth > 0; });
+const wiring = await page.evaluate(() => ({
+  tab: document.querySelector(".app").dataset.tab,
+  shown: !document.getElementById("p-wiring").hidden && document.getElementById("p-settings").hidden,
+  rows: [...document.querySelectorAll(".pins tbody tr")].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, " ").trim()).join(" ")),
+  wide: document.querySelector(".wiringpic img").getBoundingClientRect().width,
+  stage: getComputedStyle(document.querySelector(".stage")).display,
+  full: document.querySelector(".wiringpic").getAttribute("href") === document.querySelector(".wiringpic img").getAttribute("src"),
+}));
+check(wiring.tab === "wiring" && wiring.shown && wiring.full, "Wiring is a screen of its own, and its picture opens full size");
+check(wiring.rows.length === 3 && /Left Y driver GP6 pin 9 GP7 pin 10 GP8 pin 11 GP9 pin 12/.test(wiring.rows[0]) && /Right Y driver GP10 pin 14 .*GP13 pin 17/.test(wiring.rows[1]) && /X driver GP21 pin 27 GP20 pin 26 GP19 pin 25 GP18 pin 24/.test(wiring.rows[2]), "the Wiring table gives the firmware's pins: " + wiring.rows.join(" | "));
+check(wiring.wide > 600 && wiring.stage === "none", "on a wide screen the wiring picture has the whole width (" + Math.round(wiring.wide) + " px)");
+await page.click("#tab-control");
+check(await page.evaluate(() => getComputedStyle(document.querySelector(".stage")).display !== "none" && document.getElementById("p-wiring").hidden), "leaving Wiring brings the paper back");
+
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `${fails} of ${count} FAILED` : `all ${count} app checks passed`);

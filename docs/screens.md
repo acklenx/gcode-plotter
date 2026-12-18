@@ -92,6 +92,12 @@ computer; export them to move them.
 | Wi-Fi | Your network's name and password, the fixed address number, the plotter's own network password |
 | This device | Save all settings to a file, restore them, factory reset, download the source code, copy a link to this view |
 
+## Wiring
+
+The wiring drawing: the Pico with all its pins, and a wire from each one to the three motor driver
+boards, the 5 volt splitter and the pen servo. On a computer it fills the window; **Open full size**
+shows it in a tab of its own, to zoom or print. Below it the same connections are listed as a table.
+
 ## On a phone
 
 | | | |

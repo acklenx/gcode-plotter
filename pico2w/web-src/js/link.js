@@ -4,7 +4,7 @@
 // part of the address after "#", which never leaves the browser.
 import {$, on, prefs} from "./util.js";
 
-const TABS = ["control", "draw", "create", "console", "library", "settings"];
+const TABS = ["control", "draw", "create", "console", "library", "settings", "wiring"];
 const NUMS = {sw: "sideW", gw: "gW", gh: "gH", ph: "pH"};
 const read = () => { try { return new URLSearchParams(location.hash.replace(/^#/, "")); } catch (e) { return new URLSearchParams(); } };
 
