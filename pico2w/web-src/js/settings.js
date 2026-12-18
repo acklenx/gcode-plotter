@@ -30,7 +30,8 @@ const GROUPS = [
     ["stepsPerMmX", "Steps per mm, X", "", {min: 1, max: 4000, step: 0.01}],
     ["stepsPerMmY", "Steps per mm, Y", "", {min: 1, max: 4000, step: 0.01}],
     ["invertX", "Reverse X direction", "bool"],
-    ["invertY", "Reverse Y direction", "bool"]],
+    ["invertY", "Reverse Y direction", "bool"],
+    ["reverseY2", "Reverse the left Y motor only", "bool"]],
     extra: "calc"},
   {id: "switches", title: "Limit switches", note: "Wire one switch per axis between the pin and ground: X on GP2, Y on GP3. Fit them at the home corner chosen under Drawing area.", fields: [
     ["endstops", "Limit switches fitted", "bool"],

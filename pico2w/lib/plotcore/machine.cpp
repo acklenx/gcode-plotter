@@ -94,6 +94,7 @@ void Machine::applySettings() {
   motion.accel = cfg.accel * s;
   motion.dirSign[0] = cfg.invertX ? -1 : 1;
   motion.dirSign[1] = cfg.invertY ? -1 : 1;
+  motion.y2Sign = cfg.reverseY2 ? 1 : -1;
   motion.endstopNC = cfg.endstopNC;
   motion.limitEnabled = cfg.endstops && cfg.hardLimits;
   motion.limitDir[0] = cfg.homeDirX >= 0 ? 1 : -1;

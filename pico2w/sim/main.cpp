@@ -73,6 +73,7 @@ struct SimHal : Hal {
   }
   void coils(int axis, uint8_t bits) override {
     static const uint8_t SEQ[8] = {0x1, 0x3, 0x2, 0x6, 0x4, 0xC, 0x8, 0x9};
+    if (axis > 1) return;                             // the second Y motor follows the first
     if (!bits) return;
     int idx = -1;
     for (int i = 0; i < 8; i++) if (SEQ[i] == bits) idx = i;

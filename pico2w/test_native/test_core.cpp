@@ -23,8 +23,19 @@ struct TestHal : Hal {
   int invert[2] = {1, 1};
   bool restarted = false;
 
+  long rotor2 = 0; int last2 = -1; bool bad2 = false; uint8_t bits2 = 0xFF;      // the second (left) Y motor, as its own coils see it
   void coils(int axis, uint8_t bits) override {
     static const uint8_t SEQ[8] = {0x1, 0x3, 0x2, 0x6, 0x4, 0xC, 0x8, 0x9};
+    if (axis == 2) {
+      bits2 = bits;
+      if (!bits) return;
+      int i2 = -1;
+      for (int i = 0; i < 8; i++) if (SEQ[i] == bits) i2 = i;
+      if (i2 < 0) { bad2 = true; return; }
+      if (last2 >= 0) { int d = (i2 - last2 + 8) % 8; if (d == 1) rotor2++; else if (d == 7) rotor2--; else if (d != 0) bad2 = true; }
+      last2 = i2;
+      return;
+    }
     if (!bits) return;
     int idx = -1;
     for (int i = 0; i < 8; i++) if (SEQ[i] == bits) idx = i;
@@ -156,6 +167,25 @@ static void testMotion() {
     q.m.applySettings();
     q.g("G0 X1 Y1");
     CHECK(q.hal.rotor[0] == 100 && q.hal.rotor[1] == -100 && q.m.motion.pos[1] == 100);
+  }
+  {  // the second Y motor steps with the first, one for one: mirrored as shipped, the same way when its setting is on. X never moves it
+    Rig q;
+    q.g("G0 X3 Y2");
+    CHECK(q.hal.rotor[1] == 200 && q.hal.rotor2 == -200 && !q.hal.bad2);
+    q.g("G0 X0 Y0.5");
+    CHECK(q.hal.rotor[1] == 50 && q.hal.rotor2 == -50 && !q.hal.bad2);
+    Rig s;
+    s.ctl.cfg.reverseY2 = 1;
+    s.m.applySettings();
+    s.g("G0 X1 Y2");
+    CHECK(s.hal.rotor[1] == 200 && s.hal.rotor2 == 200 && !s.hal.bad2);
+    Rig i;                                  // Reverse Y turns both
+    i.ctl.cfg.invertY = 1;
+    i.m.applySettings();
+    i.g("G0 Y1");
+    CHECK(i.hal.rotor[1] == -100 && i.hal.rotor2 == 100 && !i.hal.bad2);
+    i.m.motion.release();
+    CHECK(i.hal.bits2 == 0);                // and it rests with the others
   }
 }
 
@@ -461,6 +491,7 @@ static void testHomingAndLimits() {
     c2.begin();
     CHECK(c2.cfg.penDown == 77 && c2.cfg.homeDirY == 1 && std::string(c2.cfg.ssid) == "homewifi");   // nothing lost
     CHECK(c2.cfg.ipLast == 200 && c2.cfg.version == SETTINGS_VERSION);
+    CHECK(c2.cfg.reverseY2 == 0);          // that byte was unused too
     old.version = 2;                       // anything older still falls back to the factory values
     h2.saved = old;
     Controller c3(h2);

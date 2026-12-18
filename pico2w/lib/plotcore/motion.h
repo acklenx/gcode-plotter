@@ -14,6 +14,7 @@ class Motion {
   float maxSpeed = 800.0f, startSpeed = 250.0f, accel = 1500.0f;
   long pos[2] = {0, 0};
   int dirSign[2] = {1, 1};              // -1 reverses that motor
+  int y2Sign = -1;                      // the second Y motor against the first: -1 = mirrored (they face each other), 1 = the same way
   bool energized = false;
   volatile bool *abortFlag = nullptr;   // set true elsewhere to cut a move short
   volatile float *overridePct = nullptr;  // live speed scale, 100 = normal
@@ -36,6 +37,7 @@ class Motion {
   void release() {
     hal_.coils(0, 0);
     hal_.coils(1, 0);
+    hal_.coils(2, 0);
     energized = false;
   }
 
@@ -201,6 +203,7 @@ private:
   void write(int axis) {
     static const uint8_t SEQ[8] = {0x1, 0x3, 0x2, 0x6, 0x4, 0xC, 0x8, 0x9};
     hal_.coils(axis, SEQ[phase_[axis] & 7]);
+    if (axis == 1) hal_.coils(2, SEQ[(y2Sign * phase_[1]) & 7]);      // both Y motors always step together
   }
 
   void stepAxis(int axis, int dir) {

@@ -9,7 +9,7 @@
 
 struct Hal {
   // motors / pen / switches (used from the motion core)
-  virtual void coils(int axis, uint8_t bits) = 0;   // bit0..3 = IN1..IN4
+  virtual void coils(int axis, uint8_t bits) = 0;   // bit0..3 = IN1..IN4. axis 0 = X, 1 = Y (the right-hand Y motor), 2 = the second, left-hand Y motor
   virtual uint32_t micros() = 0;
   virtual uint32_t millis() = 0;
   virtual void delayMs(uint32_t ms) = 0;
@@ -39,6 +39,8 @@ struct Settings {
   float stepsPerMmX, stepsPerMmY;
   float areaW, areaH;                 // mm
   uint8_t invertX, invertY;
+  uint8_t reverseY2;                  // the left Y motor faces the other way, so it normally turns opposite to the right one. 1 = turn it the same way instead.
+                                      // (It sits in what was an unused byte, always 0, so settings saved by older firmware stay valid.)
   // speed (mm/s, mm/s^2)
   float maxSpeed, drawSpeed, startSpeed, accel;
   // pen
@@ -59,6 +61,7 @@ struct Settings {
   uint8_t ipLast;                     // on the saved Wi-Fi, ask for the address ending in this number (0 = whatever the router gives)
 };
 
+static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
 static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
 static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
 static const uint16_t SETTINGS_VERSION = 4;

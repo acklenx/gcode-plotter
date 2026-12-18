@@ -34,6 +34,7 @@
 |---|---|
 | Mirrored or upside down | The home corner setting does not match where your pen parks. **Settings, Drawing area, Home corner** |
 | One axis runs the wrong way | The same setting, or the *reverse* switch for that axis in Settings |
+| The two Y motors fight: the bridge twists or buzzes and does not move | One of them turns the wrong way. Turn on **Reverse the left Y motor only** under Settings, Calibration |
 | Everything is too big or too small | Steps per mm. Draw the 50 mm calibration square (Draw, Calibration), measure it, and use the calculator in Settings |
 | Circles come out as ovals | Steps per mm differs between X and Y: calibrate each |
 | Lines wobble or corners are rounded | Slow down (Settings, Speed), and check the belts or racks for slack |

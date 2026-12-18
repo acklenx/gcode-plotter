@@ -5,8 +5,10 @@
 //
 //   Core 0: USB serial, Wi-Fi, web server.      Core 1: motors and pen.
 //
-// Pins:  X motor IN1..IN4 = GP10, GP11, GP12, GP13
-//        Y motor IN1..IN4 = GP21, GP20, GP19, GP18
+// Pins:  X motor       IN1..IN4 = GP21, GP20, GP19, GP18
+//        Right Y motor IN1..IN4 = GP10, GP11, GP12, GP13
+//        Left Y motor  IN1..IN4 = GP6, GP7, GP8, GP9
+//        (in every block IN1 is the pin nearest the USB socket; the two Y motors always step together)
 //        Pen servo signal = GP22
 //        Limit switches   = GP2 (X), GP3 (Y), each switching to GND
 //        Status light     = the board's own LED, and GP15 for an optional bigger one
@@ -27,7 +29,7 @@
 
 bool core1_separate_stack = true;
 
-static const uint8_t PINS[2][4] = {{10, 11, 12, 13}, {21, 20, 19, 18}};
+static const uint8_t PINS[3][4] = {{21, 20, 19, 18}, {10, 11, 12, 13}, {6, 7, 8, 9}};      // X, right Y, left Y
 static const uint8_t PIN_SERVO = 22;
 static const uint8_t PIN_ENDSTOP[2] = {2, 3};
 static const uint8_t PIN_LED_EXT = 15;
@@ -102,10 +104,9 @@ static String serialBuffer;
 
 // ---------------- core 1: motion ----------------
 void setup1() {
-  for (int a = 0; a < 2; a++) {
+  for (int a = 0; a < 3; a++)
     for (int i = 0; i < 4; i++) pinMode(PINS[a][i], OUTPUT);
-    pinMode(PIN_ENDSTOP[a], INPUT_PULLUP);
-  }
+  for (int a = 0; a < 2; a++) pinMode(PIN_ENDSTOP[a], INPUT_PULLUP);
   while (!ctl.ready) delay(1);
   penServo.attach(PIN_SERVO, 500, 2500);
   ctl.backBegin();
