@@ -3,7 +3,7 @@ import {$, h, icon, toast, on, emit, promptBox, confirmBox, download, debounce} 
 import {S} from "./app.js";
 import {store} from "./store.js";
 import {serialiseAll, deserialiseAll} from "./doc.js";
-import {addItem, setItems, loadText, resetHistory} from "./draw.js";
+import {addItem, setItems, loadText, resetHistory, hasContent} from "./draw.js";
 import {thumbnail} from "./paper.js";
 
 function thumbOf() {
@@ -14,13 +14,16 @@ function thumbOf() {
 
 async function renderProjects() {
   const box = $("projects"), list = await store.list();
+  // the page starts with an empty paper: what was on it last time is kept here, first in the list
+  const last = await store.get("autosave").catch(() => null);
+  if (last && last.data) list.unshift({...last, name: "Where you left off"});
   box.replaceChildren(...list.map(p => {
     const img = h("img", {src: p.thumb || "", alt: "", width: 220, height: 220, loading: "lazy"});
     return h("div", {class: "tile"},
       h("button", {type: "button", class: "open", "aria-label": "Open " + p.name, onclick: () => {
         // onto an empty paper this opens the drawing; otherwise its layers join the ones already there
         const items = deserialiseAll(p.data);
-        if (!S.items.length) { setItems(items, p.name); S.projectId = p.id; toast("Opened " + p.name); }
+        if (!hasContent()) { setItems(items, p.name); S.projectId = p.id === "autosave" ? null : p.id; toast("Opened " + p.name); }
         else { for (const d of items) addItem(d, {select: false}); toast(`Added ${p.name} to the drawing`); }
         emit("goto-tab", "draw");
       }},
@@ -34,7 +37,7 @@ async function renderProjects() {
 }
 
 async function saveCurrent() {
-  if (!S.items.length) return;
+  if (!hasContent()) return;
   const name = await promptBox("Save drawing", "Name", S.name || S.doc.name || "Drawing");
   if (!name) return;
   S.name = name;
@@ -52,8 +55,8 @@ async function saveCurrent() {
 let loaded = false;      // nothing is written until the drawing saved last time has been read back
 const saveNow = () => {
   if (!loaded) return;
-  if (S.items.length) store.put({id: "autosave", name: S.name, updated: Date.now(), thumb: "", data: serialiseAll(S.items, S.name)}).catch(() => {});
-  else store.remove("autosave").catch(() => {});
+  // (an empty paper does not wipe it: the page starts empty, and the drawing from last time waits in the Library)
+  if (hasContent()) store.put({id: "autosave", name: S.name, updated: Date.now(), thumb: "", data: serialiseAll(S.items, S.name)}).catch(() => {});
 };
 const autosave = debounce(saveNow, 350);
 
@@ -94,7 +97,10 @@ export function initLibrary() {
     if (restored) return;
     restored = true;
     // a tool's untouched preview does not stand in the way of the saved drawing
-    store.get("autosave").then(p => { if (p && S.items.every(d => d.draft)) { try { setItems(deserialiseAll(p.data), p.name || ""); } catch (e) { console.warn("could not restore the drawing in progress:", e); } } }).catch(() => {}).finally(() => { resetHistory(); loaded = true; });
+    // The paper starts empty, with one blank layer. (Until 2026-12-17 the drawing from last time came back by itself; it is in the Library now.)
+    if (!S.items.length) setItems([]);
+    resetHistory();
+    loaded = true;
   });
   on("doc-changed", autosave);
   document.addEventListener("visibilitychange", () => { if (document.hidden && restored) saveNow(); });

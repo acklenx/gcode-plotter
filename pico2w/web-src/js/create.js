@@ -3,7 +3,7 @@
 import {$, h, on, emit, toast, prefs, debounce, clamp} from "./util.js";
 import {S} from "./app.js";
 import {makeDoc, colorName} from "./doc.js";
-import {addItem, replaceItem, removeItem, itemById, selectItem} from "./draw.js";
+import {addItem, replaceItem, removeItem, itemById, selectItem, clearAll, makeBlank, isBlank, addBlankLayer} from "./draw.js";
 import {layout} from "./plan.js";
 import {link} from "./link.js";
 import {thumbnail} from "./paper.js";
@@ -14,10 +14,12 @@ import {simplify, bbox} from "./geom.js";
 
 const TEXT_TOOL = {id: "text", name: "Text Only", kind: "text"};
 const LIBRARY_TOOL = {id: "library", name: "Library", kind: "link"};
-const TEXT_DEFAULTS = {text: "Hello!", font: "futural", align: "center", lineGap: 1.3, spacing: 0, pen: PALETTE[0], fill: "none", fillPen: "same", fillGap: 1};
+const PLACEHOLDER = "Your Text Here";      // shown on the paper until something is typed
+const NEW_TOOL = {id: "new", name: "New", kind: "new"};
+const TEXT_DEFAULTS = {text: "", font: "futural", align: "center", lineGap: 1.3, spacing: 0, pen: PALETTE[0], fill: "none", fillPen: "same", fillGap: 1};
 const SKETCH_TOOL = {id: "sketch", name: "Sketch", kind: "sketch"};
 const PHOTO_TOOL = {id: "photo", name: "Photo", kind: "photo"};
-const TOOLS = [SKETCH_TOOL, TEXT_TOOL, LIBRARY_TOOL, PHOTO_TOOL, ...GENERATORS.map(g => ({...g, kind: "gen"})), ...CALIBRATIONS.map(c => ({...c, kind: "cal"}))];
+const TOOLS = [NEW_TOOL, LIBRARY_TOOL, TEXT_TOOL, SKETCH_TOOL, PHOTO_TOOL, ...GENERATORS.map(g => ({...g, kind: "gen"})), ...CALIBRATIONS.map(c => ({...c, kind: "cal"}))];
 const state = prefs.get("create", {});
 let tool = null, values = {}, strokes = [], sketchColor = PALETTE[0], photo = null, started = false;
 // Every tool adds a layer to the drawing. curId is the layer this panel is editing: the
@@ -48,7 +50,7 @@ function build() {
     }
     const outlined = fontInfo(values.font).kind === "outline", filled = outlined && values.fill !== "none";
     const fillCol = filled ? (values.fillPen === "same" ? values.pen : values.fillPen) : null;
-    const shapes = renderText(values.text || "", values.font, {lineGap: values.lineGap, align: values.align, spacing: values.spacing, color: values.pen, fill: fillCol});
+    const shapes = renderText(values.text || PLACEHOLDER, values.font, {lineGap: values.lineGap, align: values.align, spacing: values.spacing, color: values.pen, fill: fillCol});
     const hints = outlined ? {[values.pen]: {fill: "none"}} : null;
     if (filled) hints[fillCol] = {fill: values.fill, spacing: values.fillGap, hatchAngle: 45};
     return {shapes, hints, keep: true, opts: {unit: "px"}};
@@ -77,7 +79,8 @@ function refresh(touch = true) {
   let cur = curItem();
   if (cur && cur.toolId !== tool.id) { cur = null; curId = null; }
   if (!r.shapes.length) {
-    if (cur) { const id = cur.id; curId = null; mine(() => removeItem(id)); }
+    if (cur && tool.kind === "sketch") { if (!isBlank(cur)) mine(() => replaceItem(cur.id, makeBlank())); }      // a sketch with nothing on it stays, as a blank layer
+    else if (cur) { const id = cur.id; curId = null; mine(() => removeItem(id)); }
     return;
   }
   const doc = makeDoc(tool.kind === "text" ? (values.text || "Text").split("\n")[0].slice(0, 20) : tool.name, "shapes", r.shapes, r.opts);
@@ -168,7 +171,7 @@ function renderForm() {
   const kids = [];
   if (t.kind === "gen") kids.push(...t.params.map(slider));
   if (t.kind === "text") {
-    const ta = h("textarea", {rows: 3, "aria-label": "Text to draw", maxlength: 300});
+    const ta = h("textarea", {rows: 3, "aria-label": "Text to draw", maxlength: 300, placeholder: PLACEHOLDER});
     ta.value = values.text;
     ta.addEventListener("input", () => { values.text = ta.value; refreshSoon(); });
     const outlined = fontInfo(values.font).kind === "outline", filled = outlined && values.fill !== "none";
@@ -211,13 +214,24 @@ function bind(t, item) {
   sketchMode();
 }
 const editable = d => !!d && !!d.toolId && !!d.values && d.toolId !== "photo" && TOOLS.some(t => t.id === d.toolId);
+// Put the cursor in the text box, with what is there selected, so typing replaces it (and a phone shows its keyboard).
+function focusText() { const ta = document.querySelector("#toolForm textarea"); if (ta) { ta.focus(); ta.select(); } }
 function pick(t) {
   if (t.kind === "link") { emit("goto-tab", "library"); return; }
+  if (t.kind === "new") {                 // a clean sheet: every layer goes, and one blank layer takes their place
+    const had = S.items.some(d => !isBlank(d));
+    curId = null;
+    mine(() => clearAll());
+    bind(SKETCH_TOOL, itemById(S.sel));
+    toast(had ? "New drawing. Undo brings the old one back." : "New drawing");
+    return;
+  }
   const prev = curItem(), sel = S.sel && itemById(S.sel);
-  if (editable(sel) && sel.toolId === t.id) { bind(t, sel); return; }    // carry on with the layer this tool made
+  if (editable(sel) && sel.toolId === t.id) { bind(t, sel); if (t.kind === "text") focusText(); return; }    // carry on with the layer this tool made
   if (prev && prev.draft) { curId = null; mine(() => removeItem(prev.id)); }       // it was only being looked at
   bind(t, null);
   refresh(false);
+  if (t.kind === "text") focusText();
 }
 
 // ---------- sketch: drawn straight onto the paper, in millimetres ----------
@@ -274,6 +288,7 @@ function toolThumb(t) {
     if (t.kind === "gen") { const v = {}; for (const p of t.params) v[p.key] = p.def; v.colors = Math.min(2, v.colors || 1); shapes = t.make(v, rng); }
     else if (t.kind === "cal") shapes = t.make(S.settings).shapes;
     else if (t.kind === "text") shapes = flipY(renderText("Abc", "futural"));
+    else if (t.kind === "new") shapes = [{stroke: PALETTE[0], subs: [{pts: [[0, 0], [30, 0], [40, -10], [40, -52], [0, -52], [0, 0]]}, {pts: [[30, 0], [30, -10], [40, -10]]}]}, {stroke: PALETTE[2], subs: [{pts: [[20, -20], [20, -40]]}, {pts: [[10, -30], [30, -30]]}]}];
     else if (t.kind === "link") shapes = [[0, 0, 26, 20], [32, 0, 26, 20], [0, -26, 26, 20], [32, -26, 26, 20]].map(([x, y, w, hh], i) => ({stroke: PALETTE[i % 4], subs: [{pts: [[x, y], [x + w, y], [x + w, y + hh], [x, y + hh], [x, y]]}]}));
     else if (t.kind === "sketch") shapes = [{stroke: PALETTE[1], subs: [{pts: Array.from({length: 40}, (_, i) => [i, 12 * Math.sin(i / 4) + i * 0.4])}]}, {stroke: PALETTE[2], subs: [{pts: Array.from({length: 30}, (_, i) => [8 + 12 * Math.cos(i / 4.6), -22 + 10 * Math.sin(i / 4.6)])}]}];
     else if (t.kind === "photo") shapes = Array.from({length: 7}, (_, r) => ({stroke: PALETTE[0], subs: [{pts: Array.from({length: 60}, (_, i) => [i, r * 8 + Math.sin(i * (0.3 + 0.5 * Math.exp(-(((i - 30) / 12) ** 2 + ((r - 3) / 2) ** 2)))) * 3 * Math.exp(-(((i - 30) / 14) ** 2 + ((r - 3) / 2.4) ** 2))])}]}));
@@ -294,12 +309,12 @@ export function initCreate() {
   };
   // "New layer": keep the same tool, but what is made next goes on a layer of its own
   $("toolNew").onclick = () => {
-    if (S.sel) selectItem(null);
-    else { const prev = curItem(); if (prev) prev.draft = false; bind(tool, null); if (tool.kind === "text") { values.text = ""; renderForm(); } }
-    $("toolNew").disabled = true;
+    const prev = curItem();
+    if (prev) prev.draft = false;
+    if (tool.kind === "sketch" || tool.kind === "photo") { mine(() => addBlankLayer()); bind(tool.kind === "sketch" ? tool : SKETCH_TOOL, itemById(S.sel)); }
+    else { bind(tool, null); if (tool.kind === "text") { values.text = ""; renderForm(); } refresh(false); }
     toast(tool.kind === "sketch" ? "New layer: draw on the paper to start it" : tool.kind === "text" ? "New layer: type to start it" : "New layer");
-    if (tool.kind === "text") { const ta = document.querySelector("#toolForm textarea"); if (ta) ta.focus(); }
-    else if (tool.kind !== "sketch" && tool.kind !== "photo") refresh(false);
+    if (tool.kind === "text") focusText();
   };
   const syncNew = () => { $("toolNew").disabled = !curItem(); };
   on("doc-changed", syncNew);

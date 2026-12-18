@@ -1,11 +1,11 @@
 // The strip of layer thumbnails beside the paper. Layers are drawn from the first
 // to the last. Click one to select it (again to let go), drag it to change the order.
-import {$, h, on, emit, toast, icon, clamp} from "./util.js";
+import {$, h, on, emit, toast, icon, clamp, confirmBox} from "./util.js";
 import {S, jobActive} from "./app.js";
 import {thumbnail} from "./paper.js";
 import {PALETTE} from "./generators.js";
 import {makePause, recolor, colorName, isGroup, leavesOf, leafCount} from "./doc.js";
-import {addItem, removeItem, moveItem, selectItem, itemById, replan, alignItems, distributeItems, matchSize, centreOnPaper, duplicateItems, nudgeItems, removeSelected, copyText, pasteText, hasClip, groupSelected, ungroupSelected, snapshot, restore, holdHistory, undo, redo, canUndo, canRedo} from "./draw.js";
+import {addItem, addBlankLayer, clearAll, removeItem, moveItem, selectItem, itemById, replan, alignItems, distributeItems, matchSize, centreOnPaper, duplicateItems, nudgeItems, removeSelected, copyText, pasteText, hasClip, groupSelected, ungroupSelected, snapshot, restore, holdHistory, undo, redo, canUndo, canRedo} from "./draw.js";
 
 let dragging = null;
 
@@ -59,10 +59,10 @@ function thumb(d, i) {
   b.addEventListener("pointerup", end);
   b.addEventListener("pointercancel", end);
   b.addEventListener("keydown", e => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectItem(S.sel === d.id ? null : d.id); refocus(d.id); }
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectItem(d.id); refocus(d.id); }
     else if ((e.key === "ArrowUp" || e.key === "ArrowLeft") && e.altKey) { e.preventDefault(); moveItem(d.id, i - 1); refocus(d.id); }
     else if ((e.key === "ArrowDown" || e.key === "ArrowRight") && e.altKey) { e.preventDefault(); moveItem(d.id, i + 1); refocus(d.id); }
-    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); removeItem(d.id); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); selectItem(d.id); removeSelected(); }
   });
   return b;
 }
@@ -77,7 +77,7 @@ function render() {
   const d = S.sel && itemById(S.sel), i = d ? S.items.indexOf(d) : -1;
   $("lyUp").disabled = !d || i === 0;
   $("lyDown").disabled = !d || i === S.items.length - 1;
-  $("lyDel").disabled = !d;
+  $("lyDel").disabled = false;
   $("lyNew").disabled = !d;
   $("arrCount").textContent = trial ? "trying it: click to keep" : S.sels.length > 1 ? S.sels.length + " layers selected" : S.sels.length ? "1 layer selected" : "nothing selected";
   const tint = d ? leavesOf(d).filter(x => x.kind !== "gcode" && x.kind !== "pause") : [];
@@ -92,10 +92,23 @@ function render() {
 
 export function initLayers() {
   // let go of the current layer: whatever is made next starts a new one
-  $("lyNew").onclick = () => { selectItem(null); emit("new-layer"); toast("New layer: the next thing you draw or type starts it"); };
+  // a new blank layer, selected: whatever is drawn or typed next goes on it
+  $("lyNew").onclick = () => { addBlankLayer(); emit("new-layer"); toast("New layer"); };
   $("lyUp").onclick = () => { const i = S.items.findIndex(d => d.id === S.sel); if (i > 0) moveItem(S.sel, i - 1); };
   $("lyDown").onclick = () => { const i = S.items.findIndex(d => d.id === S.sel); if (i >= 0) moveItem(S.sel, i + 1); };
-  $("lyDel").onclick = () => removeSelected();
+  // Delete: a press removes the selected layer; pressing and holding asks whether to remove them all
+  let held = false, holdTimer = null;
+  const del = $("lyDel");
+  del.addEventListener("pointerdown", () => {
+    held = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(async () => {
+      held = true;
+      if (await confirmBox("Delete all layers?", "Every layer on the paper is removed. Undo brings them back.", "Delete all", "danger")) clearAll();
+    }, 650);
+  });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) del.addEventListener(ev, () => clearTimeout(holdTimer));
+  del.onclick = () => { if (held) { held = false; return; } removeSelected(); };
   // ----- undo and redo: buttons above the paper, and the usual keys -----
   const hsync = () => { const busy = jobActive(); $("undoBtn").disabled = busy || !canUndo(); $("redoBtn").disabled = busy || !canRedo(); };
   const step = (fn, none) => { if (jobActive()) return; untry(); if (!fn()) toast(none); hsync(); };
@@ -205,7 +218,6 @@ export function initLayers() {
     else if ((e.key === "Delete" || e.key === "Backspace") && !e.target.closest("button")) { e.preventDefault(); removeSelected(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateItems(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") { e.preventDefault(); if (e.shiftKey) ungroup(); else group(); }
-    else if (e.key === "Escape") selectItem(null);
   });
   // a pen change goes straight after the selected layer, or at the end
   $("lyPause").onclick = () => {

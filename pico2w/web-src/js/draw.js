@@ -1,6 +1,6 @@
 // Draw screen: load a file, place it, set up one pen per colour, and run it.
 import {homeXY} from "./geom.js";
-import {$, h, icon, toast, on, emit, fmtTime, fmtMm, segmented, download, debounce, confirmBox, clamp} from "./util.js";
+import {$, h, icon, toast, on, emit, fmtTime, fmtMm, segmented, download, debounce, confirmBox, dialog, clamp} from "./util.js";
 import {S, moving, send, canJog} from "./app.js";
 import {api, conn} from "./api.js";
 import {importSvg} from "./svgimport.js";
@@ -22,10 +22,34 @@ function giveIds(d, fresh) {
 // the layers of an item that can be moved about (everything except G-code files and pen changes)
 const parts = d => leavesOf(d).filter(x => x.kind !== "pause");
 const canMove = d => !!d && d.kind !== "pause" && parts(d).length > 0 && parts(d).every(x => x.kind !== "gcode");
-function changed() { stopSim(); syncControls(); replan(); }
+// ---------- the rules: there is always a layer, and one layer is always selected ----------
+// A blank layer is an empty sketch. It stands in when there is nothing else, and goes as soon as something real is added.
+export const isBlank = d => !!d && d.kind === "shapes" && d.toolId === "sketch" && !d.shapes.length;
+export const hasContent = () => S.items.some(d => !isBlank(d));
+export function makeBlank() {
+  const d = makeDoc("Sketch", "shapes", [], {unit: "mm", absolute: true});
+  d.toolId = "sketch";
+  d.values = {strokes: []};
+  return d;
+}
+function tidy() {
+  if (!S.items.some(d => d.kind !== "pause")) S.items.push(giveIds(makeBlank(), true));
+  S.sels = S.sels.filter(id => itemById(id));
+  if (!S.sel || !itemById(S.sel) || !S.sels.includes(S.sel)) {
+    const pickable = S.items.filter(d => d.kind !== "pause");
+    S.sel = S.sels[S.sels.length - 1] || pickable[pickable.length - 1].id;
+    if (!S.sels.includes(S.sel)) S.sels = [S.sel];
+  }
+}
+function changed() { tidy(); stopSim(); syncControls(); replan(); }
 
 export function addItem(doc, {select = true, quiet = true, at = -1} = {}) {
   giveIds(doc, true);
+  if (doc.kind !== "pause" && !isBlank(doc) && S.items.some(isBlank)) {       // something real arrives: the blank layers have done their job
+    const before = at >= 0 ? S.items.slice(0, at).filter(isBlank).length : 0;
+    S.items = S.items.filter(d => !isBlank(d));
+    if (at >= 0) at -= before;
+  }
   if (at >= 0 && at <= S.items.length) S.items.splice(at, 0, doc); else S.items.push(doc);
   if (select && doc.kind !== "pause") { S.sel = doc.id; S.sels = [doc.id]; }
   changed();
@@ -47,8 +71,12 @@ export function removeItem(id) {
   S.items.splice(i, 1);
   const wasSel = S.sels.includes(id) || S.sel === id;
   S.sels = S.sels.filter(x => x !== id);
-  if (S.sel === id) S.sel = S.sels[S.sels.length - 1] || null;
-  if (!S.items.length) { S.name = ""; S.projectId = null; }
+  if (S.sel === id) {             // the layer that takes its place in the list is selected next
+    const next = S.items.slice(i).find(d => d.kind !== "pause") || S.items.slice(0, i).reverse().find(d => d.kind !== "pause");
+    S.sel = S.sels[S.sels.length - 1] || (next ? next.id : null);
+    if (S.sel && !S.sels.includes(S.sel)) S.sels = [S.sel];
+  }
+  if (!hasContent()) { S.name = ""; S.projectId = null; }
   changed();
   if (wasSel) emit("sel");
 }
@@ -64,6 +92,7 @@ export function moveItem(id, to) {
 // selects everything from the main layer to this one; otherwise it becomes the only one selected.
 export function selectItem(id, mode) {
   id = id && itemById(id) ? id : null;
+  if (!id) return;                // one layer is always selected: there is no letting go, only picking another
   const before = S.sels.join() + "|" + S.sel;
   if (id && mode === "add") {
     S.sels = S.sels.includes(id) ? S.sels.filter(x => x !== id) : [...S.sels, id];
@@ -73,6 +102,7 @@ export function selectItem(id, mode) {
     S.sels = S.items.slice(Math.min(a, b), Math.max(a, b) + 1).filter(d => d.kind !== "pause").map(d => d.id);
     S.sel = id;
   } else { S.sel = id; S.sels = id ? [id] : []; }
+  if (!S.sels.length) { S.sels = [id]; S.sel = id; }             // Ctrl-click on the only selected layer leaves it selected
   if (S.sels.join() + "|" + S.sel === before) return;
   if (!histApplying && hpos >= 0) { hist[hpos].sels = S.sels.slice(); hist[hpos].sel = S.sel; }     // an undo comes back to this selection
   syncControls();
@@ -105,7 +135,7 @@ function syncSel() {
 }
 
 export function replan() {
-  S.plan = S.items.length ? buildPlan(S.items, S.settings) : null;
+  S.plan = hasContent() ? buildPlan(S.items.filter(d => !isBlank(d)), S.settings) : null;
   if (S.plan && S.doc && S.plan.layerStatsOf) S.plan.layerStats = S.plan.layerStatsOf[S.doc.id] || [];
   S.paper.set({plan: S.plan, progress: null, simPen: null, ghost: null});
   syncSel();
@@ -388,7 +418,23 @@ export function ungroupSelected() {
   return gs.length;
 }
 
-export function removeSelected() { for (const id of [...S.sels]) removeItem(id); }
+// Deleting waits half a second before it works again, so a second press that was meant for the layer just removed does not take the next one.
+let lastRemove = 0;
+export function removeSelected() {
+  if (Date.now() - lastRemove < 500) return false;
+  lastRemove = Date.now();
+  for (const id of [...S.sels]) removeItem(id);
+  return true;
+}
+// a new blank layer straight after the selected one, selected
+export function addBlankLayer() {
+  const i = S.items.findIndex(d => d.id === S.sel), d = giveIds(makeBlank(), true);
+  S.items.splice(i >= 0 ? i + 1 : S.items.length, 0, d);
+  S.sel = d.id; S.sels = [d.id];
+  changed();
+  emit("sel");
+  return d;
+}
 
 function hitItem(x, y, tol) {
   const plan = S.plan;
@@ -420,7 +466,7 @@ function initPicker() {
       let id = hitItem(x, y, tol);
       // anywhere inside the box of a selected layer takes hold of it
       if (!id) { const inb = [sb, ...(S.paper.selMore || [])].find(q => q && x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1); if (inb) id = inb.id; }
-      if (!id) { if (S.sel && !add) selectItem(null); return false; }
+      if (!id) return false;
       if (add) { selectItem(id, "add"); return true; }                 // Ctrl- or Shift-click: in or out of the selection
       if (!S.sels.includes(id)) selectItem(id);
       else if (id !== S.sel) { S.sel = id; syncSel(); syncControls(); emit("sel"); }
@@ -468,7 +514,7 @@ export async function loadFile(file) {
 
 // A drawing file holds every layer, so it can be handed to someone else and carried on with.
 export async function shareDrawing() {
-  if (!S.items.length) return;
+  if (!hasContent()) return;
   const name = S.name || S.doc.name || "Drawing";
   const text = JSON.stringify({format: "penplotter-drawing", name, updated: Date.now(), data: serialiseAll(S.items, name)});
   const fname = name.replace(/[^\w .-]+/g, "_") + ".plot.json";
@@ -487,7 +533,7 @@ export function loadText(text, name, forceSvg) {
       try { o = JSON.parse(text); } catch (e) { throw new Error("That file is not a drawing this app can read."); }
       if (!o || !o.data) throw new Error("That file is not a drawing this app can read.");
       const items = deserialiseAll(o.data);
-      const empty = !S.items.length;
+      const empty = !hasContent();
       for (const d of items) addItem(d, {select: false});
       if (empty && o.name) S.name = o.name;
       replan();
@@ -510,8 +556,8 @@ export function loadText(text, name, forceSvg) {
 
 function syncControls() {
   const doc = S.doc;
-  $("docArea").hidden = !S.items.length;
-  document.querySelector(".app").classList.toggle("hasdoc", S.items.length > 0);
+  $("docArea").hidden = !hasContent();
+  document.querySelector(".app").classList.toggle("hasdoc", hasContent());
   if (!doc) { $("placeCard").hidden = $("layersCard").hidden = true; return; }
   const isG = doc.kind === "gcode" || isGroup(doc);       // nothing to set for these: a group is opened to change its layers
   $("placeCard").hidden = isG;
@@ -578,9 +624,9 @@ function updateButtons() {
   $("goBtn").title = demo ? "No plotter connected: play the drawing through line by line" : "Start drawing on the plotter";
   $("frameBtn").disabled = !S.plan || !S.plan.box || !canJog() || (S.status && S.status.state !== "idle");
   $("exportBtn").disabled = !ready;
-  $("shareBtn").disabled = !S.items.length;
-  $("saveBtn").disabled = !S.items.length;
-  $("newBtn").disabled = !S.items.length;
+  $("shareBtn").disabled = !hasContent();
+  $("saveBtn").disabled = !hasContent();
+  $("newBtn").disabled = !hasContent();
 }
 
 // ---------- layers (one pen per colour) ----------
@@ -637,8 +683,20 @@ function stopSim() {
 }
 // Send the drawing to the plotter and start it. Used by both Start buttons.
 async function startDrawing() {
-  const plan = S.plan;
+  let plan = S.plan;
   if (!plan || moving()) return;
+  // More than one colour, or a pen change: one pen for all of it, or stop for each colour?
+  const real = S.items.filter(d => !isBlank(d)), asWritten = real.length === 1 && real[0].kind === "gcode";
+  const colours = new Set(plan.strokes.map(s => s.color).filter(Boolean)).size, stops = plan.lines.filter(l => /^M0(\s|$)/.test(l)).length;
+  if (!asWritten && (colours > 1 || stops > 0)) {
+    const how = await dialog({title: "One colour or in colour?", body: [
+      h("p", {text: colours > 1 ? `This drawing has ${colours} colours.` : "This drawing has a pen change in it."}),
+      h("p", {}, h("b", {text: "One colour: "}), "everything is drawn with the pen that is in the holder now, without stopping."),
+      h("p", {}, h("b", {text: "In colour: "}), "the plotter stops before each new colour, parks at home and waits while you change the pen.")],
+      buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "One colour", value: "mono"}, {label: "In colour", value: "color", kind: "primary"}]});
+    if (!how) return;
+    plan = buildPlan(real, {...S.settings, penMode: how}) || plan;
+  }
   if (S.status && !S.status.homed && !(await confirmBox("Home is not set", "The plotter does not know where the paper corner is yet. Draw from where the pen is now?", "Draw from here"))) return;
   stopSim();
   S.uploading = true;

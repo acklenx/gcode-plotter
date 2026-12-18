@@ -12,8 +12,8 @@
 <link rel="icon" href="icons/icon.h-954d3168.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.h-5f95713b.png">
 <link rel="preload" href="fonts/space-grotesk.h-06408904.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.h-6b5adf46.css">
-<script type="module" src="app.h-b08b14b9.js"></script>
+<link rel="stylesheet" href="app.h-69b3b06b.css">
+<script type="module" src="app.h-c7efea8e.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
@@ -121,6 +121,7 @@
       <button role="tab" id="tab-settings" aria-controls="p-settings" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
       <button role="tab" id="tab-wiring" aria-controls="p-wiring" aria-selected="false" tabindex="-1" class="tab"><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg><span>Wiring</span></button>
     </div>
+    <button class="tab morehelp" id="moreHelp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
   </nav>
 
   <div class="stagecol">
@@ -265,10 +266,11 @@
       <div class="card">
         <div class="cardhead"><h2>Home</h2><span class="pillrow" id="switchPills" hidden><span class="pill" id="swX">X</span><span class="pill" id="swY">Y</span></span></div>
         <div class="row">
-          <button class="btn primary" id="setHomeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Set home here</span></button>
+          <button class="btn primary" id="setHomeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Set home</span></button>
+          <button class="btn" id="setMaxBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg><span>Set max</span></button>
           <button class="btn" id="homeBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span id="homeBtnLabel">Find home</span></button>
         </div>
-        <p class="note" id="homeNote">Home is one corner of the drawing area. Move the pen there, then press <b>Set home here</b>.</p>
+        <p class="note" id="homeNote">Home is one corner of the drawing area. Move the pen there, then press <b>Set home</b>.</p>
         <form class="goto" id="gotoForm">
           <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" value="0"></label>
           <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" value="0"></label>
@@ -296,7 +298,7 @@
         <summary><h2>How to use it</h2><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
         <ol>
           <li><b>Paper and pen.</b> Tape the paper down and fit the pen so its tip clears the paper by a couple of millimetres when it is up.</li>
-          <li><b>Set home.</b> Use the arrows to bring the pen to the <span id="guideCorner">home</span> corner of the drawing area, a few millimetres clear of both end stops, then press <b>Set home here</b>. With limit switches fitted, press <b>Find home</b> instead.</li>
+          <li><b>Set home.</b> Use the arrows to bring the pen to the <span id="guideCorner">home</span> corner of the drawing area, a few millimetres clear of both end stops, then press <b>Set home</b>. To tell the plotter how big the drawing area is, drive the pen to the opposite corner and press <b>Set max</b>. With limit switches fitted, press <b>Find home</b> instead.</li>
           <li><b>Pick something to draw.</b> <b>Draw</b> makes lettering, sketches, patterns and photo tracings. <b>Upload</b> takes an SVG or G-code file. <b>Library</b> has ready-made demos.</li>
           <li><b>Check the preview.</b> It shows exactly what will be drawn, in each pen's colour. Change the size, position and the settings for each colour.</li>
           <li><b>Start drawing.</b> The drawing is copied to the plotter first, so you can close this page or let your phone sleep. When it asks for a new pen, swap it and press <b>Continue</b>.</li>

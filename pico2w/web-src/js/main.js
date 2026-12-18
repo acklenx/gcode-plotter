@@ -1,11 +1,11 @@
 // Boot, tabs, the status loop and everything in the header and job bar.
-import {initLink} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
+import {initLink, link} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
 import {$, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
 import {api, conn} from "./api.js";
 import {S, loadSettings, jobActive} from "./app.js";
 import {Paper} from "./paper.js";
 import {initControl} from "./control.js";
-import {initDraw, clearAll, replan, resetHistory} from "./draw.js";
+import {initDraw, clearAll, replan, resetHistory, hasContent} from "./draw.js";
 import {initCreate} from "./create.js";
 import {initConsole} from "./console.js";
 import {initLibrary} from "./library.js";
@@ -29,7 +29,40 @@ applyTheme(theme);
 
 // ---------- tabs ----------
 const tabs = [...document.querySelectorAll("[role=tab]")];
-export function showTab(name, focus) {
+// ---- on a phone ----
+// There is no bar of screens at the bottom. The page opens on Draw. The question mark at the top opens everything else as one
+// long page (Move, Settings, Console, Library, Wiring, Upload, in that order) under a bar of the same names, which jump to
+// their part of the page. Draw in that bar goes back to drawing.
+const phone = () => matchMedia("(max-width:979px)").matches;
+const MORE = ["control", "settings", "console", "library", "wiring", "draw"];
+let more = false;
+for (const t of tabs) $(t.getAttribute("aria-controls")).dataset.title = t.textContent.trim();
+function setMore(on) {
+  more = on;
+  document.body.classList.toggle("more", on);
+  $("helpBtn").setAttribute("aria-expanded", on ? "true" : "false");
+}
+export function showMore(at) {
+  const was = more;
+  setMore(true);
+  for (const t of tabs) {
+    t.setAttribute("aria-selected", "false");
+    t.tabIndex = 0;
+    $(t.getAttribute("aria-controls")).hidden = t.id === "tab-create";
+  }
+  document.querySelector(".app").dataset.tab = "more";
+  if (!was) { for (const n of MORE) emit("tab", n); emit("tab", "more"); }      // every part fills itself in, as when its screen is opened
+  const el = at && at !== "create" ? $("p-" + at) : null;
+  requestAnimationFrame(() => { if (el) el.scrollIntoView({block: "start"}); else window.scrollTo({top: 0}); });
+}
+on("more-toggle", () => { if (more) showTab("create"); else showMore(); });
+matchMedia("(max-width:979px)").addEventListener("change", e => { if (!e.matches && more) showTab(prefs.get("tab", "control")); else if (e.matches && !more) showTab("create"); });
+// how "nav": one of the screen buttons was pressed
+export function showTab(name, focus, how) {
+  // Upload is two things on a phone: with nothing on the paper it is the place to open a file, a part of the one page;
+  // with a drawing on the paper it is the screen where that drawing is sized, placed and started, and needs the paper in view.
+  if (phone() && name !== "create" && (name !== "draw" || (how === "nav" && !hasContent()))) return showMore(name);
+  setMore(false);
   for (const t of tabs) {
     const on = t.id === "tab-" + name;
     t.setAttribute("aria-selected", on ? "true" : "false");
@@ -43,7 +76,7 @@ export function showTab(name, focus) {
   if (matchMedia("(max-width:979px)").matches) window.scrollTo({top: 0});
 }
 tabs.forEach((t, i) => {
-  t.addEventListener("click", () => showTab(t.id.slice(4)));
+  t.addEventListener("click", () => showTab(t.id.slice(4), false, "nav"));
   t.addEventListener("keydown", e => {
     const d = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
     if (d) { e.preventDefault(); showTab(tabs[(i + d + tabs.length) % tabs.length].id.slice(4), true); }
@@ -221,7 +254,7 @@ initHelp();
 const themeSeg = segmented($("themeSeg"), "theme", v => { prefs.set("theme", v); applyTheme(v); });
 themeSeg.set(theme);
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(prefs.get("theme", "dark")));
-showTab(prefs.get("tab", "control"));
+showTab(phone() && !link.used ? "create" : prefs.get("tab", "control"));
 on("conn", render);
 api.connect().then(poll);
 if ("serviceWorker" in navigator && location.protocol === "https:") {

@@ -34,21 +34,32 @@ view on all of them. **Help** and **About** are in the top bar, next to **Stop**
 
 ![Draw, text](img/draw-text.png)
 
-Pick a tool; what it makes appears on the paper as a new layer.
+The paper starts empty, with one blank layer, and one layer is always selected. Pick a tool; what
+it makes appears on the paper as a layer. The drawing that was on the paper last time is in the
+Library, as **Where you left off**.
 
 | Tool | What it makes |
 |---|---|
+| **New** | A clean sheet: every layer goes and one blank layer takes their place. Undo brings them back |
 | **Sketch** | Draw on the paper with a finger, pen or mouse. Six colours, undo, clear |
-| **Text Only** | Words in 28 lettering styles. Single-line styles are quick to draw; outline styles can be left empty, hatched, cross-hatched or filled, in the same pen or a second one |
+| **Text Only** | Words in 28 lettering styles. The paper shows *Your Text Here* until you type. Single-line styles are quick to draw; outline styles can be left empty, hatched, cross-hatched or filled, in the same pen or a second one |
 | **Library** | Jumps to the demo drawings and your saved ones |
 | **Photo** | Traces a picture as squiggles, cross-hatching or an outline |
 | **Patterns** | Spirograph, rose, Lissajous, spiral, star tunnel, maze, flow field, Truchet tiles, Hilbert curve, snowflake, tree, sunflower, ridgelines, moiré. Each has sliders, and *Surprise me* |
 | **Calibration** | A 50 mm square, rulers, pen-pressure and speed tests, circles |
 
-**New layer** lets go of the current layer so the next thing you make starts a fresh one.
+**New layer** adds a layer and selects it, so the next thing you make goes there. **Delete**
+removes the selected layer and then waits half a second before it works again; pressing and holding
+it offers to delete every layer. Deleting the last layer leaves a new blank one.
 **Next: colours, size and start** goes to Upload with the drawing kept.
 
 ![A pattern](img/draw-pattern.png)
+
+## Starting a drawing
+
+A drawing with more than one colour, or with a pen change in it, asks when it is started:
+**One colour** draws all of it with the pen that is in the holder, without stopping; **In colour**
+stops before each new colour, parks at home and waits while you change the pen.
 
 ## Upload
 
@@ -106,6 +117,14 @@ shows it in a tab of its own, to zoom or print. Below it the same connections ar
 | | | |
 |---|---|---|
 | ![Move](img/phone-move.png) | ![Draw](img/phone-draw.png) | ![Library](img/phone-library.png) |
+
+(These pictures show the earlier layout, with a bar of screens at the bottom.)
+
+A phone opens on **Draw**, and has no bar of screens. The **question mark** at the top opens a bar
+there: Draw, Move, Settings, Console, Library, Wiring, Upload, Help. Everything except Draw is then
+on one long page, in that order, and the names in the bar jump to their part of it. **Draw** goes
+back to drawing. With a drawing on the paper, **Upload** opens the screen where it is sized, placed
+and started.
 
 The paper stays pinned at the top while the controls scroll under it. When a drawing starts, the
 page scrolls to show the paper and as much of the G-code as fits.

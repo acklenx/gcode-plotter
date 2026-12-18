@@ -17,11 +17,13 @@ export const S = {
   uploading: false,
 };
 
-// The layer the controls act on: the selected one, or failing that the newest.
+// The layer the controls act on: the selected one, or failing that the newest. A blank layer (an empty sketch) has nothing
+// to set: with one selected the newest layer that has something on it is used, and with only blank layers there is none.
 Object.defineProperty(S, "doc", {get() {
+  const blank = d => d.kind === "shapes" && d.toolId === "sketch" && !d.shapes.length;
   const sel = S.sel && S.items.find(d => d.id === S.sel);
-  if (sel) return sel;
-  for (let i = S.items.length - 1; i >= 0; i--) if (S.items[i].kind !== "pause") return S.items[i];
+  if (sel && !blank(sel)) return sel;
+  for (let i = S.items.length - 1; i >= 0; i--) if (S.items[i].kind !== "pause" && !blank(S.items[i])) return S.items[i];
   return null;
 }});
 

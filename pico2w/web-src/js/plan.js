@@ -87,7 +87,13 @@ export function buildPlan(items, st) {
   const boxes = {}, itemStats = {}, layerStatsOf = {};
   let cur = home, drawn = 0, travelMm = 0, seconds = 0, lifts = 0, any = false, scale = 1, failed = 0;
   const penT = Math.abs(st.penDown - st.penUp) / Math.max(5, st.penRate) * 1.6 + st.penSettleMs / 1000;
+  // st.penMode, chosen when a drawing is started: "mono" = one pen for everything, so nothing stops for a pen change;
+  // "color" = stop before every new colour, also between layers that have no pen change of their own. Not set: only the stops the drawing asks for.
+  const mono = st.penMode === "mono", byColor = st.penMode === "color";
+  let lastColor = null, parked = true;
   const park = msg => {
+    if (mono) return;
+    parked = true;
     lines.push(goHome, msg);
     travelMm += toHome(cur);
     seconds += moveTime(toHome(cur), st.maxSpeed, st.startSpeed, st.accel);
@@ -139,7 +145,10 @@ export function buildPlan(items, st) {
       polys = joinStrokes(polys, pl.joinTol);
       const speed = Math.min(st.maxSpeed, Math.max(0.5, layer.speed));
       if (layer.pause && !firstLayer) park(`M0 Fit the ${layer.name} pen.`);
+      else if (byColor && any && !parked && lastColor && lastColor !== layer.color) park(`M0 Fit the ${layer.name} pen.`);
       firstLayer = false;
+      lastColor = layer.color;
+      parked = false;
       let mm = 0, count = 0;
       for (let pass = 0; pass < Math.max(1, layer.passes | 0); pass++) {
         // words are written the way they are read: first letter first, line by line

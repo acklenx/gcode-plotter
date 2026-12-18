@@ -1,5 +1,5 @@
 // Help and About, opened from the top bar on every screen.
-import {$, h, dialog} from "./util.js";
+import {$, h, dialog, emit} from "./util.js";
 import {S} from "./app.js";
 import {conn} from "./api.js";
 
@@ -66,7 +66,9 @@ export async function showHelp() {
 export const showAbout = () => dialog({title: "About Pen Plotter", body: aboutBody(), buttons: [{label: "Close", value: null, kind: "primary"}]});
 
 export function initHelp() {
-  $("helpBtn").onclick = showHelp;
+  // on a phone the question mark opens the page with every other screen on it; Help itself is a button there
+  $("helpBtn").onclick = () => { if (matchMedia("(max-width:979px)").matches) emit("more-toggle"); else showHelp(); };
+  $("moreHelp").onclick = showHelp;
   $("aboutBtn").onclick = showAbout;
   const g = $("githubLink");
   if (REPO_URL) { g.href = REPO_URL; g.hidden = false; }

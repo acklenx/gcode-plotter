@@ -23,6 +23,12 @@ let fails = 0, count = 0;
 const check = (ok, what) => { count++; if (!ok) { fails++; console.log("FAIL " + what); } else if (process.env.VERBOSE) console.log("ok   " + what); };
 const H = { "X-Requested-With": "plotter" };
 const status = async () => (await fetch(base + "/api/status")).json();
+// Press a start button. A drawing with several colours or a pen change asks first: answer with that button ("In colour", "One colour").
+const startJob = async (sel, how = "In colour") => {
+  await page.click(sel);
+  await page.waitForTimeout(150);
+  if (await page.evaluate(() => document.getElementById("dlg").open && document.getElementById("dlgTitle").textContent.startsWith("One colour"))) await page.click(`#dlgBtns button:has-text("${how}")`);
+};
 const post = (p, body = "") => fetch(base + p, { method: "POST", headers: H, body });
 const idle = async (ms = 60000) => { const t = Date.now(); for (;;) { const s = await status(); if (s.state === "idle") return s; if (Date.now() - t > ms) throw new Error("never idle: " + s.state); await new Promise(r => setTimeout(r, 40)); } };
 const trace = async () => (await fetch(base + "/sim/trace")).json();
@@ -210,7 +216,7 @@ await page.fill("#size", "100"); await page.dispatchEvent("#size", "input"); awa
 // ---------- run it: pen changes pause the job ----------
 await post("/sim/reset");
 const planned = await page.evaluate(() => ({ lines: window.__S.plan.lines, strokes: window.__S.plan.strokes.map(s => ({ c: s.color, a: s.pts[0], b: s.pts[s.pts.length - 1], n: s.pts.length })), drawMm: window.__S.plan.drawMm }));
-await page.click("#startBtn");
+await startJob("#startBtn");
 if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primary");
 let pauses = 0;
 for (let i = 0; i < 4; i++) {
@@ -241,9 +247,24 @@ for (let i = 0; i < Math.min(tr.length, planned.strokes.length); i++) {
 if (worst >= 0.03) console.log("     " + worstAt);
 check(worst < 0.03, `every stroke starts and ends where planned (worst ${worst.toFixed(3)} mm)`);
 
+// ---------- one colour or in colour: asked when a drawing with several colours is started ----------
+await page.click("#startBtn"); await page.waitForTimeout(150);
+check(/colours\./.test(await page.textContent("#dlgBody")) && (await page.$$eval("#dlgBtns button", bs => bs.map(b => b.textContent))).join() === "Cancel,One colour,In colour", "starting a drawing with several colours asks: Cancel, One colour, In colour");
+await page.click('#dlgBtns button:has-text("Cancel")'); await page.waitForTimeout(300);
+check((await status()).state === "idle" && await page.evaluate(() => !document.getElementById("dlg").open), "Cancel starts nothing");
+const sentLines = [];
+const grabJob = rq => { if (rq.url().endsWith("/api/job/append")) sentLines.push(...(rq.postData() || "").split("\n")); };
+page.on("request", grabJob);
+
 // ---------- stop mid-drawing ----------
-await page.click("#startBtn");
+await startJob("#startBtn", "One colour");
 await until(page, () => /Drawing|Paused/.test(document.getElementById("stateText").textContent), null, { timeout: 20000 });
+page.off("request", grabJob);
+{
+  const inColour = planned.lines.filter(l => /^M0(\s|$)/.test(l)).length, moves = l => /^G[01]\s/.test(l);
+  check(inColour === 4 && sentLines.length > 50 && !sentLines.some(l => /^M0(\s|$)/.test(l)) && sentLines.filter(l => /^G1\s/.test(l)).length === planned.lines.filter(l => /^G1\s/.test(l)).length,
+    `One colour sends the same drawing without the ${inColour} pen changes (${sentLines.length} lines sent, ${planned.lines.length} in colour)`);
+}
 await page.waitForTimeout(300);
 await page.click("#stopBtn");
 s = await idle();
@@ -261,7 +282,7 @@ const gp = await page.evaluate(() => ({ n: window.__S.plan.lines.length, box: wi
 check(gp.n === 10 && near(gp.box.x1, 30, 0.3) && near(gp.box.x0, 0, 0.3) && near(gp.box.y1, 30, 0.3), `G-code preview follows arcs: box x ${gp.box.x0.toFixed(1)}..${gp.box.x1.toFixed(1)}`);
 check(near(gp.mm, 40 + 2 * Math.PI * 10, 0.5), `G-code preview length ${gp.mm.toFixed(1)} mm`);
 await post("/sim/reset");
-await page.click("#startBtn");
+await startJob("#startBtn");
 for (let i = 0; i < 600; i++) { s = await status(); if (s.state === "idle" && s.job.total === 10 && s.job.done === 10) break; await new Promise(r => setTimeout(r, 50)); }
 check(s.job.done === 10 && s.job.errors === 0, "G-code job ran to the end");
 const tg = await trace();
@@ -275,7 +296,7 @@ await page.waitForSelector("#toolGrid .tool");
 const toolIds = await page.$$eval("#toolGrid .tool", els => els.map(e => e.dataset.id));
 check(toolIds.length >= 20, `${toolIds.length} tools on the Create screen`);
 for (const id of toolIds) {
-  if (id === "sketch" || id === "photo" || id === "library") continue;
+  if (id === "sketch" || id === "photo" || id === "library" || id === "new") continue;
   await page.click(`#toolGrid [data-id="${id}"]`);
   await page.waitForTimeout(160);
   const r = await page.evaluate(() => { const p = window.__S.plan, d = window.__S.doc; return p && d ? { n: p.strokes.length, box: p.box, mm: p.drawMm, layers: d.layers.length, exact: !!d.exact, bad: p.lines.filter(l => l.length >= 96 || /NaN|Infinity/.test(l)).length } : null; });
@@ -393,15 +414,19 @@ const lay = () => page.evaluate(() => ({ names: window.__S.items.map(d => (d.kin
   tool: (document.querySelector('#toolGrid [aria-checked="true"]') || {dataset: {}}).dataset.id, thumbs: document.querySelectorAll("#layerList .lthumb").length,
   strip: !document.getElementById("layerStrip").hidden, box: window.__S.paper.selBox && { ...window.__S.paper.selBox } }));
 const dragMm = async (mm, steps = 6) => { const q = await toScreen(mm); await page.mouse.move(q[0][0], q[0][1]); await page.mouse.down(); for (const pt of q.slice(1)) await page.mouse.move(pt[0], pt[1], { steps }); await page.mouse.up(); await page.waitForTimeout(200); };
-check(JSON.stringify(await page.$$eval("#toolGrid .tool", els => els.slice(0, 3).map(e => e.textContent))) === JSON.stringify(["Sketch", "Text Only", "Library"]), "Draw offers Sketch, Text Only and Library first");
+check(JSON.stringify(await page.$$eval("#toolGrid .tool", els => els.slice(0, 4).map(e => e.textContent))) === JSON.stringify(["New", "Library", "Text Only", "Sketch"]), "Draw offers New, Library and Text Only first, then Sketch");
 let LY = await lay();
-check(LY.names.length === 0 && !LY.strip, "an empty paper has no layers and no layer strip");
+check(LY.names.join() === "Sketch" && LY.sel === 0 && LY.strip && LY.thumbs === 1 && LY.tool === "sketch" && await page.evaluate(() => window.__S.items[0].shapes.length === 0 && !window.__S.plan && !window.__S.doc), "an empty paper has one blank layer, selected, and nothing to draw");
 await page.click('#toolGrid [data-id="sketch"]');
 await dragMm([[10, 72], [30, 76], [50, 72], [70, 76]]);
 LY = await lay();
-check(LY.names.join() === "Sketch" && LY.sel === 0 && LY.strip && LY.thumbs === 1, "a sketch stroke makes the first layer and a thumbnail for it");
+check(LY.names.join() === "Sketch" && LY.sel === 0 && LY.strip && LY.thumbs === 1 && await page.evaluate(() => window.__S.items[0].shapes.length === 1 && !!window.__S.plan), "a sketch stroke goes on the blank layer");
 await page.click('#toolGrid [data-id="text"]'); await page.waitForTimeout(200);
-check((await lay()).names.join() === "Sketch,Hello!*", "Text Only shows its sample as a second layer, not yet kept");
+check((await lay()).names.join() === "Sketch,Text*", "Text Only shows its placeholder as a second layer, not yet kept");
+check(await page.evaluate(() => { const ta = document.querySelector("#toolForm textarea"); return document.activeElement === ta && ta.value === "" && ta.placeholder === "Your Text Here"; }), "picking Text puts the cursor in the empty text box, which says Your Text Here");
+const phMm = await page.evaluate(() => window.__S.plan.drawMm);
+await page.keyboard.type("M"); await page.waitForTimeout(300);
+check(await page.evaluate(mm => window.__S.items[1].name === "M" && Math.abs(window.__S.plan.drawMm - mm) > 1, phMm), "the first letter typed replaces the placeholder on the paper");
 await page.fill("#toolForm textarea", "Maker Lab"); await page.waitForTimeout(300);
 check((await lay()).names.join() === "Sketch,Maker Lab", "typing makes it a real text layer");
 await page.click('#toolGrid [data-id="rose"]'); await page.waitForTimeout(200);
@@ -430,29 +455,41 @@ check(LY.sel === 1 && LY.tool === "text" && await page.inputValue("#toolForm tex
 await page.fill("#toolForm textarea", "Maker Lab Kids"); await page.waitForTimeout(300);
 LY = await lay();
 check(LY.names.join() === "Sketch,Maker Lab Kids,Spirograph" && LY.sel === 1, "editing the text changes that layer in place");
-// thumbnails: click selects, click again lets go
+// one layer is always selected: clicking the selected thumbnail again, or Escape, does not let go of it
 await page.locator(".lthumb").nth(1).click(); await page.waitForTimeout(150);
-check((await lay()).sel === -1 && await page.evaluate(() => !window.__S.paper.selBox), "clicking the selected thumbnail again lets go of the layer");
+await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+check((await lay()).sel === 1 && await page.evaluate(() => !!window.__S.paper.selBox && window.__S.sels.length === 1), "clicking the selected thumbnail again keeps it selected");
+await page.click("#toolNew"); await page.waitForTimeout(200);
+check((await lay()).names.join() === "Sketch,Maker Lab Kids,Spirograph,Text*" && (await lay()).sel === 3, "New layer with the text tool starts another text layer, with the placeholder");
 await page.fill("#toolForm textarea", "Second"); await page.waitForTimeout(300);
 LY = await lay();
-check(LY.names.join() === "Sketch,Maker Lab Kids,Spirograph,Second" && LY.sel === 3, "with nothing selected, typing makes another text layer: " + LY.names.join());
+check(LY.names.join() === "Sketch,Maker Lab Kids,Spirograph,Second" && LY.sel === 3, "typing fills that new text layer: " + LY.names.join());
 // New layer: the same tool again, on a layer of its own
 await page.click('#toolGrid [data-id="sketch"]'); await page.waitForTimeout(150);
 await dragMm([[10, 8], [30, 12], [50, 8]]);
 let nl = await lay();
-check(nl.names.join() === "Sketch,Maker Lab Kids,Spirograph,Second,Sketch" && nl.sel === 4, "with a text layer let go, a sketch starts a layer of its own: " + nl.names.join());
+check(nl.names.join() === "Sketch,Maker Lab Kids,Spirograph,Second,Sketch" && nl.sel === 4, "with a text layer selected, a sketch starts a layer of its own: " + nl.names.join());
 await dragMm([[10, 14], [30, 18], [50, 14]]);
 check((await lay()).names.length === 5 && await page.evaluate(() => window.__S.items[4].shapes.length === 2), "lifting the pen and drawing again carries on in the same sketch layer");
 check(await page.evaluate(() => !document.getElementById("toolNew").disabled), "the New layer button is offered while a layer is being worked on");
 await page.click("#toolNew"); await page.waitForTimeout(150);
+nl = await lay();
+check(nl.names.length === 6 && nl.sel === 5 && await page.evaluate(() => window.__S.items[5].shapes.length === 0), "New layer adds a blank sketch layer and selects it");
 await dragMm([[10, 20], [30, 24], [50, 20]]);
 nl = await lay();
 check(nl.names.length === 6 && nl.sel === 5 && await page.evaluate(() => window.__S.items[4].shapes.length === 2 && window.__S.items[5].shapes.length === 1), "New layer starts another sketch layer and leaves the first as it was");
 await page.click("#lyNew"); await page.waitForTimeout(150);
+nl = await lay();
+check(nl.names.length === 7 && nl.sel === 6, "the + in the layer strip adds a blank layer and selects it");
 await dragMm([[10, 26], [30, 30], [50, 26]]);
-check((await lay()).names.length === 7, "the + in the layer strip does the same");
-await page.evaluate(() => { for (const d of window.__S.items.slice(4)) document.querySelector(`.lthumb[data-id="${d.id}"]`).dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
-await page.waitForTimeout(200);
+check((await lay()).names.length === 7 && await page.evaluate(() => window.__S.items[6].shapes.length === 1), "what is drawn next goes on it");
+// deleting: a second delete within half a second does nothing; after that it works again
+const delKey = () => page.evaluate(() => { const d = window.__S.items[window.__S.items.length - 1]; document.querySelector(`.lthumb[data-id="${d.id}"]`).dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
+await delKey(); await delKey(); await page.waitForTimeout(150);
+nl = await lay();
+check(nl.names.length === 6 && nl.sel === 5, "a second delete straight after the first is ignored, and the next layer is selected");
+await page.waitForTimeout(550); await delKey(); await page.waitForTimeout(550); await delKey();
+await page.waitForTimeout(550);
 await page.locator(".lthumb").nth(3).click(); await page.waitForTimeout(150);
 nl = await lay();
 check(nl.names.join() === "Sketch,Maker Lab Kids,Spirograph,Second" && nl.sel === 3, "the extra sketch layers can be deleted again (Delete key on a thumbnail): " + nl.names.join());
@@ -479,7 +516,7 @@ await page.screenshot({ path: path.join(shots, "layers-desktop.png") });
 await page.locator(".lthumb").nth(2).click(); await page.waitForTimeout(150);
 await page.click("#lyDel"); await page.waitForTimeout(200);
 LY = await lay();
-check(LY.names.join() === "Spirograph,(pause),Maker Lab Kids,Second" && LY.sel === -1, "delete removes the selected layer");
+check(LY.names.join() === "Spirograph,(pause),Maker Lab Kids,Second" && LY.sel === 2, "delete removes the selected layer, and the one that takes its place is selected");
 // the Upload screen works on the selected layer; files and the library add layers
 await page.click("#tab-draw");
 await page.setInputFiles("#file", path.join(here, "colors.svg"));
@@ -490,13 +527,18 @@ await page.waitForTimeout(600);
 const stackBefore = await page.evaluate(() => ({ names: window.__S.items.map(d => d.name).join(), mm: window.__S.plan.drawMm }));
 await page.reload();
 await until(page, () => document.getElementById("stateText").textContent === "Ready");
+await page.waitForTimeout(600);
+check(await page.evaluate(() => window.__S.items.length === 1 && window.__S.items[0].shapes.length === 0 && !window.__S.plan), "after a reload the paper starts empty, with one blank layer");
+await page.click("#tab-library");
+await page.locator('#projects .tile:has-text("Where you left off") button.open').click();
 await until(page, () => window.__S.items.length === 5, null, { timeout: 5000 });
+await page.click("#tab-create");
 try { await until(page, want => Math.abs(window.__S.plan.drawMm - want) < 1 + want * 0.003, stackBefore.mm, { timeout: 3000 }); } catch (e) { /* reported below */ }
 const stackAfter = await page.evaluate(() => ({ names: window.__S.items.map(d => d.name).join(), mm: window.__S.plan.drawMm, tool: window.__S.items[2].toolId, fix: !!window.__S.items[0].place.fix }));
 check(stackAfter.names === stackBefore.names && near(stackAfter.mm, stackBefore.mm, 1 + stackBefore.mm * 0.003) && stackAfter.tool === "text" && stackAfter.fix, `every layer comes back after a reload, where it was (${stackAfter.names})`);
 await page.click("#tab-draw");
 await page.click("#newBtn"); await page.click("#dlgBtns .danger, #dlgBtns .primary");
-check(await page.evaluate(() => window.__S.items.length === 0 && document.getElementById("layerStrip").hidden && !window.__S.plan), "New clears every layer");
+check(await page.evaluate(() => window.__S.items.length === 1 && window.__S.items[0].shapes.length === 0 && window.__S.sel === window.__S.items[0].id && !window.__S.plan), "New clears every layer and leaves one blank layer, selected");
 await page.click("#tab-create"); await page.waitForSelector("#toolGrid .tool");
 await page.click('#toolGrid [data-id="library"]'); await page.waitForTimeout(200);
 check(await page.isVisible("#p-library"), "the Library tool on Draw opens the Library screen");
@@ -515,21 +557,23 @@ const savedLen = await page.evaluate(() => window.__S.plan.drawMm);
 await page.waitForTimeout(500);
 await page.reload();
 await until(page, () => document.getElementById("stateText").textContent === "Ready");
+await page.click("#tab-library");
+await page.locator('#projects .tile:has-text("Where you left off") button.open').click();
 await until(page, () => !!window.__S.doc, null, { timeout: 5000 });
 // the restored drawing is laid out again once the plotter's settings have arrived: give that a moment
 try { await until(page, want => Math.abs(window.__S.plan.drawMm - want) < 0.5 + want * 0.003, savedLen, { timeout: 3000 }); } catch (e) { /* reported by the check below */ }
 const restoredLen = await page.evaluate(() => window.__S.plan.drawMm);
-check(near(restoredLen, savedLen, 0.5 + savedLen * 0.003), `the drawing in progress is restored after a reload (autosave): ${savedLen.toFixed(1)} mm before, ${restoredLen.toFixed(1)} after, doc ${await page.evaluate(() => window.__S.doc.name + "/" + window.__S.doc.kind + "/" + window.__S.plan.strokes.length)}`);
+check(near(restoredLen, savedLen, 0.5 + savedLen * 0.003), `the drawing in progress is kept over a reload, in the Library (autosave): ${savedLen.toFixed(1)} mm before, ${restoredLen.toFixed(1)} after, doc ${await page.evaluate(() => window.__S.doc.name + "/" + window.__S.doc.kind + "/" + window.__S.plan.strokes.length)}`);
 await fresh(page);
 await page.click("#tab-library");
 await page.click('#projects .tile button.open');
 await until(page, () => !!window.__S.doc);
 check(near(await page.evaluate(() => window.__S.plan.drawMm), savedLen, 0.5 + savedLen * 0.003) && await page.isVisible("#p-draw"), "opening a saved drawing brings back the same plan");
 await page.click("#tab-library");
-await page.click('#projects .tile .del:not(.exp)');
+await page.click('#projects .tile:has-text("My test drawing") .del:not(.exp)');
 await page.click("#dlgBtns .danger");
 await page.waitForTimeout(300);
-check(await page.locator("#projects .tile").count() === 0, "deleting a saved drawing removes it");
+check(await page.locator('#projects .tile:has-text("My test drawing")').count() === 0 && await page.locator('#projects .tile:has-text("Where you left off")').count() === 1, "deleting a saved drawing removes it, and the drawing from last time stays");
 
 // ---------- demo drawings ----------
 await page.click("#tab-library");
@@ -698,7 +742,7 @@ check((await fol()).state === "Preview", "Play runs through the lines to the end
 // fold it away, then start from the button above the paper: the view opens itself and follows the plotter
 await page.click("#followToggle");
 check(!(await fol()).open, "the line-by-line view can be folded away at any time");
-await page.click("#goBtn");
+await startJob("#goBtn");
 await until(page, () => window.__S.status && window.__S.status.job.active);
 check((await fol()).open && await page.evaluate(() => document.getElementById("goBtn").disabled), "Draw starts the real job, opens the line-by-line view and cannot be pressed twice");
 // between the plotter's reports the page moves the pen along the planned path by itself
@@ -804,7 +848,8 @@ await post("/api/settings/reset"); await idle();
 // ---------- arrange: several layers selected, lined up and spaced out ----------
 await fresh(page);
 await page.click("#tab-create"); await page.waitForSelector("#toolGrid .tool");
-for (const word of ["AA", "BBBB", "C"]) { await page.click('#toolGrid [data-id="text"]'); await page.click("#toolNew").catch(() => {}); await page.fill("#toolForm textarea", word); await page.waitForTimeout(250); await page.click("#toolNew"); await page.waitForTimeout(100); }
+await page.click('#toolGrid [data-id="text"]');
+for (const [i, word] of ["AA", "BBBB", "C"].entries()) { if (i) await page.click("#toolNew"); await page.fill("#toolForm textarea", word); await page.waitForTimeout(250); }
 // give them known sizes and places: A 20 wide at x 5, B 30 wide at x 40, C 10 wide at x 22, at different heights
 await page.evaluate(() => { const S = window.__S, want = [[20, 15, 60], [30, 55, 20], [10, 27, 40]]; S.items.forEach((d, i) => { const b = S.plan.boxes[d.id], k0 = S.plan.boxes[d.id].w; d.place.fix = { k: 1, cx: want[i][1], cy: want[i][2] }; }); window.__replan();
   S.items.forEach((d, i) => { const b = S.plan.boxes[d.id]; d.place.fix.k = [20, 30, 10][i] / b.w; }); window.__replan(); });
@@ -928,7 +973,7 @@ await page.evaluate(() => document.activeElement && document.activeElement.blur(
 await page.keyboard.press("Control+d"); await page.waitForTimeout(200);
 check(await page.evaluate(() => window.__S.items.length === 6 && window.__S.sels.length === 3 && window.__S.items[1].name === window.__S.items[0].name), "Ctrl+D duplicates the selected layers next to the originals");
 await page.keyboard.press("Delete"); await page.waitForTimeout(200);
-check(await page.evaluate(() => window.__S.items.length === 3 && window.__S.sels.length === 0), "Delete removes everything selected");
+check(await page.evaluate(() => window.__S.items.length === 3 && window.__S.sels.length === 1), "Delete removes everything selected, and one layer is selected afterwards");
 
 // ---------- groups: several layers treated as one, groups inside groups ----------
 const grp = () => page.evaluate(() => { const S = window.__S, cnt = d => (d.kind === "group" ? d.items.reduce((t, c) => t + cnt(c), 0) : d.kind === "pause" ? 0 : 1), ids = d => (d.kind === "group" ? [d.id, ...d.items.flatMap(ids)] : [d.id]);
@@ -984,6 +1029,8 @@ await page.screenshot({ path: path.join(shots, "groups-desktop.png") });
 await page.waitForTimeout(600);
 await page.reload();
 await until(page, () => document.getElementById("stateText").textContent === "Ready");
+await page.click("#tab-library");
+await page.locator('#projects .tile:has-text("Where you left off") button.open').click();
 await until(page, () => window.__S.items.length === 4, null, { timeout: 5000 });
 await page.click("#tab-create"); await page.waitForSelector("#toolGrid .tool");
 GR = await grp();
@@ -1085,7 +1132,32 @@ const pp = await phone.newPage();
 pp.on("pageerror", e => errors.push("phone: " + e));
 await pp.goto(base);
 await until(pp, () => document.getElementById("stateText").textContent === "Ready");
-await pp.click("#tab-draw");
+// a phone opens on Draw, with no bar of screens; the question mark opens everything else as one page under a bar at the top
+const phoneNow = () => pp.evaluate(() => ({ tab: document.querySelector(".app").dataset.tab, more: document.body.classList.contains("more"), nav: getComputedStyle(document.querySelector(".tabs")).display !== "none",
+  navTop: document.querySelector(".tabs").getBoundingClientRect().top, shown: [...document.querySelectorAll(".pane")].filter(e => !e.hidden && e.getClientRects().length).sort((a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y).map(e => e.dataset.title).join(),
+  bar: [...document.querySelectorAll(".tablist .tab")].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map(e => e.textContent.trim()).join(), over: document.documentElement.scrollWidth - innerWidth }));
+let phn = await phoneNow();
+check(phn.tab === "create" && !phn.nav && !phn.more && phn.shown === "Draw" && await pp.evaluate(() => window.__S.items.length === 1 && !window.__S.plan), "phone: opens on Draw with an empty paper and no bar of screens");
+check(phn.over <= 0, "no sideways scroll on a phone: Draw" + (phn.over > 0 ? ` (${phn.over}px)` : ""));
+await pp.tap("#helpBtn"); await pp.waitForTimeout(400);
+phn = await phoneNow();
+check(phn.more && phn.nav && phn.navTop < 120 && phn.bar === "Draw,Move,Settings,Console,Library,Wiring,Upload", "phone: the question mark shows the screens as a bar at the top: " + phn.bar);
+check(phn.shown === "Move,Settings,Console,Library,Wiring,Upload", "phone: every screen but Draw is on one page, in that order: " + phn.shown);
+check(phn.over <= 0, "no sideways scroll on a phone: the one page" + (phn.over > 0 ? ` (${phn.over}px)` : ""));
+check(await pp.locator("#demos .tile").count() >= 20 && await pp.locator("#settingsForm details").count() > 3, "phone: the Library and the Settings on that page are filled in");
+for (const [id, title] of [["wiring", "Wiring"], ["console", "Console"], ["control", "Move"]]) {
+  await pp.tap("#tab-" + id); await pp.waitForTimeout(350);
+  const top = await pp.evaluate(i => document.getElementById("p-" + i).getBoundingClientRect().top, id);
+  check(top > 60 && top < 260 && (await phoneNow()).more, `phone: ${title} in the bar jumps to that part of the page (top at ${Math.round(top)} px)`);
+}
+await pp.tap("#moreHelp");
+check((await pp.textContent("#dlgTitle")) === "Help", "phone: Help is a button in that bar");
+await pp.click('#dlgBtns button:has-text("Close")');
+await pp.tap("#tab-create"); await pp.waitForTimeout(300);
+phn = await phoneNow();
+check(phn.tab === "create" && !phn.more && !phn.nav, "phone: Draw in the bar goes back to drawing");
+await pp.tap("#helpBtn"); await pp.waitForTimeout(300);
+await pp.tap("#tab-draw"); await pp.waitForTimeout(300);
 await pp.setInputFiles("#file", path.join(here, "colors.svg"));
 await pp.waitForSelector("#docArea:not([hidden])");
 await pp.waitForTimeout(300);
@@ -1101,12 +1173,12 @@ check(await pp.evaluate(() => !document.getElementById("followBody").hidden && d
 await pp.tap("#followList li.cur .tok");
 check(await pp.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && t.getBoundingClientRect().right <= innerWidth; }), "phone: tapping a word shows its tooltip");
 await pp.tap("#followToggle");
-for (const tab of ["control", "draw", "create", "console", "library", "settings"]) {
-  await pp.click("#tab-" + tab);
-  await pp.waitForTimeout(120);
-  const over = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  check(over <= 0, `no sideways scroll on a phone: ${tab}` + (over > 0 ? ` (${over}px)` : ""));
-}
+phn = await phoneNow();
+check(phn.tab === "draw" && !phn.more && phn.over <= 0, "phone: a file that is opened shows on its own screen, with the paper" + (phn.over > 0 ? ` (sideways scroll ${phn.over}px)` : ""));
+await pp.tap("#helpBtn"); await pp.waitForTimeout(300);
+await pp.tap("#tab-draw"); await pp.waitForTimeout(300);
+phn = await phoneNow();
+check(phn.tab === "draw" && !phn.more && await pp.isVisible("#paper"), "phone: with a drawing on the paper, Upload in the bar opens the screen that shows it");
 
 // ---------- home corner: a plotter that parks top-left still draws the right way up ----------
 await page.bringToFront();

@@ -18,10 +18,14 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["desktop", { 
   await page.waitForTimeout(900);
   await page.addScriptTag({ content: axeSrc });
   for (const theme of ["dark", "light"]) {
+    // on a phone the screens are reached through the question mark: Draw, the one page with every other screen, and Upload once a file is open
+    const isPhone = name === "phone";
+    if (isPhone && !(await page.evaluate(() => document.body.classList.contains("more")))) await page.click("#helpBtn");
     await page.click("#tab-settings");
     await page.click("#themeSeg [data-theme=" + theme + "]");
-    for (const tab of ["control", "draw", "create", "console", "library", "settings", "wiring"]) {
-      await page.click("#tab-" + tab);
+    for (const tab of isPhone ? ["create", "more", "draw"] : ["control", "draw", "create", "console", "library", "settings", "wiring"]) {
+      if (tab === "more") await page.click("#helpBtn");
+      else await page.click("#tab-" + tab);      // (on a phone the bar is showing at this point: Upload is the last part of the one page)
       if (tab === "draw" && !(await page.isVisible("#docArea"))) {
         await page.setInputFiles("#file", path.join(here, "colors.svg"));
         await page.waitForSelector("#docArea:not([hidden])");
@@ -30,7 +34,7 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["desktop", { 
         if (await page.getAttribute("#followToggle", "aria-expanded") === "false") await page.click("#followToggle");
         for (let i = 0; i < 5; i++) await page.click("#followNext");
       }
-      if (tab === "settings") for (const d of await page.$$("#settingsForm details:not([open]) summary")) await d.click();
+      if (tab === "settings" || tab === "more") for (const d of await page.$$("#settingsForm details:not([open]) summary")) await d.click();
       await page.waitForTimeout(350);
       const r = await page.evaluate(async () => {
         const res = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] });

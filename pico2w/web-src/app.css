@@ -498,6 +498,24 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
   .app[data-tab=control]:not(.showpaper) .stage{display:none}
 }
 @media(max-width:979px){.app[data-tab=console] :is(.stage,.follow),.app[data-tab=library] :is(.stage,.follow),.app[data-tab=settings] :is(.stage,.follow),.app[data-tab=wiring] :is(.stage,.follow){display:none}}
+/* ---------- phone: no bar at the bottom; the question mark opens every other screen as one page ---------- */
+.morehelp{display:none}
+@media(max-width:979px){
+  :root{--tabh:0px}
+  .tabs{display:none}
+  body.more .tabs{display:flex;position:sticky;top:var(--toph);bottom:auto;border-top:0;border-bottom:1px solid var(--line);padding-bottom:0;z-index:29}
+  body.more .tablist{flex:1;height:58px;max-width:none;margin:0}
+  body.more .tab[aria-selected=true]::before{display:none}
+  body.more .morehelp{display:flex;width:13%;height:58px}
+  body.more #tab-create{order:0} body.more #tab-control{order:1} body.more #tab-settings{order:2} body.more #tab-console{order:3}
+  body.more #tab-library{order:4} body.more #tab-wiring{order:5} body.more #tab-draw{order:6}
+  body.more .app :is(.stage,.follow,.leds,.jobbar){display:none}
+  body.more .panel{display:flex;flex-direction:column}
+  body.more #p-control{order:1} body.more #p-settings{order:2} body.more #p-console{order:3}
+  body.more #p-library{order:4} body.more #p-wiring{order:5} body.more #p-draw{order:6}
+  body.more .pane{scroll-margin-top:calc(var(--toph) + 66px)}
+  body.more .pane::before{content:attr(data-title);display:block;font-size:21px;font-weight:700;margin:18px 2px 8px;color:var(--ink)}
+}
 /* ---------- rotate ---------- */
 .rotate{margin-top:12px;display:grid;gap:8px}
 .rotrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
