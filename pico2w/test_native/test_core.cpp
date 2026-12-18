@@ -168,6 +168,29 @@ static void testMotion() {
     q.g("G0 X1 Y1");
     CHECK(q.hal.rotor[0] == 100 && q.hal.rotor[1] == -100 && q.m.motion.pos[1] == 100);
   }
+  {  // home at the top: a new height must not move the pen's place. (Set home, drive to the far corner, "Use pen position", save, go home.)
+    Rig q;
+    CHECK(q.http("POST", "/api/settings", "homeDirY=1\nareaW=80\nareaH=80\n").code == 200); q.run();
+    q.g("G28"); q.run();                                        // no switches: home is here, at Y 80
+    long home0 = q.hal.rotor[0], home1 = q.hal.rotor[1];
+    q.g("G0 X149 Y-27"); q.run();                               // the real travel is 149 x 107, more than the area saved so far
+    CHECK(q.http("POST", "/api/settings", "areaW=149\nareaH=107\n").code == 200); q.run();
+    CHECK(near(q.m.x, 149, 0.02) && near(q.m.y, 0, 0.02));              // the far corner is now X 149, Y 0
+    q.g("G0 X0 Y107"); q.run();                                 // home
+    CHECK(q.hal.rotor[0] == home0 && q.hal.rotor[1] == home1);          // and the motors are back exactly where home was set
+    CHECK(q.http("POST", "/api/settings", "areaH=90\n").code == 200); q.run();     // a smaller area, pen at home: it is still home
+    CHECK(near(q.m.y, 90, 0.02));
+    Rig b;                                             // home at the bottom left: nothing shifts
+    b.g("G0 X30 Y40"); b.run();
+    CHECK(b.http("POST", "/api/settings", "areaW=149\nareaH=107\n").code == 200); b.run();
+    CHECK(near(b.m.x, 30, 0.02) && near(b.m.y, 40, 0.02));
+    Rig c;                                             // home at the right
+    CHECK(c.http("POST", "/api/settings", "homeDirX=1\n").code == 200); c.run();
+    c.g("G28"); c.run();
+    c.g("G0 X10"); c.run();
+    CHECK(c.http("POST", "/api/settings", "areaW=100\n").code == 200); c.run();
+    CHECK(near(c.m.x, 30, 0.02));                      // still 70 mm from home
+  }
   {  // the second Y motor steps with the first, one for one: mirrored as shipped, the same way when its setting is on. X never moves it
     Rig q;
     q.g("G0 X3 Y2");

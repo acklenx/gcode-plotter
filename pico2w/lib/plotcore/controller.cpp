@@ -706,6 +706,8 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     if (!idle()) return fail(409, "busy: wait for the plotter to stop");
     bool net = false;
     std::string bad;
+    const float wasW = cfg.areaW, wasH = cfg.areaH;
+    const int wasDX = cfg.homeDirX, wasDY = cfg.homeDirY;
     if (p == "/api/settings/reset") {
       char ssid[33], pass[65];
       memcpy(ssid, cfg.ssid, sizeof(ssid));
@@ -716,6 +718,11 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     } else {
       bad = applySettingsText(req.body, net);
     }
+    // Home at the far end of an axis sits at the area's size on that axis. When the size changes, home's number changes with
+    // it, so the pen's number has to follow: the pen has not moved, and is still as far from home as it was.
+    if (cfg.homeDirX >= 0 && wasDX >= 0 && cfg.areaW != wasW) machine.motion.pos[0] += lroundf((cfg.areaW - wasW) * cfg.stepsPerMmX);
+    if (cfg.homeDirY >= 0 && wasDY >= 0 && cfg.areaH != wasH) machine.motion.pos[1] += lroundf((cfg.areaH - wasH) * cfg.stepsPerMmY);
+    machine.syncFromSteps();
     machine.applySettings();
     bool saved = hal.saveSettings(&cfg, sizeof(cfg));
     if (saved) machine.cfgDirty = false;

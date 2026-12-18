@@ -34,6 +34,7 @@ class Machine {
   std::string execute(const char *line);
   void afterAbort();                  // resync position, lift pen
   void idleTick();                    // release coils when idle long enough
+  void syncFromSteps();               // X and Y in mm, from the motors' step counts
   std::string settingsReport() const;
   std::string endstopReport();
 
@@ -49,7 +50,6 @@ class Machine {
   float homeY() const { return cfg.homeDirY >= 0 ? cfg.areaH : 0; }
   long sx(float mm) const;
   long sy(float mm) const;
-  void syncFromSteps();
   void penTo(float angle);
   void penUp();
   void penDown(float angle);
