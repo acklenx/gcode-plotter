@@ -61,7 +61,7 @@ Print file: `7in_complete_v5.40.3mf`, three plates for a 256 mm bed.
 | 3 | 28BYJ-48 stepper motor, 5 V | Usually sold together with the driver board below |
 | 3 | ULN2003 driver board | Keep the little jumper on each board: it feeds the motor |
 | 1 | SG90 servo | With its horn (the arm) and its small screws |
-| 36 | M3 x 10 screw | Buy a bag of 50. Any head that takes a hex key or screwdriver; not hex-head bolts |
+| 34 | M3 x 10 screw | Buy a bag of 50. Any head that takes a hex key or screwdriver; not hex-head bolts |
 | 1 | M3 nut | Goes into the pen lift while it prints |
 | 20 | Jumper wire, socket to socket | 12 for the motor signals, 3 for ground, 4 for 5 volts, 1 spare. A strip of 40 is plenty |
 | 3 | Jumper wire, pin to socket | For the servo's plug |
@@ -98,7 +98,7 @@ Nothing to install. You need:
 
 ## Screws
 
-Every screw in the machine is an **M3 x 10**. There are 36.
+Every screw in the machine is an **M3 x 10**. There are 34.
 
 If you only have one length, it must be 10 mm. This table shows where another length would also
 work, measured in the model with real screws of 8, 10 and 12 mm.
@@ -107,7 +107,7 @@ work, measured in the model with real screws of 8, 10 and 12 mm.
 |---|---|---|---|
 | Rack strips onto the frame | 6 | Holds, but weakly: 2.4 mm of thread | **No.** It bottoms out in the strip |
 | Rack strip onto the X rail | 3 | Holds, but weakly: 2.4 mm of thread | **No.** It bottoms out in the strip |
-| X rail, up through each Y carriage's roof | 2 | Fine | **No.** It bottoms out |
+| X rail, up through each Y carriage's roof | 0 of 2 | Left out: it cannot be reached once the carriage is on the frame | |
 | X rail ends, down into the Y carriages | 4 | Fine | **No.** It bottoms out |
 | Y stop screws, in the frame's sides | 4 | Fine | **No.** The head ends up where the carriage misses it |
 | Motors and their caps | 6 | Weak: about 2 mm of thread | Fine |
@@ -141,7 +141,7 @@ Light blue is what is already built. Orange is what the step adds. Red is that s
    other two have three. The X rail takes the one with **five**. Keep the other two for the frame.
 2. Lay it on the X rail, teeth up. Its groove sits over the ridge on the rail.
 3. Put three screws up from underneath, through the rail's three holes. The strip's two holes
-   right at its ends stay empty for now: they are for step 5.
+   right at its ends stay empty.
 4. Slide the pen carriage onto the rail from one end. The tall plate with the big hole is the
    back.
 
@@ -189,66 +189,73 @@ is not in the way here.)
 Take the lift off the print bed with care: lift it by the thick post and the pen holder
 together. The two thin strips between them are its springs.
 
-### 5. X rail onto the two Y carriages
+### 5. Rack strips onto the frame
 
 6 x M3 x 10
 
-![Step 5](img/assembly/step-5.jpg)
+![Step 5](img/assembly/step-6.jpg)
 
-1. Stand the X rail on the two Y carriages. The carriages' tall plates face each other, behind
-   the rail. A ridge on each carriage's roof fits the groove under the rail and squares it.
-2. Reach up inside each carriage and put one screw up through its roof into the rail.
-3. Put two screws down through each end of the rail.
-
-The two front screws at the rail's ends are also the stops for the pen carriage. That is why the
-carriage went on first. To take the carriage off again, take one of them out.
-
-### 6. Rack strips onto the frame
-
-6 x M3 x 10
-
-![Step 6](img/assembly/step-6.jpg)
-
-1. Lay a rack strip on each side rail of the frame, teeth up.
+1. Lay a rack strip on each side rail of the frame, teeth up. These are the two strips with three
+   holes underneath.
 2. Turn the frame on its side and put three screws up into each strip.
 
-### 7. Slide the X rail and its carriages onto the frame
+### 6. Slide the two Y carriages onto the frame
 
-No screws yet.
+No screws yet. The X rail stays on the bench for now.
 
-![Step 7](img/assembly/step-7.jpg)
+![Step 6](img/assembly/step-y-slide.jpg)
 
 **Do this before the stop screws go in.** Once they are in, the carriages cannot get past them.
 
-1. Slide the Y carriages onto the frame's side rails from the back, with the pen toward the
-   front bar (the one with the name on it).
-2. Push it forward until both carriages are fully on the rails.
+1. Slide one Y carriage onto each side rail from the back. Their tall plates face each other,
+   toward the middle of the machine.
+2. Push each one forward until it is fully on its rail.
 
-### 8. The four stop screws
+### 7. The four stop screws
 
 4 x M3 x 10
 
-![Step 8](img/assembly/step-7b.jpg)
+![Step 7](img/assembly/step-y-stops.jpg)
 
 1. Turn one screw into each of the four holes in the outside of the frame's sides, two on each
    side, until it stops. Do not force it: the head stays 3 mm out.
 
-The picture looks from behind. To take the X rail off the frame again, take out the two rear
-screws first.
+The picture looks from behind. To take a carriage off the frame again, take out its rear screw
+first.
 
-### 9. Y gears, motors and caps
+### 8. Y gears, motors and caps
 
 4 x M3 x 10
 
-![Step 9](img/assembly/step-8.jpg)
+![Step 8](img/assembly/step-y-motors.jpg)
+
+**Do this before the X rail goes on.** With the rail in place a screwdriver cannot reach the
+motor screws next to it.
 
 1. Drop a gear into each Y carriage from above, collar toward the middle of the machine, and tip
    it upright.
 2. Push each motor outward from the middle of the machine, wire box down, shaft into the gear.
-3. Cap and two screws for each, as on the X motor. A short screwdriver helps.
+3. Cap and two screws for each, as on the X motor.
 
-The picture looks down from behind. Each motor has one screw at the back and one tucked in next to
-the X rail.
+The picture looks from behind.
+
+### 9. X rail onto the two Y carriages
+
+4 x M3 x 10
+
+![Step 9](img/assembly/step-x-rail.jpg)
+
+1. Push both Y carriages back against the rear stop screws, so they are level with each other.
+2. Lower the X rail onto the two carriages, in front of the motors, with the pen toward the front
+   bar (the one with the name on it). A ridge on each carriage's roof fits the groove under the
+   rail and squares it.
+3. Put two screws down through each end of the rail.
+
+The two front screws at the rail's ends are also the stops for the pen carriage. To take the pen
+carriage off again, take one of them out.
+
+Each Y carriage also has a hole in its roof for a screw up into the rail. In this order of
+building it cannot be reached, so it stays empty.
 
 ### 10. Driver boards and Pico
 
