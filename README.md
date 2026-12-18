@@ -216,7 +216,7 @@ arrangement is remembered.
 
 | Signal | Pico pin |
 |---|---|
-| X motor IN1–IN4 | GP21, GP20, GP19, GP18 |
+| X motor IN1–IN4 | GP18, GP19, GP20, GP21 |
 | Right Y motor IN1–IN4 | GP10, GP11, GP12, GP13 |
 | Left Y motor IN1–IN4 | GP6, GP7, GP8, GP9 |
 | Pen servo signal | GP22 |
@@ -227,7 +227,7 @@ arrangement is remembered.
 | Servo red | VSYS |
 | All grounds | any GND pin |
 
-In every block IN1 is the pin nearest the USB socket. A machine with one Y motor uses the right Y pins only.
+Each board's four wires go on in a row, not twisted: on the Y boards IN1 is the pin nearest the USB socket, on the X board (the other side of the Pico) IN4 is. A machine with one Y motor uses the right Y pins only.
 The two Y motors always step together. They face each other, so the left one turns the opposite way;
 if yours fight each other, turn on **Reverse the left Y motor only** under Settings, Calibration.
 

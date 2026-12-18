@@ -17,7 +17,7 @@ This page takes a built plotter from a blank Pico to its first drawing. It takes
 
 | Signal | Pico pin |
 |---|---|
-| X motor driver IN1, IN2, IN3, IN4 | GP21, GP20, GP19, GP18 |
+| X motor driver IN1, IN2, IN3, IN4 | GP18, GP19, GP20, GP21 |
 | Right Y motor driver IN1, IN2, IN3, IN4 | GP10, GP11, GP12, GP13 |
 | Left Y motor driver IN1, IN2, IN3, IN4 | GP6, GP7, GP8, GP9 |
 | Pen servo signal (orange or yellow) | GP22 |
@@ -31,7 +31,8 @@ This page takes a built plotter from a blank Pico to its first drawing. It takes
 X is the motor that moves the pen left and right; Y moves it up and down the page. If you find
 later that an axis runs backwards, there is a setting for that: you do not need to rewire.
 
-In every block IN1 is the pin nearest the USB socket. With two Y motors, both step together. They
+Each board's four wires go on in a row, not twisted: on the Y boards IN1 is the pin nearest the USB
+socket, on the X board (the other side of the Pico) IN4 is. With two Y motors, both step together. They
 face each other, so the firmware turns the left one the opposite way. If the two fight each other,
 turn on **Reverse the left Y motor only** under Settings, Calibration. With one Y motor, use the right Y pins.
 
