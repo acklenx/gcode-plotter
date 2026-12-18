@@ -308,6 +308,9 @@ Start without it.
 
 ![Wiring: the Pico, three driver boards, the 5 volt splitter and the servo](img/assembly/wiring.jpg)
 
+The Pico is drawn lying down, seen from its top side with the USB socket on the right, so its
+pins point away from you. Pin 1 is then top right and pin 40 bottom right.
+
 The same picture is in the plotter's own page, under **Wiring**.
 
 | Driver board | IN1 | IN2 | IN3 | IN4 | Ground |
