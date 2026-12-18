@@ -5,10 +5,13 @@
 //
 //   Core 0: USB serial, Wi-Fi, web server.      Core 1: motors and pen.
 //
-// Pins:  X motor       IN1..IN4 = GP18, GP19, GP20, GP21
-//        Right Y motor IN1..IN4 = GP10, GP11, GP12, GP13
-//        Left Y motor  IN1..IN4 = GP6, GP7, GP8, GP9
-//        (each board's four-wire ribbon goes on straight, not twisted; the two Y motors always step together)
+// Pins:  X motor       IN1..IN4 = GP21, GP20, GP19, GP18
+//        Right Y motor IN1..IN4 = GP13, GP12, GP11, GP10
+//        Left Y motor  IN1..IN4 = GP9, GP8, GP7, GP6
+//        (each board's four-wire ribbon goes on straight, not twisted; the two Y motors always step together.
+//         2026-12-18: that is how the ribbons land with the Pico's USB socket toward the middle of the machine. The pin
+//         lists below are still in the order the coils are stepped, GP18 first; the first-boot "reverse" settings
+//         in platformio.ini make up for it, so no pin list changed)
 //        Pen servo signal = GP22
 //        Limit switches   = GP2 (X), GP3 (Y), each switching to GND
 //        Status light     = the board's own LED, and GP15 for an optional bigger one

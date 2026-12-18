@@ -17,8 +17,8 @@ LEFT = ["GP0", "GP1", "GND", "GP2", "GP3", "GP4", "GP5", "GND", "GP6", "GP7", "G
 RIGHT = ["VBUS", "VSYS", "GND", "3V3EN", "3V3", "VREF", "GP28", "AGND", "GP27", "GP26", "RUN", "GP22",
          "GND", "GP21", "GP20", "GP19", "GP18", "GND", "GP17", "GP16"]
 # row -> colour for the pins we use
-USE_L = {3: BLK, 4: TEAL, 5: TEAL, 8: BLK, 9: IN[0], 10: IN[1], 11: IN[2], 12: IN[3], 13: BLK, 14: IN[0], 15: IN[1], 16: IN[2], 17: IN[3]}
-USE_R = {1: RED, 2: RED, 3: BLK, 12: ORG, 13: BLK, 14: IN[3], 15: IN[2], 16: IN[1], 17: IN[0]}
+USE_L = {3: BLK, 4: TEAL, 5: TEAL, 8: BLK, 9: IN[3], 10: IN[2], 11: IN[1], 12: IN[0], 13: BLK, 14: IN[3], 15: IN[2], 16: IN[1], 17: IN[0]}
+USE_R = {1: RED, 2: RED, 3: BLK, 12: ORG, 13: BLK, 14: IN[0], 15: IN[1], 16: IN[2], 17: IN[3]}
 
 o = []
 def add(s): o.append(s)
@@ -108,13 +108,13 @@ def box(x, y, w, h, title, sub, tags, side):
         ends[label] = (ex, y + ty)
     return ends
 
-TAGS = [(n, c, 28 + k * P) for k, (n, c) in enumerate([("+", RED), ("−", BLK), ("IN1", IN[0]), ("IN2", IN[1]), ("IN3", IN[2]), ("IN4", IN[3])])]
+TAGS = [(n, c, 28 + k * P) for k, (n, c) in enumerate([("+", RED), ("−", BLK), ("IN4", IN[3]), ("IN3", IN[2]), ("IN2", IN[1]), ("IN1", IN[0])])]      # 2026-12-18: the ribbons as they land with the Pico turned round
 BH = 56 + 5 * P
 # left side, top to bottom: the optional switches, the left Y motor's board, the right Y motor's board. Right side: the servo and the X motor's board
 sw = box(40, ry(3) - 28, 250, 56 + 2 * P, "Limit switches", "optional", [("GND", BLK, 28), ("X", TEAL, 28 + P), ("Y", TEAL, 28 + 2 * P)], "L")
 ly = box(40, ry(3) + 2 * P + 40, 250, BH, "Left Y motor", "driver board", TAGS, "L")
 xb = box(40, ry(3) + 2 * P + 52 + BH, 250, BH, "Right Y motor", "driver board", TAGS, "L")
-XTAGS = [(n, c, 28 + k * P) for k, (n, c) in enumerate([("+", RED), ("−", BLK), ("IN4", IN[3]), ("IN3", IN[2]), ("IN2", IN[1]), ("IN1", IN[0])])]      # its ribbon is not twisted: IN4 is nearest the USB socket
+XTAGS = [(n, c, 28 + k * P) for k, (n, c) in enumerate([("+", RED), ("−", BLK), ("IN1", IN[0]), ("IN2", IN[1]), ("IN3", IN[2]), ("IN4", IN[3])])]      # its ribbon is not twisted: IN1 is nearest the USB socket
 yb = box(905, ry(12) - 28, 250, BH, "X motor", "driver board", XTAGS, "R")
 sv = box(905, ry(2) - 28, 250, 56 + 2 * P, "Pen servo", "SG90", [("red", RED, 28), ("brown", BLK, 28 + P), ("orange", ORG, 28 + 2 * P)], "R")
 a, b, i_, j = COL["a"], COL["b"], COL["i"], COL["j"]
@@ -126,8 +126,8 @@ top = by0 - 22
 wire(curve(*ly["−"], a, ry(8)), BLK)
 wire(curve(*xb["−"], a, ry(13)), BLK)
 for n in range(4):
-    wire(curve(*ly[f"IN{n+1}"], a, ry(9 + n)), IN[n])
-    wire(curve(*xb[f"IN{n+1}"], a, ry(14 + n)), IN[n])
+    wire(curve(*ly[f"IN{4-n}"], a, ry(9 + n)), IN[3 - n])
+    wire(curve(*xb[f"IN{4-n}"], a, ry(14 + n)), IN[3 - n])
 x0, y0 = ly["+"]
 wire(f"M{x0},{y0} C{x0+70},{y0} {bx0-70},{top} {bx0+10},{top} L{i_-26},{top} Q{i_+15},{top} {i_+15},{top+40} L{i_+15},{ry(1)-34} Q{i_+15},{ry(1)-12} {i_},{ry(1)}", RED)
 x0, y0 = xb["+"]
@@ -137,13 +137,13 @@ vx = 852
 wire(f"M{yb['+'][0]},{yb['+'][1]} L{vx+26},{yb['+'][1]} Q{vx},{yb['+'][1]} {vx},{yb['+'][1]-26} L{vx},{ry(1)+26} Q{vx},{ry(1)} {vx-26},{ry(1)} L{j},{ry(1)}", RED)
 wire(curve(*yb["−"], j, ry(13)), BLK)
 for n in range(4):
-    wire(curve(*yb[f"IN{4-n}"], j, ry(14 + n)), IN[3 - n])
+    wire(curve(*yb[f"IN{n+1}"], j, ry(14 + n)), IN[n])
 # servo
 wire(curve(*sv["red"], j, ry(2)), RED)
 wire(curve(*sv["brown"], j, ry(3)), BLK)
 wire(curve(*sv["orange"], j, ry(12), 0.75), ORG)
 for x, r, c in [(a, 3, BLK), (a, 4, TEAL), (a, 5, TEAL), (a, 8, BLK), (a, 13, BLK), (i_, 1, RED), (j, 1, RED), (j, 13, BLK), (j, 2, RED), (j, 3, BLK), (j, 12, ORG)] + \
-               [(a, 14 + n, IN[n]) for n in range(4)] + [(a, 9 + n, IN[n]) for n in range(4)] + [(j, 14 + n, IN[3 - n]) for n in range(4)]:
+               [(a, 14 + n, IN[3 - n]) for n in range(4)] + [(a, 9 + n, IN[3 - n]) for n in range(4)] + [(j, 14 + n, IN[n]) for n in range(4)]:
     plug(x, r if r > 100 else ry(r), c)
 pill(mx - 150, top, 96, 30, RED, "POWER 5V", size=14)
 
@@ -160,10 +160,10 @@ y = para(168, ['<tspan font-weight="bold">IN1 to IN4</tspan> are the four inputs
                'Y has two motors: right, then left.'])
 rows = [(RED, "POWER", "+ or red", "VBUS (servo: VSYS)"),
         (BLK, "GROUND", "− or brown", "any GND pin"),
-        (IN[0], "IN1", None, "X GP18 ·  Y GP10, GP6"),
-        (IN[1], "IN2", None, "X GP19 ·  Y GP11, GP7"),
-        (IN[2], "IN3", None, "X GP20 ·  Y GP12, GP8"),
-        (IN[3], "IN4", None, "X GP21 ·  Y GP13, GP9"),
+        (IN[0], "IN1", None, "X GP21 ·  Y GP13, GP9"),
+        (IN[1], "IN2", None, "X GP20 ·  Y GP12, GP8"),
+        (IN[2], "IN3", None, "X GP19 ·  Y GP11, GP7"),
+        (IN[3], "IN4", None, "X GP18 ·  Y GP10, GP6"),
         (ORG, "SIGNAL", "servo orange", "GP22"),
         (TEAL, "SWITCH", "optional", "X: GP2,  Y: GP3")]
 y += 6

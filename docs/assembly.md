@@ -315,13 +315,14 @@ The same picture is in the plotter's own page, under **Wiring**.
 
 | Driver board | IN1 | IN2 | IN3 | IN4 | Ground |
 |---|---|---|---|---|---|
-| Left Y | GP6 (pin 9) | GP7 (pin 10) | GP8 (pin 11) | GP9 (pin 12) | pin 8 |
-| Right Y | GP10 (pin 14) | GP11 (pin 15) | GP12 (pin 16) | GP13 (pin 17) | pin 18 |
-| X | GP18 (pin 24) | GP19 (pin 25) | GP20 (pin 26) | GP21 (pin 27) | pin 28 |
+| Left Y | GP9 (pin 12) | GP8 (pin 11) | GP7 (pin 10) | GP6 (pin 9) | pin 8 |
+| Right Y | GP13 (pin 17) | GP12 (pin 16) | GP11 (pin 15) | GP10 (pin 14) | pin 18 |
+| X | GP21 (pin 27) | GP20 (pin 26) | GP19 (pin 25) | GP18 (pin 24) | pin 28 |
 
 - **Ribbons go on straight.** Keep each board's four signal wires together as a flat ribbon and
-  do not twist it. On the two Y boards IN1 is the pin nearest the Pico's USB socket. On the X
-  board, on the other side of the Pico, IN4 is.
+  do not twist it. On the two Y boards IN4 is the pin nearest the Pico's USB socket. On the X
+  board, on the other side of the Pico, IN1 is. A ribbon that goes on the other way round does
+  no harm: that motor runs backwards, and there is a switch for it under Settings, Calibration.
   If two wires of a ribbon cross, that motor only hums and does not turn.
 - **5 volts:** one wire from VBUS (pin 40, the corner pin by the USB socket) to the splitter.
   From the splitter, one wire to the `+` pin of each driver board, and one to the servo's red
