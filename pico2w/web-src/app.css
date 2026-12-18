@@ -417,6 +417,12 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 .lthumb[data-group]{box-shadow:3px 3px 0 0 var(--line2),6px 6px 0 0 var(--line)}
 .lthumb .lcount{position:absolute;top:4px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:var(--acc-ink);font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .lthumb.dropbefore{box-shadow:-4px 0 0 0 var(--acc)}
+/* a hidden layer: still in the strip, faded, with a line through its picture */
+.lthumb.hid canvas{opacity:.4;background:linear-gradient(to top right,transparent calc(50% - 1.5px),var(--mut) calc(50% - 1.5px),var(--mut) calc(50% + 1.5px),transparent calc(50% + 1.5px)),var(--paper)}
+.lthumb.hid .lname{text-decoration:line-through}
+.lyeyemenu{display:grid;grid-template-columns:1fr;gap:4px;flex-basis:100%;padding:4px 0}
+.lyeyemenu[hidden]{display:none}
+.lyeyemenu .btn{min-height:36px;padding:4px 6px;justify-content:center;white-space:nowrap}
 .layertools{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
 .layertools .iconbtn{width:36px;height:36px}
 .layertools .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);display:block}
@@ -471,6 +477,7 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
   .lthumb .lname{display:none}
   .layertools{flex:none;flex-wrap:nowrap}
   .layertools .iconbtn{width:32px;height:36px}
+  .lyeyemenu{position:absolute;right:8px;bottom:48px;z-index:3;grid-template-columns:1fr 1fr;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:6px;flex-basis:auto;margin:0}
   .lyswatches{position:absolute;right:8px;bottom:48px;z-index:3;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:6px;flex-basis:auto;margin:0}
   .layerstrip{position:relative}
   .app.hasdoc[data-tab=create] .paperwrap,.app.hasdoc[data-tab=draw] .paperwrap{height:30vh;min-height:190px}

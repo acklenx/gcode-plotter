@@ -313,7 +313,7 @@ export function initCreate() {
     if (prev) prev.draft = false;
     if (tool.kind === "sketch" || tool.kind === "photo") { mine(() => addBlankLayer()); bind(tool.kind === "sketch" ? tool : SKETCH_TOOL, itemById(S.sel)); }
     else { bind(tool, null); if (tool.kind === "text") { values.text = ""; renderForm(); } refresh(false); }
-    toast(tool.kind === "sketch" ? "New layer: draw on the paper to start it" : tool.kind === "text" ? "New layer: type to start it" : "New layer");
+    toast("New layer");
     if (tool.kind === "text") focusText();
   };
   const syncNew = () => { $("toolNew").disabled = !curItem(); };

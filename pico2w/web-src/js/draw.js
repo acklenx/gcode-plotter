@@ -26,6 +26,9 @@ const canMove = d => !!d && d.kind !== "pause" && parts(d).length > 0 && parts(d
 // A blank layer is an empty sketch. It stands in when there is nothing else, and goes as soon as something real is added.
 export const isBlank = d => !!d && d.kind === "shapes" && d.toolId === "sketch" && !d.shapes.length;
 export const hasContent = () => S.items.some(d => !isBlank(d));
+// A hidden layer stays in the stack but is left off the paper, out of the size and time, and is not drawn by the plotter.
+export const shownItems = () => S.items.filter(d => !isBlank(d) && !d.hidden);
+export const allHidden = () => hasContent() && !shownItems().length;
 export function makeBlank() {
   const d = makeDoc("Sketch", "shapes", [], {unit: "mm", absolute: true});
   d.toolId = "sketch";
@@ -61,6 +64,7 @@ export function replaceItem(id, doc) {
   const i = S.items.findIndex(d => d.id === id);
   if (i < 0) return addItem(doc);
   doc.id = id;
+  if (S.items[i].hidden) doc.hidden = true;      // changing a hidden layer does not bring it back
   S.items[i] = doc;
   changed();
   return doc;
@@ -135,7 +139,7 @@ function syncSel() {
 }
 
 export function replan() {
-  S.plan = hasContent() ? buildPlan(S.items.filter(d => !isBlank(d)), S.settings) : null;
+  S.plan = shownItems().length ? buildPlan(shownItems(), S.settings) : null;
   if (S.plan && S.doc && S.plan.layerStatsOf) S.plan.layerStats = S.plan.layerStatsOf[S.doc.id] || [];
   S.paper.set({plan: S.plan, progress: null, simPen: null, ghost: null});
   syncSel();
@@ -400,6 +404,8 @@ export function groupSelected() {
   const at = S.items.indexOf(src[0]);
   S.items = S.items.filter(d => !src.includes(d));
   const g = giveIds(makeGroup(src));
+  if (src.every(d => d.hidden)) g.hidden = true;      // a group is shown or hidden as one: hidden only if all of it was
+  for (const d of src) delete d.hidden;
   S.items.splice(Math.min(at, S.items.length), 0, g);
   S.sels = [g.id]; S.sel = g.id;
   changed();
@@ -411,7 +417,8 @@ export function ungroupSelected() {
   const gs = S.items.filter(d => S.sels.includes(d.id) && isGroup(d));
   if (!gs.length) return 0;
   const sel = S.sels.filter(id => !gs.some(g => g.id === id));
-  for (const g of gs) { S.items.splice(S.items.indexOf(g), 1, ...g.items); sel.push(...g.items.filter(c => c.kind !== "pause").map(c => c.id)); }
+  for (const g of gs) { if (g.hidden) for (const c of g.items) c.hidden = true;
+    S.items.splice(S.items.indexOf(g), 1, ...g.items); sel.push(...g.items.filter(c => c.kind !== "pause").map(c => c.id)); }
   S.sels = sel; S.sel = sel[sel.length - 1] || null;
   changed();
   emit("sel");
@@ -425,6 +432,13 @@ export function removeSelected() {
   lastRemove = Date.now();
   for (const id of [...S.sels]) removeItem(id);
   return true;
+}
+// Show or hide layers: the ones given, or every layer. Returns how many changed.
+export function setHidden(ids, hide) {
+  const ds = (ids ? ids.map(itemById) : S.items).filter(d => d && !isBlank(d) && !!d.hidden !== !!hide);
+  for (const d of ds) { if (hide) d.hidden = true; else delete d.hidden; }
+  if (ds.length) changed();
+  return ds.length;
 }
 // a new blank layer straight after the selected one, selected
 export function addBlankLayer() {
@@ -588,7 +602,7 @@ function renderDoc() {
   let warn = "";
   if (!plan) {
     st.replaceChildren();
-    warn = "The margin leaves no room on the paper.";
+    warn = allHidden() ? "Every layer is hidden. Show one to draw it." : "The margin leaves no room on the paper.";
     $("stageInfo").textContent = "";
   } else {
     const b = plan.box;
@@ -684,9 +698,10 @@ function stopSim() {
 // Send the drawing to the plotter and start it. Used by both Start buttons.
 async function startDrawing() {
   let plan = S.plan;
+  if (!plan && allHidden()) { toast("Every layer is hidden: show one first", "err"); return; }
   if (!plan || moving()) return;
   // More than one colour, or a pen change: one pen for all of it, or stop for each colour?
-  const real = S.items.filter(d => !isBlank(d)), asWritten = real.length === 1 && real[0].kind === "gcode";
+  const real = shownItems(), asWritten = real.length === 1 && real[0].kind === "gcode";
   const colours = new Set(plan.strokes.map(s => s.color).filter(Boolean)).size, stops = plan.lines.filter(l => /^M0(\s|$)/.test(l)).length;
   if (!asWritten && (colours > 1 || stops > 0)) {
     const how = await dialog({title: "One colour or in colour?", body: [

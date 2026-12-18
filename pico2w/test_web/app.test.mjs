@@ -1362,6 +1362,46 @@ check(wiring.wide > 600 && wiring.stage === "none", "on a wide screen the wiring
 await page.click("#tab-control");
 check(await page.evaluate(() => getComputedStyle(document.querySelector(".stage")).display !== "none" && document.getElementById("p-wiring").hidden), "leaving Wiring brings the paper back");
 
+// ----- show and hide layers -----
+await page.click("#tab-create"); await page.waitForTimeout(200);
+await page.evaluate(() => { for (const d of window.__S.items) delete d.hidden; });
+if (await page.evaluate(() => window.__S.items.filter(d => d.kind !== "pause" && (d.shapes.length || d.kind === "group" || d.kind === "gcode")).length < 2)) {
+  await page.click('#toolGrid [data-id="sketch"]'); await page.waitForTimeout(150);
+  await dragMm([[12, 12], [40, 18]]); await page.click("#toolNew"); await page.waitForTimeout(150); await dragMm([[12, 40], [40, 46]]);
+}
+const hv = () => page.evaluate(() => { const S = window.__S, real = S.items.filter(d => d.kind === "pause" || d.kind === "group" || d.kind === "gcode" || d.shapes.length);
+  return {n: real.length, hid: real.filter(d => d.hidden).length, strokes: S.plan ? S.plan.strokes.length : -1, first: real[0].id, firstStrokes: S.plan ? S.plan.strokes.filter(x => x.item === real[0].id).length : -1,
+    faded: document.querySelectorAll("#layerList .lthumb.hid").length, menu: !document.getElementById("lyEyeMenu").hidden, start: document.getElementById("startBtn").disabled}; });
+const h0 = await hv();
+check(h0.n >= 2 && h0.hid === 0 && h0.strokes > 0, "show and hide: starts with " + h0.n + " layers, all shown");
+await page.locator(`.lthumb[data-id="${h0.first}"]`).click(); await page.waitForTimeout(120);
+if (await page.evaluate(id => window.__S.sel !== id, h0.first)) { await page.locator(`.lthumb[data-id="${h0.first}"]`).click(); await page.waitForTimeout(120); }
+await page.click("#lyEye"); await page.waitForTimeout(100);
+check((await hv()).menu && await page.isDisabled("#lyShow") && !(await page.isDisabled("#lyHide")) && await page.isDisabled("#lyShowAll") && !(await page.isDisabled("#lyHideAll")), "the eye opens Show, Hide, Show all, Hide all; only the ones that would do something can be pressed");
+await page.click("#lyHide"); await page.waitForTimeout(250);
+let h1 = await hv();
+check(h1.hid === 1 && h1.firstStrokes === 0 && h1.strokes > 0 && h1.strokes < h0.strokes && h1.faded === 1 && h1.n === h0.n, "Hide takes the selected layer off the paper and out of the plan, and leaves it in the strip, faded");
+check(await page.evaluate(() => /, hidden$/.test(document.querySelector("#layerList .lthumb.hid").getAttribute("aria-label"))), "a hidden layer says so in its name for screen readers");
+await page.click("#lyShow"); await page.waitForTimeout(250);
+h1 = await hv();
+check(h1.hid === 0 && h1.strokes === h0.strokes && h1.faded === 0, "Show brings it back as it was");
+await page.click("#lyHideAll"); await page.waitForTimeout(250);
+h1 = await hv();
+check(h1.hid === h0.n && h1.strokes === -1 && h1.faded === h0.n, "Hide all hides every layer: nothing is left to draw");
+check((await page.textContent("#docNote")).includes("Every layer is hidden"), "and the drawing's note says why");
+const saved = await page.evaluate(async () => { const m = await import("./js/doc.js").catch(() => null); return m ? JSON.stringify(m.serialiseAll(window.__S.items, "t")) : null; });
+if (saved) check(await page.evaluate(async t => { const m = await import("./js/doc.js"); return m.deserialiseAll(JSON.parse(t)).every(d => d.hidden === true); }, saved), "a saved drawing keeps which layers are hidden");
+await page.keyboard.press("Escape");
+await page.evaluate(() => document.getElementById("undoBtn").click()); await page.waitForTimeout(300);
+h1 = await hv();
+check(h1.hid === 0 && h1.strokes === h0.strokes, "Undo takes Hide all back");
+await page.evaluate(() => document.getElementById("redoBtn").click()); await page.waitForTimeout(300);
+await page.click("#lyShowAll"); await page.waitForTimeout(250);
+h1 = await hv();
+check(h1.hid === 0 && h1.strokes === h0.strokes && h1.faded === 0, "Show all shows every layer again");
+await page.mouse.click(5, 5); await page.waitForTimeout(100);
+check(!(await hv()).menu, "a press anywhere else closes the menu");
+
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `${fails} of ${count} FAILED` : `all ${count} app checks passed`);

@@ -3,20 +3,24 @@
 import {$, h, on, emit, toast, icon, clamp, confirmBox} from "./util.js";
 import {S, jobActive} from "./app.js";
 import {thumbnail} from "./paper.js";
+import {buildPlan} from "./plan.js";
 import {PALETTE} from "./generators.js";
 import {makePause, recolor, colorName, isGroup, leavesOf, leafCount} from "./doc.js";
-import {addItem, addBlankLayer, clearAll, removeItem, moveItem, selectItem, itemById, replan, alignItems, distributeItems, matchSize, centreOnPaper, duplicateItems, nudgeItems, removeSelected, copyText, pasteText, hasClip, groupSelected, ungroupSelected, snapshot, restore, holdHistory, undo, redo, canUndo, canRedo} from "./draw.js";
+import {setHidden, isBlank, addItem, addBlankLayer, clearAll, removeItem, moveItem, selectItem, itemById, replan, alignItems, distributeItems, matchSize, centreOnPaper, duplicateItems, nudgeItems, removeSelected, copyText, pasteText, hasClip, groupSelected, ungroupSelected, snapshot, restore, holdHistory, undo, redo, canUndo, canRedo} from "./draw.js";
 
 let dragging = null;
 
 function thumb(d, i) {
   const pause = d.kind === "pause", sel = S.sels.includes(d.id);
   const pic = pause ? h("span", {class: "pausepic"}, icon("pause")) : h("canvas", {width: 96, height: 96, "aria-hidden": "true"});
-  if (!pause) thumbnail(pic, S.plan ? S.plan.strokes.filter(s => s.item === d.id) : [], 96, 0.1);
+  // a hidden layer is not in the plan: its picture is worked out on its own, so it can still be told apart
+  let own = [];
+  if (d.hidden && !pause) { try { const p = buildPlan([d], S.settings); own = p ? p.strokes : []; } catch (e) { own = []; } }
+  if (!pause) thumbnail(pic, d.hidden ? own : S.plan ? S.plan.strokes.filter(s => s.item === d.id) : [], 96, 0.1);
   // a group shows how many layers are in it, however deeply: "Hello (3)"
   const n = isGroup(d) ? leafCount(d) : 0, shown = pause ? "Pen change" : n ? `${d.name} (${n})` : d.name;
-  const label = pause ? "Pen change: " + (d.text || "") : n ? `${d.name}, a group of ${n} layers` : d.name;
-  const b = h("button", {type: "button", class: "lthumb" + (pause ? " pause" : ""), role: "option", "aria-selected": sel ? "true" : "false", "data-id": d.id, "data-main": S.sel === d.id ? "1" : null, "data-group": n ? String(n) : null,
+  const label = (pause ? "Pen change: " + (d.text || "") : n ? `${d.name}, a group of ${n} layers` : d.name) + (d.hidden ? ", hidden" : "");
+  const b = h("button", {type: "button", class: "lthumb" + (pause ? " pause" : "") + (d.hidden ? " hid" : ""), "data-hidden": d.hidden ? "1" : null, role: "option", "aria-selected": sel ? "true" : "false", "data-id": d.id, "data-main": S.sel === d.id ? "1" : null, "data-group": n ? String(n) : null,
     "aria-label": `Layer ${i + 1}: ${label}`, title: label}, pic, h("span", {class: "lname", text: shown}), n ? h("span", {class: "lcount", "aria-hidden": "true", text: String(n)}) : null);
   // a press that moves is a drag to a new place in the order; one that does not is a click
   b.addEventListener("pointerdown", e => {
@@ -84,6 +88,15 @@ function render() {
   const canColor = tint.length > 0;
   $("lyColor").disabled = !canColor;
   $("lyDot").style.background = canColor && tint[0].layers[0] ? tint[0].layers[0].color : "transparent";
+  // show and hide: what the menu's four buttons can do right now
+  const real = S.items.filter(x => !isBlank(x)), picked = S.sels.map(itemById).filter(x => x && !isBlank(x));
+  $("lyEye").disabled = !real.length;
+  $("lyEye").setAttribute("aria-pressed", real.some(x => x.hidden) ? "true" : "false");
+  $("lyShow").disabled = !picked.some(x => x.hidden);
+  $("lyHide").disabled = !picked.some(x => !x.hidden);
+  $("lyShowAll").disabled = !real.some(x => x.hidden);
+  $("lyHideAll").disabled = !real.some(x => !x.hidden);
+  if (!real.length) { $("lyEyeMenu").hidden = true; $("lyEye").setAttribute("aria-expanded", "false"); }
   $("arrGroup").disabled = S.sels.length < 2;
   $("arrUngroup").disabled = !S.sels.some(id => isGroup(itemById(id)));
   if (!canColor) { $("lySwatches").hidden = true; $("lyColor").setAttribute("aria-expanded", "false"); }
@@ -94,6 +107,15 @@ export function initLayers() {
   // let go of the current layer: whatever is made next starts a new one
   // a new blank layer, selected: whatever is drawn or typed next goes on it
   $("lyNew").onclick = () => { addBlankLayer(); emit("new-layer"); toast("New layer"); };
+  // ----- show and hide -----
+  const eyeMenu = v => { $("lyEyeMenu").hidden = !v; $("lyEye").setAttribute("aria-expanded", v ? "true" : "false"); };
+  $("lyEye").onclick = () => eyeMenu($("lyEyeMenu").hidden);
+  const vis = (ids, hide, none, one, many) => { const n = setHidden(ids, hide); toast(!n ? none : n === 1 ? one : many.replace("#", n)); };
+  $("lyShow").onclick = () => vis(S.sels.slice(), false, "Already shown", "Layer shown", "# layers shown");
+  $("lyHide").onclick = () => vis(S.sels.slice(), true, "Already hidden", "Layer hidden: it will not be drawn", "# layers hidden: they will not be drawn");
+  $("lyShowAll").onclick = () => vis(null, false, "Every layer is already shown", "Layer shown", "# layers shown");
+  $("lyHideAll").onclick = () => vis(null, true, "Every layer is already hidden", "Layer hidden: it will not be drawn", "# layers hidden: they will not be drawn");
+  document.addEventListener("pointerdown", e => { if (!$("lyEyeMenu").hidden && !e.target.closest("#lyEyeMenu,#lyEye")) eyeMenu(false); });
   $("lyUp").onclick = () => { const i = S.items.findIndex(d => d.id === S.sel); if (i > 0) moveItem(S.sel, i - 1); };
   $("lyDown").onclick = () => { const i = S.items.findIndex(d => d.id === S.sel); if (i >= 0) moveItem(S.sel, i + 1); };
   // Delete: a press removes the selected layer; pressing and holding asks whether to remove them all

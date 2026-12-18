@@ -63,17 +63,17 @@ export function makeGroup(items) {
 }
 
 export function serialise(doc) {
-  if (isGroup(doc)) return {v: 1, kind: "group", name: doc.name, items: doc.items.map(serialise)};
+  if (isGroup(doc)) return {v: 1, kind: "group", name: doc.name, items: doc.items.map(serialise), ...(doc.hidden ? {hid: 1} : {})};
   const r = v => Math.round(v * 100) / 100;
   return {
     v: 1, name: doc.name, kind: doc.kind, skipped: doc.skipped || 0, place: doc.place, layers: doc.layers, unit: doc.unit || "px", exact: !!doc.exact, abs: doc.absolute ? 1 : 0, tool: doc.toolId || null, values: doc.values || null, text: doc.text || null,
     shapes: doc.shapes.map(sh => ({s: sh.stroke, f: sh.fill, w: sh.rule === "nonzero" ? 1 : 0, p: sh.subs.map(sub => ({c: sub.closed ? 1 : 0, d: sub.pts.flatMap(p => [r(p[0]), r(p[1])])}))})),
-    gcode: doc.gcode || null,
+    gcode: doc.gcode || null, ...(doc.hidden ? {hid: 1} : {}),      // hid: a hidden layer is kept, but is not on the paper and is not drawn
   };
 }
 
 export function deserialise(o) {
-  if (o && o.kind === "group") return {kind: "group", name: o.name || "Group", items: (o.items || []).map(deserialise), shapes: [], layers: [], place: defaultPlace()};
+  if (o && o.kind === "group") return {kind: "group", name: o.name || "Group", items: (o.items || []).map(deserialise), shapes: [], layers: [], place: defaultPlace(), ...(o.hid ? {hidden: true} : {})};
   const shapes = (o.shapes || []).map(sh => ({stroke: sh.s, fill: sh.f, ...(sh.w ? {rule: "nonzero"} : {}), subs: sh.p.map(sub => {
     const pts = [];
     for (let i = 0; i < sub.d.length; i += 2) pts.push([sub.d[i], sub.d[i + 1]]);
@@ -81,6 +81,7 @@ export function deserialise(o) {
   })}));
   const doc = {name: o.name, kind: o.kind, shapes, layers: o.layers || [], place: Object.assign(defaultPlace(), o.place), skipped: o.skipped || 0, unit: o.unit || "px", exact: !!o.exact, absolute: !!o.abs, gcode: o.gcode || null, toolId: o.tool || null, values: o.values || null, text: o.text || null};
   if (doc.kind !== "gcode" && doc.kind !== "pause") rebuildLayers(doc);
+  if (o.hid) doc.hidden = true;
   return doc;
 }
 

@@ -27,6 +27,19 @@ tracing and uploaded file is a layer with a thumbnail beside the paper.
 Ctrl-click adds a layer to the selection; Shift-click selects a run. This works on the thumbnails
 and on the paper. Dragging one moves them all.
 
+## Show and hide
+
+The eye in the layer tools opens four buttons: **Show**, **Hide**, **Show all** and **Hide all**.
+Show and Hide act on the selected layers.
+
+A hidden layer stays in the drawing: it is still in the strip, faded, with a line through its
+picture. It is off the paper, it is left out of the size and the time, and **the plotter does not
+draw it**. So to draw one layer at a time, hide the others. Hidden layers are saved with the
+drawing, and Undo takes a hide or a show back. With every layer hidden there is nothing to draw,
+and the Draw button says so.
+
+A group is shown or hidden as one.
+
 ## Arrange
 
 The Arrange button in the layer strip opens a box with the other controls.

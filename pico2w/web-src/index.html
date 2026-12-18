@@ -72,6 +72,7 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-dock" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM14 5v14"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
     <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 21V6M12 6l-3 3M12 6l3 3M12 15l-5-3V9M12 18l5-3v-3"/><circle cx="7" cy="8" r="1.3"/><rect x="15.7" y="9.7" width="2.6" height="2.6"/></symbol>
@@ -147,13 +148,20 @@
     <aside class="layerstrip" id="layerStrip" aria-label="Layers of the drawing" hidden>
       <div class="layerlist" id="layerList" role="listbox" aria-label="Layers, drawn from the first to the last" aria-orientation="vertical"></div>
       <div class="layertools" id="layerTools">
-        <button class="iconbtn" id="lyNew" type="button" aria-label="Start a new layer" title="New layer"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button class="iconbtn" id="lyNew" type="button" aria-label="New layer" title="New layer"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
         <button class="iconbtn" id="lyUp" type="button" aria-label="Draw this layer earlier" title="Draw earlier"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
         <button class="iconbtn" id="lyDown" type="button" aria-label="Draw this layer later" title="Draw later"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
         <button class="iconbtn" id="lyColor" type="button" aria-label="Change this layer's colour" title="Colour" aria-expanded="false"><span class="dot" id="lyDot"></span></button>
+        <button class="iconbtn" id="lyEye" type="button" aria-label="Show or hide layers" title="Show or hide" aria-expanded="false" aria-controls="lyEyeMenu" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
         <button class="iconbtn" id="lyPause" type="button" aria-label="Add a pen change after this layer" title="Add a pen change"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
         <button class="iconbtn" id="lyArrange" type="button" aria-label="Line up and space out the selected layers" title="Arrange" aria-expanded="false" aria-controls="arrangePanel"><svg class="ic" aria-hidden="true"><use href="#i-arrange"/></svg></button>
         <button class="iconbtn" id="lyDel" type="button" aria-label="Delete this layer" title="Delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
+        <div class="lyeyemenu" id="lyEyeMenu" role="group" aria-label="Show or hide layers" hidden>
+          <button class="btn small" id="lyShow" type="button" title="Show the selected layers">Show</button>
+          <button class="btn small" id="lyHide" type="button" title="Hide the selected layers: they stay in the drawing but are not drawn">Hide</button>
+          <button class="btn small" id="lyShowAll" type="button" title="Show every layer">Show all</button>
+          <button class="btn small" id="lyHideAll" type="button" title="Hide every layer">Hide all</button>
+        </div>
         <div class="swatches lyswatches" id="lySwatches" role="radiogroup" aria-label="Layer colour" hidden></div>
       </div>
     </aside>
