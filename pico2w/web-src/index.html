@@ -59,6 +59,8 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></symbol>
+    <symbol id="i-rot-l" viewBox="0 0 24 24"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 14"/></symbol>
+    <symbol id="i-rot-r" viewBox="0 0 24 24"><path d="M20 5v5h-5M19.4 10A8 8 0 1 0 20 14"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
     <symbol id="i-pen-up" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16" /></symbol>
     <symbol id="i-pen-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
@@ -343,15 +345,24 @@
           <p class="note" id="placeNote" hidden>This layer was placed by hand. Drag it on the paper, or use Size or Margin to fit it to the paper again.</p>
           <label class="slider">Size <output id="sizeOut" class="mono">100%</output>
             <input type="range" id="size" min="5" max="100" step="1" value="100"></label>
-          <div class="fieldrow">
-            <div class="field"><span class="lab" id="rotLab">Rotate</span>
-              <div class="seg" role="radiogroup" aria-labelledby="rotLab" id="rotSeg">
-                <button type="button" role="radio" aria-checked="true" data-rot="0">0&deg;</button>
-                <button type="button" role="radio" aria-checked="false" data-rot="90">90&deg;</button>
-                <button type="button" role="radio" aria-checked="false" data-rot="180">180&deg;</button>
-                <button type="button" role="radio" aria-checked="false" data-rot="270">270&deg;</button>
-              </div>
+          <div class="rotate" role="group" aria-labelledby="rotLab">
+            <span class="lab" id="rotLab">Rotate</span>
+            <div class="rotrow">
+              <button class="btn small" id="rotL90" type="button"><svg class="ic" aria-hidden="true"><use href="#i-rot-l"/></svg><span>Left 90&deg;</span></button>
+              <button class="btn small" id="rotR90" type="button"><svg class="ic" aria-hidden="true"><use href="#i-rot-r"/></svg><span>Right 90&deg;</span></button>
             </div>
+            <div class="rotrow">
+              <label class="rotany"><span>Any angle</span><input type="number" id="rotAngle" min="1" max="360" step="1" value="15" inputmode="decimal"><span aria-hidden="true">&deg;</span></label>
+              <button class="btn small" id="rotL" type="button" aria-label="Turn left by this angle" title="Turn left by this angle"><svg class="ic" aria-hidden="true"><use href="#i-rot-l"/></svg><span>Left</span></button>
+              <button class="btn small" id="rotR" type="button" aria-label="Turn right by this angle" title="Turn right by this angle"><svg class="ic" aria-hidden="true"><use href="#i-rot-r"/></svg><span>Right</span></button>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="What to turn" id="rotWhat">
+              <button type="button" role="radio" aria-checked="true" data-what="layer">This layer</button>
+              <button type="button" role="radio" aria-checked="false" data-what="all">Whole drawing</button>
+            </div>
+            <p class="note" id="rotNow" aria-live="polite"></p>
+          </div>
+          <div class="fieldrow">
             <div class="field"><span class="lab" id="alignLab">Position</span>
               <div class="aligngrid" role="radiogroup" aria-labelledby="alignLab" id="alignGrid"></div>
             </div>

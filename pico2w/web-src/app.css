@@ -498,6 +498,13 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
   .app[data-tab=control]:not(.showpaper) .stage{display:none}
 }
 @media(max-width:979px){.app[data-tab=console] :is(.stage,.follow),.app[data-tab=library] :is(.stage,.follow),.app[data-tab=settings] :is(.stage,.follow),.app[data-tab=wiring] :is(.stage,.follow){display:none}}
+/* ---------- rotate ---------- */
+.rotate{margin-top:12px;display:grid;gap:8px}
+.rotrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rotrow .btn{flex:1;min-width:92px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.rotany{display:flex;align-items:center;gap:6px;flex:1.3;min-width:150px}
+.rotany input{width:72px;min-width:0}
+.rotate .note{margin:0}
 /* ---------- wiring ---------- */
 .wiringpic{display:block;background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
 .wiringpic img{display:block;width:100%;height:auto}

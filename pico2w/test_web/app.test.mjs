@@ -161,10 +161,29 @@ check(near(b.w, 37, 0.2) && near(b.x0, 21.5, 0.2) && near((b.y0 + b.y1) / 2, 40,
 await page.click('#alignGrid [data-align="lb"]'); await page.waitForTimeout(150);
 b = await page.evaluate(() => window.__S.plan.box);
 check(near(b.x0, 3, 0.05) && near(b.y0, 3, 0.05), "align bottom-left puts it at the margin corner");
-await page.click('#rotSeg [data-rot="90"]'); await page.waitForTimeout(150);
-b = await page.evaluate(() => window.__S.plan.box);
-check(b.h > b.w, "rotate 90 makes it tall");
-await page.click('#rotSeg [data-rot="0"]');
+// rotation: quarter turns either way, any angle, this layer or the whole drawing
+{
+  const boxNow = async () => page.evaluate(() => { const q = window.__S.plan.box; return [q.x0, q.y0, q.x1, q.y1]; });
+  const same = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 0.02);
+  const b0 = await boxNow();
+  await page.click("#rotL90"); await page.waitForTimeout(150);
+  b = await page.evaluate(() => window.__S.plan.box);
+  check(b.h > b.w && /90° to the left/.test(await page.textContent("#rotNow")), "rotate: Left 90 makes it tall and says so");
+  await page.click("#rotR90"); await page.waitForTimeout(150);
+  check(same(await boxNow(), b0) && /not turned/.test(await page.textContent("#rotNow")), "rotate: Right 90 brings it back exactly");
+  for (let i = 0; i < 4; i++) { await page.click("#rotR90"); await page.waitForTimeout(120); }
+  check(same(await boxNow(), b0), "rotate: four quarter turns are a full turn");
+  await page.fill("#rotAngle", "30"); await page.click("#rotL"); await page.waitForTimeout(150);
+  const b30 = await boxNow(), rot30 = await page.evaluate(() => window.__S.doc.place.rot);
+  check(rot30 === 30 && !same(b30, b0) && b30[0] >= -0.01 && b30[1] >= -0.01 && /30° to the left/.test(await page.textContent("#rotNow")), "rotate: any angle turns it, and a layer fitted to the paper is fitted again");
+  check(await page.evaluate(() => window.__S.plan.lines.every(l => !/NaN|Infinity/.test(l))), "rotate: the G-code of a turned drawing is clean");
+  await page.click('#rotWhat [data-what="all"]'); await page.click("#rotR"); await page.waitForTimeout(150);
+  check(same(await boxNow(), b0) && await page.evaluate(() => window.__S.doc.place.rot) === 0, "rotate: Whole drawing, with one layer, turns that layer");
+  await page.fill("#rotAngle", "0"); await page.click("#rotL"); await page.waitForTimeout(150);
+  check(same(await boxNow(), b0), "rotate: an empty angle turns nothing");
+  await page.fill("#rotAngle", "15");
+  await page.click('#rotWhat [data-what="layer"]');
+}
 await page.click('#alignGrid [data-align="cc"]');
 await page.fill("#size", "100"); await page.dispatchEvent("#size", "input"); await page.waitForTimeout(200);
 
@@ -1186,6 +1205,49 @@ await page.click('#dlgBtns button:has-text("Close")');
 await page.click("#aboutBtn");
 check((await page.textContent("#dlgTitle")).startsWith("About"), "About opens straight from the top bar too");
 await page.click('#dlgBtns button:has-text("Close")');
+
+// rotation with two layers: the whole drawing turns about one middle and comes back; a layer placed by hand turns where it is
+{
+  await page.click("#tab-library"); await fresh(page);
+  for (const n of ["Rocket", "Heart"]) {
+    await page.click("#tab-library");
+    const names = await page.$$eval("#demos .tile", ts => ts.map(t => t.textContent));
+    await page.locator("#demos .tile button.open").nth(names.findIndex(t => t.includes(n))).click();
+    await until(page, n => window.__S.doc && window.__S.doc.name === n, n);
+  }
+  const boxes = async () => page.evaluate(() => window.__S.items.map(d => { const q = window.__S.plan.boxes[d.id]; return [q.x0, q.y0, q.x1, q.y1]; }));
+  const same = (p, q) => p.flat().every((v, i) => Math.abs(v - q.flat()[i]) < 0.02);
+  const mids = B => B.map(q => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]);
+  const B0 = await boxes();
+  check(B0.length === 2, "rotate: two layers on the paper");
+  await page.click('#rotWhat [data-what="all"]');
+  await page.fill("#rotAngle", "20"); await page.click("#rotL"); await page.waitForTimeout(200);
+  const B1 = await boxes();
+  check(!same(B1, B0) && await page.evaluate(() => window.__S.items.every(d => d.place.rot === 20 && d.place.fix)), "rotate: Whole drawing turns every layer by the same angle");
+  await page.click("#rotR"); await page.waitForTimeout(200);
+  check(same(await boxes(), B0), "rotate: the whole drawing left 20 then right 20 is back where it was");
+  await page.click("#rotL90"); await page.waitForTimeout(200);
+  const B90 = await boxes(), u = B => [Math.min(...B.map(q => q[0])), Math.min(...B.map(q => q[1])), Math.max(...B.map(q => q[2])), Math.max(...B.map(q => q[3]))];
+  const u0 = u(B0), u90 = u(B90);
+  check(Math.abs((u0[0] + u0[2]) - (u90[0] + u90[2])) < 0.05 && Math.abs((u0[1] + u0[3]) - (u90[1] + u90[3])) < 0.05 && Math.abs((u0[2] - u0[0]) - (u90[3] - u90[1])) < 0.05, "rotate: a quarter turn of the whole drawing keeps its middle and swaps its width and height");
+  await page.click("#rotR90"); await page.waitForTimeout(200);
+  check(same(await boxes(), B0), "rotate: and back");
+  await page.click('#rotWhat [data-what="layer"]');
+  await page.fill("#rotAngle", "33"); await page.click("#rotL"); await page.waitForTimeout(450);
+  const B2 = await boxes();
+  check(same([B2[0]], [B0[0]]) !== same([B2[1]], [B0[1]]), "rotate: This layer turns only the selected layer");
+  const turned = same([B2[0]], [B0[0]]) ? 1 : 0;
+  // (a heart turned 33 degrees about the middle of its box moves that box by 10.3 mm: its tip swings out)
+  const moved = Math.hypot(mids(B2)[turned][0] - mids(B0)[turned][0], mids(B2)[turned][1] - mids(B0)[turned][1]);
+  check(Math.abs(moved - 10.3) < 0.3, "rotate: a layer turns about the middle of its box (the box moved " + moved.toFixed(1) + " mm, 10.3 expected)");
+  await page.click("#rotR"); await page.waitForTimeout(450);
+  check(same(await boxes(), B0), "rotate: a layer left 33 then right 33 is back where it was");
+  await page.waitForTimeout(500);                       // let the last change be recorded
+  await page.click("#undoBtn"); await page.waitForTimeout(300);
+  check(same(await boxes(), B2), "rotate: Undo takes back one turn");
+  await page.fill("#rotAngle", "15");
+  await fresh(page);
+}
 
 // the Wiring screen: its own tab, the drawing loads, the pins match the firmware, and the other screens come back afterwards
 await page.click("#tab-wiring");

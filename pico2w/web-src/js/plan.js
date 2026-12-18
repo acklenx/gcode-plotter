@@ -12,10 +12,12 @@ const f2 = v => (Math.round(v * 100) / 100).toString();
 export function layout(doc, area) {
   const pl = doc.place, all = doc.shapes.flatMap(sh => sh.subs.map(s => s.pts));
   const yDown = doc.unit !== "mm";                    // SVG pixels: y grows downward
-  const turns = (pl.rot / 90 | 0) % 4;
+  // pl.rot: degrees, anticlockwise as you look at the paper. Quarter turns are exact, so a drawing turned four times is itself again.
+  const ang = (((+pl.rot || 0) % 360) + 360) % 360, q = Math.round(ang / 90), quarter = Math.abs(ang - q * 90) < 1e-9;
+  const c = quarter ? [1, 0, -1, 0][q % 4] : Math.cos(ang * Math.PI / 180), s = quarter ? [0, 1, 0, -1][q % 4] : Math.sin(ang * Math.PI / 180);
   const orient = ([x, y]) => {
-    let X = x, Y = yDown ? -y : y;
-    for (let i = 0; i < turns; i++) [X, Y] = [-Y, X];
+    const y0 = yDown ? -y : y;
+    let X = x * c - y0 * s, Y = x * s + y0 * c;
     if (pl.mirX) X = -X;
     if (pl.mirY) Y = -Y;
     return [X, Y];
@@ -23,8 +25,8 @@ export function layout(doc, area) {
   const unorient = ([X, Y]) => {
     if (pl.mirY) Y = -Y;
     if (pl.mirX) X = -X;
-    for (let i = 0; i < turns; i++) [X, Y] = [Y, -X];
-    return [X, yDown ? -Y : Y];
+    const x = X * c + Y * s, y0 = -X * s + Y * c;
+    return [x, yDown ? -y0 : y0];
   };
   const b = bbox(all.map(p => p.map(orient)));
   if (!isFinite(b.x0)) return null;

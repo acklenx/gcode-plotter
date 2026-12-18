@@ -58,6 +58,9 @@ Pick a tool; what it makes appears on the paper as a new layer.
   trace, or a shared drawing (`.plot.json`).
 - **Size and position**: size, rotation, mirroring, where on the paper, margin, joining of small
   gaps.
+- **Rotate**: **Left 90°** and **Right 90°**, or type any angle and turn left or right by it.
+  **This layer** turns the selected layers, each about its own middle; **Whole drawing** turns
+  everything on the paper together.
 - **Pens**: one per colour in the drawing. Each has a speed, pen angle (pressure), number of
   passes, a fill style and an optional pause so you can swap pens.
 - **Start drawing**, **Save** to the Library, **Export G-code**, **Share the drawing**.

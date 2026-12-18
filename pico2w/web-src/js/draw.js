@@ -7,7 +7,7 @@ import {importSvg} from "./svgimport.js";
 import {makeDoc, serialise, deserialise, serialiseAll, deserialiseAll, isGroup, leavesOf, makeGroup} from "./doc.js";
 import {buildPlan, layout} from "./plan.js";
 
-let rotSeg, simTimer = null;
+let rotWhat, simTimer = null;
 
 // ---------- the drawing is a stack of layers ----------
 let idSeq = 1;
@@ -124,6 +124,53 @@ export function pinItem(d) {
   if (!lay) return null;
   d.place.fix = {k: lay.k, cx: (lay.box.x0 + lay.box.x1) / 2, cy: (lay.box.y0 + lay.box.y1) / 2};
   return d.place.fix;
+}
+// ---------- turn ----------
+const rotNorm = a => { const v = ((a % 360) + 360) % 360; return Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) % 360 : +v.toFixed(2); };
+const rotText = a => { const v = rotNorm(+a || 0); return v === 0 ? "0°: not turned" : v <= 180 ? v + "° to the left" : (360 - v) + "° to the right"; };
+// Turn layers by deg degrees, anticlockwise (to the left) for a positive number.
+//   what "layer": every selected layer, each about its own middle. A group turns as one.
+//   what "all":   the whole drawing, about the middle of everything on the paper.
+// A layer that is fitted to the paper (never moved by hand) and turned on its own is fitted again; anything else keeps its size and place.
+// The middle of a box moves when its contents are turned. So that left and then right comes back to the start, turns that follow
+// one another with nothing else changed in between all go about the first turn's middle.
+let turnMemo = {sig: "", piv: {}};
+const turnSig = () => JSON.stringify(S.items.flatMap(leavesOf).filter(x => x.place).map(x => [x.id, x.place.rot, x.place.fix || 0, x.place.mirX, x.place.mirY, x.place.size, x.place.align]));
+export function rotateItems(deg, what = "layer") {
+  if (turnMemo.sig !== turnSig()) turnMemo = {sig: "", piv: {}};
+  const about = (key, make) => turnMemo.piv[key] || (turnMemo.piv[key] = make());
+  const area = {w: S.settings.areaW, h: S.settings.areaH}, boxes = (S.plan && S.plan.boxes) || {};
+  const tops = (what === "all" ? S.items : (S.sels.length ? S.sels : [S.sel]).map(itemById)).filter(canMove);
+  if (!tops.length || !deg) return 0;
+  const mid = b => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  const turnLeaf = (x, pivot) => {
+    const sign = !!x.place.mirX !== !!x.place.mirY ? -1 : 1;      // a mirrored layer is stored turned the other way
+    if (!pivot) { x.place.rot = rotNorm((+x.place.rot || 0) + sign * deg); return; }
+    if (!pinItem(x)) return;
+    const l0 = layout(x, area), p0 = mid(l0.box), src = l0.inv(p0);      // the point of the drawing that is at the box's middle now
+    x.place.rot = rotNorm((+x.place.rot || 0) + sign * deg);
+    const a = deg * Math.PI / 180, dx = p0[0] - pivot[0], dy = p0[1] - pivot[1];
+    const want = [pivot[0] + dx * Math.cos(a) - dy * Math.sin(a), pivot[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+    const got = layout(x, area).map(src);                                  // where that point went: put it where it belongs
+    x.place.fix.cx += want[0] - got[0]; x.place.fix.cy += want[1] - got[1];
+    x.draft = false;
+  };
+  if (what === "all") {
+    const bs = tops.map(d => boxes[d.id]).filter(Boolean);
+    if (!bs.length) return 0;
+    const pivot = about("all", () => [(Math.min(...bs.map(b => b.x0)) + Math.max(...bs.map(b => b.x1))) / 2, (Math.min(...bs.map(b => b.y0)) + Math.max(...bs.map(b => b.y1))) / 2]);
+    const alone = tops.length === 1 && !isGroup(tops[0]) && !tops[0].place.fix && !tops[0].absolute;
+    for (const d of tops) for (const x of parts(d)) turnLeaf(x, alone ? null : pivot);
+  } else {
+    for (const d of tops) {
+      const fitted = !isGroup(d) && !d.place.fix && !d.absolute;
+      for (const x of parts(d)) turnLeaf(x, fitted ? null : boxes[d.id] ? about(d.id, () => mid(boxes[d.id])) : null);
+    }
+  }
+  turnMemo.sig = turnSig();
+  syncControls();
+  replan();
+  return tops.length;
 }
 // ---------- arrange: align, distribute, match size, duplicate, nudge ----------
 // The selected layers that can be moved, each with its present box.
@@ -474,7 +521,7 @@ function syncControls() {
   $("size").value = pl.size; $("sizeOut").textContent = doc.exact ? "true size" : pinned ? "set by hand" : pl.size + "%";
   $("size").disabled = !!doc.exact;
   $("placeNote").hidden = !pinned;
-  rotSeg.set(pl.rot);
+  $("rotNow").textContent = "This layer is turned " + rotText(pl.rot) + ".";
   $("mirX").checked = pl.mirX; $("mirY").checked = pl.mirY;
   $("margin").value = pl.margin; $("joinTol").value = pl.joinTol; const words = doc.toolId === "text";      // text is always written in reading order
   $("optimize").checked = pl.optimise && !words; $("optimize").disabled = words;
@@ -609,7 +656,13 @@ export function initDraw() {
   initPicker();
   // layers can be picked up on the paper from the Draw and Upload screens
   on("tab", name => { const edit = name === "create" || name === "draw"; S.paper.pick = edit; $("paperWrap").classList.toggle("editmode", edit); });
-  rotSeg = segmented($("rotSeg"), "rot", v => { S.doc.place.rot = +v; replan(); });
+  rotWhat = segmented($("rotWhat"), "what", () => {});
+  const turn = deg => { if (!rotateItems(deg, $("rotWhat").querySelector("[aria-checked=true]").dataset.what)) toast("Nothing here can be turned.", "err"); };
+  const anyAngle = () => { const v = Math.abs(+$("rotAngle").value); return v > 0 && v <= 360 ? v : (toast("Type an angle between 1 and 360 first.", "err"), 0); };
+  $("rotL90").onclick = () => turn(90);
+  $("rotR90").onclick = () => turn(-90);
+  $("rotL").onclick = () => { const v = anyAngle(); if (v) turn(v); };
+  $("rotR").onclick = () => { const v = anyAngle(); if (v) turn(-v); };
   const grid = $("alignGrid");
   const names = {t: "top", c: "middle", b: "bottom"}, cols = {l: "left", c: "centre", r: "right"};
   for (const y of "tcb") for (const x of "lcr") {
