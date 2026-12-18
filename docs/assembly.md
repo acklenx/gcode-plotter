@@ -157,11 +157,29 @@ Light blue is what is already built. Orange is what the step adds. Red is that s
    into the slot in the carriage.
 4. Put in the bracket's two screws.
 
-### 3. Pen lift
+### 3. X gear, motor and cap
 
 2 x M3 x 10
 
-![Step 3](img/assembly/step-3.jpg)
+![Step 3](img/assembly/step-4.jpg)
+
+(The picture still shows the pen lift on the carriage. It goes on in the next step, so that it
+is not in the way here.)
+
+1. Drop a gear into the carriage from above, its collar toward the back plate, and tip it
+   upright so the collar goes into the plate's hole.
+2. Line up the flats on the motor's shaft with the slot in the gear, and push the motor in from
+   behind, with its wire box up.
+3. Put a cap over the motor. Two screws go through the cap's ears and the motor's ears into the
+   plate. Stop when they are snug.
+
+### 4. Pen lift
+
+2 x M3 x 10
+
+![Step 4](img/assembly/step-3.jpg)
+
+(The picture still shows the carriage without its motor.)
 
 1. Check that the M3 nut is inside the pen holder, behind its middle hole.
 2. Bring the lift onto the front of the carriage at the left-hand end. Its finger reaches over
@@ -170,19 +188,6 @@ Light blue is what is already built. Orange is what the step adds. Red is that s
 
 Take the lift off the print bed with care: lift it by the thick post and the pen holder
 together. The two thin strips between them are its springs.
-
-### 4. X gear, motor and cap
-
-2 x M3 x 10
-
-![Step 4](img/assembly/step-4.jpg)
-
-1. Drop a gear into the carriage from above, its collar toward the back plate, and tip it
-   upright so the collar goes into the plate's hole.
-2. Line up the flats on the motor's shaft with the slot in the gear, and push the motor in from
-   behind, with its wire box up.
-3. Put a cap over the motor. Two screws go through the cap's ears and the motor's ears into the
-   plate. Stop when they are snug.
 
 ### 5. X rail onto the two Y carriages
 
