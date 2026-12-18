@@ -131,22 +131,33 @@ screw, or stop turning when it gets tight: an M3 x 10 touches the frame there.
 
 Light blue is what is already built. Orange is what the step adds. Red is that step's screws.
 
-### 1. Rack strip and pen carriage onto the X rail
+### 1. Pen carriage onto a rack strip, FIRST
+
+No screws.
+
+**Do this before anything is screwed down.** Once the strip is screwed to the X rail, the pen
+carriage cannot be put on.
+
+1. Take the X rail's rack strip and the pen carriage. That strip is the one with five holes
+   underneath; the frame's two strips have three. The carriage's tall plate with the big hole
+   is the back.
+2. Slide the carriage onto the loose strip from one end, teeth up, until it is near the middle.
+
+### 2. That rack strip onto the X rail
 
 3 x M3 x 10
 
-![Step 1](img/assembly/step-1.jpg)
+![Step 2](img/assembly/step-1.jpg)
 
-1. Lay a rack strip on the X rail, teeth up. Its groove sits over the ridge on the rail.
-2. Put three screws up from underneath.
-3. Slide the pen carriage onto the rail from one end. The tall plate with the big hole is the
-   back.
+1. Lay the strip, with the carriage on it, on the X rail, teeth up. Its groove sits over the
+   ridge on the rail.
+2. Put three screws up from underneath. Slide the carriage aside to reach each one.
 
-### 2. Servo and its bracket
+### 3. Servo and its bracket
 
 2 x M3 x 10, 1 of the servo's own small screws
 
-![Step 2](img/assembly/step-2.jpg)
+![Step 3](img/assembly/step-2.jpg)
 
 1. Take the horn off the servo for now.
 2. Screw the servo's front tab to the bracket with one of the servo's small screws.
@@ -154,11 +165,11 @@ Light blue is what is already built. Orange is what the step adds. Red is that s
    into the slot in the carriage.
 4. Put in the bracket's two screws.
 
-### 3. Pen lift
+### 4. Pen lift
 
 2 x M3 x 10
 
-![Step 3](img/assembly/step-3.jpg)
+![Step 4](img/assembly/step-3.jpg)
 
 1. Check that the M3 nut is inside the pen holder, behind its middle hole.
 2. Bring the lift onto the front of the carriage at the left-hand end. Its finger reaches over
@@ -168,11 +179,11 @@ Light blue is what is already built. Orange is what the step adds. Red is that s
 Take the lift off the print bed with care: lift it by the thick post and the pen holder
 together. The two thin strips between them are its springs.
 
-### 4. X gear, motor and cap
+### 5. X gear, motor and cap
 
 2 x M3 x 10
 
-![Step 4](img/assembly/step-4.jpg)
+![Step 5](img/assembly/step-4.jpg)
 
 1. Drop a gear into the carriage from above, its collar toward the back plate, and tip it
    upright so the collar goes into the plate's hole.
@@ -181,11 +192,11 @@ together. The two thin strips between them are its springs.
 3. Put a cap over the motor. Two screws go through the cap's ears and the motor's ears into the
    plate. Stop when they are snug.
 
-### 5. X rail onto the two Y carriages
+### 6. X rail onto the two Y carriages
 
 6 x M3 x 10
 
-![Step 5](img/assembly/step-5.jpg)
+![Step 6](img/assembly/step-5.jpg)
 
 1. Stand the X rail on the two Y carriages. The carriages' tall plates face each other, behind
    the rail. A ridge on each carriage's roof fits the groove under the rail and squares it.
@@ -193,44 +204,44 @@ together. The two thin strips between them are its springs.
 3. Put two screws down through each end of the rail.
 
 The two front screws at the rail's ends are also the stops for the pen carriage. That is why the
-carriage went on first. To take the carriage off again, take one of them out.
+carriage went on first. To take the carriage off again, unscrew its rack strip from the rail.
 
-### 6. Rack strips onto the frame
+### 7. Rack strips onto the frame
 
 6 x M3 x 10
 
-![Step 6](img/assembly/step-6.jpg)
+![Step 7](img/assembly/step-6.jpg)
 
 1. Lay a rack strip on each side rail of the frame, teeth up.
 2. Turn the frame on its side and put three screws up into each strip.
 
-### 7. Slide it together, then the four stop screws
+### 8. Slide it together, then the four stop screws
 
 4 x M3 x 10
 
-![Step 7](img/assembly/step-7.jpg)
+![Step 8](img/assembly/step-7.jpg)
 
 1. Slide the Y carriages onto the frame's side rails from the back, with the pen toward the
    front bar (the one with the name on it).
 2. Turn one screw into each of the four holes in the outside of the frame's sides, until it
    stops. Do not force it: the head stays 3 mm out.
 
-### 8. Y gears, motors and caps
+### 9. Y gears, motors and caps
 
 4 x M3 x 10
 
-![Step 8](img/assembly/step-8.jpg)
+![Step 9](img/assembly/step-8.jpg)
 
 1. Drop a gear into each Y carriage from above, collar toward the middle of the machine, and tip
    it upright.
 2. Push each motor outward from the middle of the machine, wire box down, shaft into the gear.
 3. Cap and two screws for each, as on the X motor. A short screwdriver helps.
 
-### 9. Driver boards and Pico
+### 10. Driver boards and Pico
 
 5 x M3 x 10
 
-![Step 9](img/assembly/step-9.jpg)
+![Step 10](img/assembly/step-9.jpg)
 
 1. Put the driver and Pico plate under the back of the frame, between the Y motors. Its four
    tongues lie in the pockets under the frame's back bar, and its block stands behind the bar.
@@ -243,11 +254,11 @@ carriage went on first. To take the carriage off again, take one of them out.
    back.
 5. Stand the Pico plate in the slot in the block, and put the last screw in from behind.
 
-### 10. Pen, pins and rubber band
+### 11. Pen, pins and rubber band
 
 2 x M3 x 10
 
-![Step 10](img/assembly/step-10.jpg)
+![Step 11](img/assembly/step-10.jpg)
 
 1. Turn a screw into each side of the pen holder until it stops, about 5 mm. The heads stand out.
 2. Stand the pen in the holder, its tip about 1 mm above the paper.
