@@ -2,16 +2,108 @@
 
 [Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
-This page takes a built plotter from a blank Pico to its first drawing. It takes about ten minutes.
+This page takes a plotter that is already built and set up to its first drawing. It takes about
+five minutes. If yours is not built yet, or its Pico is blank, start with
+[setting one up from scratch](#setting-one-up-from-scratch) at the end of this page.
 
 ## 1. What you need
+
+- The plotter, with its USB cable.
+- A phone charger or power bank: 5 volts, 2 amps or more. A computer's USB port is often too weak for the motors.
+- A phone, tablet or computer with a web browser. Nothing to install, and no internet needed.
+- A pen or marker, a sheet of paper and some tape.
+
+## 2. Plug it in and join its Wi-Fi within 15 seconds
+
+Open the Wi-Fi settings on your phone **first**, because this step is timed.
+
+1. Plug the plotter in.
+2. Within 15 seconds, join the Wi-Fi network **PenPlotter**, password **penplotter**.
+
+The phone will warn that this network has no internet, and may ask whether to stay. That is
+right: **stay connected**.
+
+Why the hurry: a plotter that has been given a home Wi-Fi network keeps its own network up for
+20 seconds, then leaves to look for that one. Join in time and it stays where you can reach it.
+If you miss it, unplug the plotter, plug it in again and join straight away. Left alone it also
+comes back by itself in about a minute.
+
+## 3. Open the address
+
+In a browser, type this into the address bar at the top (not into a search box):
+
+<h1 align="center">192.168.4.1</h1>
+
+If the phone turns it into a search, type `http://192.168.4.1` instead. There is no `https`.
+
+If the page does not load, the phone has gone back to its usual Wi-Fi or to mobile data. Join
+**PenPlotter** again and choose to stay on it; turning mobile data off for a moment helps on
+some phones.
+
+The light on the Pico sends **CQ** in Morse code (dah-di-dah-dit, dah-dah-di-dah) while it waits,
+and turns steady once you are connected.
+
+![The Move screen](img/move.png)
+
+## 4. Set home
+
+The plotter does not know where the pen is when it is switched on. Tell it:
+
+1. Open **Move**.
+2. Use the arrows to jog the pen to the home corner of the paper. Top-left is what the
+   firmware starts with (bottom-left before 2026-12-17); if your plotter parks somewhere else, choose that corner under **Settings, Drawing area, Home corner**.
+3. Press **Set home**, then **Set Home** in the box that opens.
+4. To set the size of the drawing area, drive the pen to the opposite corner and press **Set max**, then **Set Max**.
+
+Try **Pen down** and **Pen up**. If the pen does not touch the paper, or drags when up, move the
+pen-angle sliders until it is right and press *Save as pen down* or *Save as pen up*.
+
+With limit switches fitted and switched on in Settings, the button becomes **Find home** and the
+plotter does this by itself.
+
+## 5. Draw something
+
+1. Open **Draw**. The Sketch tool is ready: draw on the paper with a finger or the mouse.
+2. Or choose **Text Only** and type a few words.
+3. Press **Draw** above the paper.
+
+![Sketching](img/draw-sketch.png)
+
+The plotter copies the drawing into its own memory first, so the phone can sleep. **Pause** and
+**Stop** are under the paper while it runs, and **Stop** is always in the top right corner.
+
+## 6. Put it on your own Wi-Fi (optional)
+
+So that your phone stays online while you plot:
+
+1. **Settings, Wi-Fi**: enter your network's name and password. Leave the address number at 200,
+   or pick another, or 0 to let the router choose.
+2. Save and restart the plotter.
+3. At each power-on it still runs its own **PenPlotter** network for 20 seconds. If nobody joins,
+   it switches to your Wi-Fi. Find it at `http://penplotter.local`, or at your network's address
+   ending in `.200` (for example `http://192.168.1.200`).
+
+If it cannot join, the light goes dark, flashes **SOS** three times, and the plotter returns to its
+own network so you can fix the password.
+
+## Next
+
+- [What every screen does](screens.md)
+- [Layers, arranging, undo](layers.md)
+- [When something goes wrong](troubleshooting.md)
+
+## Setting one up from scratch
+
+For a plotter you built yourself, or a new Pico. Do this once, then go back to step 1.
+
+### What you need
 
 - The plotter, assembled: [build instructions for version 5](assembly.md), with the parts list, the screws and the wiring. (The plotter this software was first written for is described at [yamanekovillage.com](https://yamanekovillage.com/articles/penplotter/).)
 - A Raspberry Pi Pico 2 W or 2 WH.
 - A USB cable that carries data (some only charge), and a computer for the one-time flashing.
 - A phone, tablet or computer with a web browser.
 
-## 2. Wire it
+### Wire it
 
 ![Wiring](wiring.png)
 
@@ -36,7 +128,7 @@ socket, on the X board (the other side of the Pico) IN1 is. With two Y motors, b
 face each other, so the firmware turns the left one the opposite way. If the two fight each other,
 turn on **Reverse the left Y motor only** under Settings, Calibration. With one Y motor, use the right Y pins.
 
-## 3. Flash the firmware
+### Flash the firmware
 
 1. Download [`penplotter-pico2w.uf2`](https://github.com/acklenx/gcode-plotter/raw/main/penplotter-pico2w.uf2).
 2. Hold the white **BOOTSEL** button on the Pico and plug it into the computer. Let go.
@@ -48,62 +140,3 @@ On Linux from a terminal, with the drive mounted:
     cp penplotter-pico2w.uf2 /run/media/$USER/RP2350/ && sync
 
 To update later, do the same again. Your settings are kept.
-
-## 4. Connect
-
-1. On the phone or computer, join the Wi-Fi network **PenPlotter**, password **penplotter**.
-2. Open **http://192.168.4.1** in a browser. (Type the `http://`; there is no `https`.)
-
-The phone may warn that this network has no internet. That is right: stay connected.
-
-The light on the Pico sends **CQ** in Morse code (dah-di-dah-dit, dah-dah-di-dah) while it waits,
-and turns steady once you are connected.
-
-![The Move screen](img/move.png)
-
-## 5. Set home
-
-The plotter does not know where the pen is when it is switched on. Tell it:
-
-1. Open **Move**.
-2. Use the arrows to jog the pen to the home corner of the paper. Top-left is what the
-   firmware starts with (bottom-left before 2026-12-17); if your plotter parks somewhere else, choose that corner under **Settings, Drawing area, Home corner**.
-3. Press **Set home**, then **Set Home** in the box that opens.
-4. To set the size of the drawing area, drive the pen to the opposite corner and press **Set max**, then **Set Max**.
-
-Try **Pen down** and **Pen up**. If the pen does not touch the paper, or drags when up, move the
-pen-angle sliders until it is right and press *Save as pen down* or *Save as pen up*.
-
-With limit switches fitted and switched on in Settings, the button becomes **Find home** and the
-plotter does this by itself.
-
-## 6. Draw something
-
-1. Open **Draw**. The Sketch tool is ready: draw on the paper with a finger or the mouse.
-2. Or choose **Text Only** and type a few words.
-3. Press **Draw** above the paper.
-
-![Sketching](img/draw-sketch.png)
-
-The plotter copies the drawing into its own memory first, so the phone can sleep. **Pause** and
-**Stop** are under the paper while it runs, and **Stop** is always in the top right corner.
-
-## 7. Put it on your own Wi-Fi (optional)
-
-So that your phone stays online while you plot:
-
-1. **Settings, Wi-Fi**: enter your network's name and password. Leave the address number at 200,
-   or pick another, or 0 to let the router choose.
-2. Save and restart the plotter.
-3. At each power-on it still runs its own **PenPlotter** network for 20 seconds. If nobody joins,
-   it switches to your Wi-Fi. Find it at `http://penplotter.local`, or at your network's address
-   ending in `.200` (for example `http://192.168.1.200`).
-
-If it cannot join, the light goes dark, flashes **SOS** three times, and the plotter returns to its
-own network so you can fix the password.
-
-## Next
-
-- [What every screen does](screens.md)
-- [Layers, arranging, undo](layers.md)
-- [When something goes wrong](troubleshooting.md)

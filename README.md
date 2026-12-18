@@ -1,6 +1,6 @@
 # gcode-plotter
 
-Firmware and a web app for a small two-motor pen plotter driven by a **Raspberry Pi Pico 2 W**.
+Firmware and a web app for a small pen plotter driven by a **Raspberry Pi Pico 2 W**.
 The Pico runs the motors and serves the whole app from its own Wi-Fi; a phone or computer does
 the heavy work (reading SVGs, lettering, patterns, planning strokes) and hands the plotter
 finished G-code.
@@ -10,10 +10,15 @@ finished G-code.
 
 ![A drawing running, with the line-by-line view](docs/img/drawing.png)
 
-It is written for the 3D-printed XY plotter described at
-[yamanekovillage.com](https://yamanekovillage.com/articles/penplotter/): two 28BYJ-48 stepper
-motors on ULN2003 driver boards and an SG90 pen-lift servo. Any plotter of that shape will do.
-All of the code here is new; nothing is taken from that project's firmware.
+**Were you handed a plotter that is already built?** Go straight to the [quick start](#quick-start):
+plug it in, join its Wi-Fi, open one address.
+
+It drives a 3D-printed XY plotter with 28BYJ-48 stepper motors on ULN2003 driver boards and an
+SG90 pen-lift servo: one motor for X and one or two for Y. The [assembly guide](docs/assembly.md)
+builds the version 5 machine, which has three motors. The software was first written for the
+plotter described at [yamanekovillage.com](https://yamanekovillage.com/articles/penplotter/), and
+any plotter of that shape will do. All of the code here is new; nothing is taken from that
+project's firmware.
 
 ## Contents
 
@@ -66,18 +71,48 @@ The guide has the same material as step-by-step pages:
 
 ## Quick start
 
-1. **Wire it** as in the [wiring table](#wiring) ([picture](docs/wiring.png)). The limit switches
-   are optional.
-2. **Flash it.** Hold BOOTSEL while plugging the Pico into a computer, then copy
-   `penplotter-pico2w.uf2` onto the `RP2350` drive that appears. It restarts by itself.
-3. **Connect.** Join the Wi-Fi network `PenPlotter` (password `penplotter`) and open
-   `http://192.168.4.1`.
-4. **Set home.** On **Move**, jog the pen to the home corner of the paper and press
-   *Set home*.
-5. **Draw.** Open **Draw**, sketch or type something, and press the **Draw** button above the
-   paper. Or open one of the demos in the **Library**.
+For a plotter that is already built and set up. You need the plotter, its USB cable, a phone
+charger or power bank, a phone, a pen and a sheet of paper. Nothing to install, and no internet.
 
-The [getting started page](docs/getting-started.md) goes through each step slowly.
+**1. Have your phone ready, on its Wi-Fi settings screen.** The next step is timed.
+
+**2. Plug the plotter in. Within 15 seconds, join this Wi-Fi network on your phone:**
+
+| | |
+|---|---|
+| Network | **PenPlotter** |
+| Password | **penplotter** |
+
+The phone will say this network has no internet, and may ask whether to stay. **Stay connected.**
+
+**3. Open a browser and type this address:**
+
+<h1 align="center">192.168.4.1</h1>
+
+Type just those numbers, with the dots, into the address bar at the top: not into a search box.
+If the phone turns it into a search, type `http://192.168.4.1` instead. There is no `https`.
+
+**4. Tell it where the pen is.** Open **Move**. Use the arrows to drive the pen to the **top-left
+corner** of the paper, then press **Set home**, and **Set Home** again in the box that opens.
+Do this every time the plotter is switched on.
+
+**5. Draw.** Tape a sheet of paper down and put the pen in. Open **Draw**, sketch or type
+something, and press the **Draw** button above the paper. Or pick a ready-made drawing in the
+**Library**.
+
+**If the page does not open**
+
+- **Missed the 15 seconds, or `PenPlotter` is not in the list?** Unplug the plotter, plug it in
+  again, and join straight away. Left alone, it also comes back by itself in about a minute.
+- **Joined, but the page will not load?** The phone has gone back to its usual Wi-Fi or to mobile
+  data. Join `PenPlotter` again and choose to stay on it. Turning mobile data off for a moment
+  helps on some phones.
+- **Why the hurry?** A plotter that has been given a home Wi-Fi network leaves its own network
+  after 20 seconds to look for that one. Joining it in time keeps it where you can reach it.
+
+Building one, or starting from a bare Pico? See the [assembly guide](docs/assembly.md), and
+[wiring and flashing](docs/getting-started.md#setting-one-up-from-scratch). More help:
+[getting started](docs/getting-started.md) and [troubleshooting](docs/troubleshooting.md).
 
 ## A tour in pictures
 
@@ -202,10 +237,10 @@ arrangement is remembered.
 | Part | Notes |
 |---|---|
 | Raspberry Pi Pico 2 W or 2 WH | The WH has the header pins already soldered |
-| 2 × 28BYJ-48 stepper motor, 5 V, with ULN2003 driver board | The usual pair sold together |
+| 2 or 3 × 28BYJ-48 stepper motor, 5 V, with ULN2003 driver board | One for X, one or two for Y. The version 5 machine has three |
 | SG90 micro servo | Lifts the pen |
-| Mini breadboard and jumper wires | |
-| The printed frame | From the [Yamaneko Village design](https://yamanekovillage.com/articles/penplotter/) |
+| Jumper wires | Version 5 needs no breadboard; the full list is in the [assembly guide](docs/assembly.md) |
+| The printed machine | [Version 5](docs/assembly.md), or the [Yamaneko Village design](https://yamanekovillage.com/articles/penplotter/) |
 | 2 × limit switch (optional) | For *Find home*; without them home is set by hand |
 | LED and 330 ohm resistor (optional) | A status light you can see across the room, on GP15 |
 | USB cable and a 5 V supply | A phone charger or power bank is enough |
