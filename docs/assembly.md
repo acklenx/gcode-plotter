@@ -234,6 +234,9 @@ carriage went on first. To take the carriage off again, take one of them out.
 2. Push each motor outward from the middle of the machine, wire box down, shaft into the gear.
 3. Cap and two screws for each, as on the X motor. A short screwdriver helps.
 
+The picture looks down from behind. Each motor has one screw at the back and one tucked in next to
+the X rail.
+
 ### 9. Driver boards and Pico
 
 5 x M3 x 10
