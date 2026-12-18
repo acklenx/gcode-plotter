@@ -35,6 +35,7 @@
 | Mirrored or upside down | The home corner setting does not match where your pen parks. **Settings, Drawing area, Home corner** |
 | One axis runs the wrong way | The same setting, or the *reverse* switch for that axis in Settings |
 | The two Y motors fight: the bridge twists or buzzes and does not move | One of them turns the wrong way. Turn on **Reverse the left Y motor only** under Settings, Calibration |
+| One motor hums and its board's lights flash, but it does not turn | Two of its four signal wires are crossed, most often the middle two. All four lights still take turns, so the board looks fine. Follow the ribbon from the board to the Pico: the wires must stay in order, IN1 to IN4, with none crossing over. Either way round is fine; crossed is not. If the ribbon is right, the load may be too stiff: push the carriage by hand with the power off |
 | Everything is too big or too small | Steps per mm. Draw the 50 mm calibration square (Draw, Calibration), measure it, and use the calculator in Settings |
 | Circles come out as ovals | Steps per mm differs between X and Y: calibrate each |
 | Lines wobble or corners are rounded | Slow down (Settings, Speed), and check the belts or racks for slack |

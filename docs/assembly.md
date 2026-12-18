@@ -322,6 +322,7 @@ The same picture is in the plotter's own page, under **Wiring**.
 - **Ribbons go on straight.** Keep each board's four signal wires together as a flat ribbon and
   do not twist it. On the two Y boards IN1 is the pin nearest the Pico's USB socket. On the X
   board, on the other side of the Pico, IN4 is.
+  If two wires of a ribbon cross, that motor only hums and does not turn.
 - **5 volts:** one wire from VBUS (pin 40, the corner pin by the USB socket) to the splitter.
   From the splitter, one wire to the `+` pin of each driver board, and one to the servo's red
   wire.
