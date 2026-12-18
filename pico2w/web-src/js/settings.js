@@ -14,8 +14,8 @@ const GROUPS = [
     ["areaH", "Height (Y)", "mm", {min: 5, max: 2000, step: 1}]],
     extra: "usePos"},
   {id: "pen", title: "Pen", note: "Angles are servo degrees. Try them with the slider on the Control screen.", fields: [
-    ["penUp", "Pen up angle", "°", {min: 0, max: 180, step: 1}],
-    ["penDown", "Pen down angle", "°", {min: 0, max: 180, step: 1}],
+    ["penUp", "Pen up angle", "°", {min: -90, max: 270, step: 1}],
+    ["penDown", "Pen down angle", "°", {min: -90, max: 270, step: 1}],
     ["penRate", "Pen speed", "°/s", {min: 5, max: 1000, step: 5}],
     ["penSettleMs", "Wait after moving", "ms", {min: 0, max: 2000, step: 10}]],
     extra: "penTest"},
@@ -116,12 +116,11 @@ async function save(group) {
   for (const [key, , kind] of group.fields) {
     const input = inputs[key];
     if (key === "homeCorner") {
-      // Moving home to the other end of an axis also turns that axis round, so that
-      // X still grows to the right and Y still grows up the page as you look at it.
+      // The corner only says where the pen parks. Which way the motors turn stays as it is: up the page is still up.
+      // (Until 2026-12-17 a change of corner also reversed that axis's motor, which made a correct axis run backwards.)
       const [dx, dy] = CORNERS[input.value] || CORNERS.bl, st = S.settings;
       out.homeDirX = dx; out.homeDirY = dy;
-      if ((dx >= 0) !== (st.homeDirX >= 0)) { out.invertX = st.invertX ? 0 : 1; moved = true; }
-      if ((dy >= 0) !== (st.homeDirY >= 0)) { out.invertY = st.invertY ? 0 : 1; moved = true; }
+      if ((dx >= 0) !== (st.homeDirX >= 0) || (dy >= 0) !== (st.homeDirY >= 0)) moved = true;
     }
     else if (kind === "bool") out[key] = input.checked ? 1 : 0;
     else if (kind === "password") { if (input.value) out[key] = input.value; }
@@ -136,7 +135,7 @@ async function save(group) {
     if (moved && !r.rejected) {
       // without switches the plotter cannot know where the pen is: take its present place as the new home
       if (!r.endstops) await send("G28");
-      toast(r.endstops ? "Home corner changed. Press Find home before drawing." : "Home corner changed. Park the pen in that corner, then press Set home here on the Control screen.", "ok");
+      toast(r.endstops ? "Home corner changed. Press Find home before drawing." : "Home corner changed. Park the pen in that corner, then press Set home here on the Move screen. If an arrow drives the pen the wrong way, use Reverse X or Y direction under Calibration.", "ok");
       return r;
     }
     if (r.rejected) toast("Not accepted (out of range): " + r.rejected, "err");

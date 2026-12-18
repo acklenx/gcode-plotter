@@ -5,6 +5,21 @@
 "note": "2 colours"
 },
 {
+"file": "heart.svg",
+"name": "Heart",
+"note": "1 colour"
+},
+{
+"file": "hearts-in-hearts.svg",
+"name": "Hearts in hearts",
+"note": "2 colours"
+},
+{
+"file": "lace-heart.svg",
+"name": "Lace heart",
+"note": "3 colours, filled middle"
+},
+{
 "file": "rocket.svg",
 "name": "Rocket",
 "note": "4 colours"

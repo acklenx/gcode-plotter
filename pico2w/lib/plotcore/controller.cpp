@@ -74,7 +74,7 @@ const Field FIELDS[] = {
     FLD(reverseY2, F_U8, 0, 1),
     FLD(maxSpeed, F_FLOAT, 0.5f, SPEED_CEILING),   FLD(drawSpeed, F_FLOAT, 0.5f, SPEED_CEILING),
     FLD(startSpeed, F_FLOAT, 0.1f, SPEED_CEILING), FLD(accel, F_FLOAT, 0.5f, ACCEL_CEILING),
-    FLD(penUp, F_FLOAT, 0, 180),         FLD(penDown, F_FLOAT, 0, 180),
+    FLD(penUp, F_FLOAT, SERVO_MIN, SERVO_MAX), FLD(penDown, F_FLOAT, SERVO_MIN, SERVO_MAX),
     FLD(penSettleMs, F_U16, 0, 2000),    FLD(penRate, F_FLOAT, 5, 1000),
     FLD(endstops, F_U8, 0, 1),           FLD(endstopNC, F_U8, 0, 1),
     FLD(homeDirX, F_I8, -1, 1),          FLD(homeDirY, F_I8, -1, 1),

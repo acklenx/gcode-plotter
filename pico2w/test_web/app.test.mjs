@@ -1078,7 +1078,7 @@ await page.selectOption("#set-paper select", "tl");
 await page.click("#set-paper .btn.primary");
 await until(page, () => +window.__S.settings.homeDirY === 1);
 const hc1 = await page.evaluate(() => ({ ...window.__S.settings }));
-check(!!hc1.invertY !== !!hc0.invertY && !!hc1.invertX === !!hc0.invertX && +hc1.homeDirX === -1, "home corner: moving home to the top turns the Y axis round and leaves X alone");
+check(!!hc1.invertY === !!hc0.invertY && !!hc1.invertX === !!hc0.invertX && +hc1.homeDirX === -1, "home corner: moving home to the top leaves both motors' directions alone");
 await until(page, h => window.__S.status && Math.abs(window.__S.status.y - h) < 0.01 && Math.abs(window.__S.status.x) < 0.01, hc1.areaH);
 check(true, "home corner: the pen's place becomes X0 Y<height>");
 await page.click("#tab-create");
@@ -1107,7 +1107,7 @@ await page.click("#tab-settings");
 await page.selectOption("#set-paper select", "bl");
 await page.click("#set-paper .btn.primary");
 await until(page, inv => +window.__S.settings.homeDirY === -1 && !!window.__S.settings.invertY === inv && window.__S.status && Math.abs(window.__S.status.y) < 0.01, !!hc0.invertY);
-check(true, "home corner: switching back restores the direction and the origin");
+check(true, "home corner: switching back keeps the direction and restores the origin");
 
 // ---------- undo and redo ----------
 await fresh(page); await page.waitForTimeout(400);

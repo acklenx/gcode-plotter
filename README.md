@@ -292,8 +292,9 @@ without waiting for each line to finish.
 
 X and Y are always measured from the bottom-left corner of the drawing area, with Y going up
 the page. Home, the corner where the pen is parked at switch-on and where it returns after a
-drawing, can be any corner: Settings, Drawing area, *Home corner*. Choosing a corner at the
-other end of an axis also reverses that motor, so drawings always come out the right way up.
+drawing, can be any corner: Settings, Drawing area, *Home corner*. Choosing a corner
+only says where the pen parks: it does not change which way the motors turn. If an arrow on the
+Move screen then drives the pen the wrong way, use *Reverse X direction* or *Reverse Y direction*.
 With home at the top-left the pen rests at X0 Y<height>.
 
 ## G-code

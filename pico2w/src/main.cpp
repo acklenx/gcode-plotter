@@ -52,8 +52,10 @@ struct PicoHal : Hal {
   uint32_t millis() override { return ::millis(); }
   void delayMs(uint32_t ms) override { delay(ms); }
   void servo(float angle) override {
-    // same scale as Servo.write(): 0..180 degrees -> 1000..2000 us, but with sub-degree steps
-    penServo.writeMicroseconds(1000 + (int)lroundf(angle * (1000.0f / 180.0f)));
+    // same scale as Servo.write(): 0..180 degrees -> 1000..2000 us, but with sub-degree steps, and on to the
+    // servo's whole range: -90..270 -> 500..2500 us
+    int us = 1000 + (int)lroundf(angle * (1000.0f / 180.0f));
+    penServo.writeMicroseconds(us < 500 ? 500 : us > 2500 ? 2500 : us);
   }
   bool endstopClosed(int axis) override { return digitalRead(PIN_ENDSTOP[axis]) == LOW; }
   void lock() override { recursive_mutex_enter_blocking(&mu); }

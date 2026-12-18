@@ -3,6 +3,8 @@ PIO = $(HOME)/.venvs/platformio/bin/pio
 CORE = lib/plotcore
 CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -Wno-format-truncation -Wno-unused -I$(CORE) -pthread
 URL = http://localhost:8176
+# the first-boot defaults the firmware is built with, taken from platformio.ini
+FWDEFAULTS = $(shell grep -oE -- "-DDEFAULT_[A-Z_]+=[-0-9.f]+" platformio.ini)
 
 all: test firmware
 
@@ -17,6 +19,7 @@ sim: web        ## build and (re)start the PC simulator on port 8176
 
 test: web       ## PC tests of the firmware core
 	g++ $(CXXFLAGS) test_native/test_core.cpp $(CORE)/*.cpp -o /tmp/plot_test_core && /tmp/plot_test_core
+	g++ $(CXXFLAGS) $(FWDEFAULTS) test_native/test_defaults.cpp $(CORE)/*.cpp -o /tmp/plot_test_defaults && /tmp/plot_test_defaults
 
 webtest: sim    ## browser tests, accessibility scan and Lighthouse against the simulator
 	node test_web/gexplain.test.mjs

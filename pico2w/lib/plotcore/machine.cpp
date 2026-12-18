@@ -24,7 +24,8 @@ void settingsDefaults(Settings &s) {
   s.penRate = 70;
   s.endstops = 0;
   s.endstopNC = 0;
-  s.homeDirX = s.homeDirY = -1;
+  s.homeDirX = DEFAULT_HOME_DIR_X;
+  s.homeDirY = DEFAULT_HOME_DIR_Y;
   s.homeSpeed = 4;
   s.homeBackoff = 3;
   s.softLimits = 0;
@@ -115,7 +116,7 @@ void Machine::begin() {
 
 // ---------- pen ----------
 void Machine::penTo(float target) {
-  target = clampf(target, 0, 180);
+  target = clampf(target, SERVO_MIN, SERVO_MAX);
   float start = penAngle, dist = fabsf(target - start);
   if (dist > 0.01f) {
     float rate = cfg.penRate < 5 ? 5 : cfg.penRate;          // deg/s at cruise
@@ -432,13 +433,13 @@ std::string Machine::execute(const char *rawLine) {
       overridePct = clampf(wordOr(l, 'S', 100), 10, 200);
       return std::string("OK SPEED ") + fnum(overridePct, 0) + "%";
     case 280: {
-      float a = clampf(wordOr(l, 'S', penAngle), 0, 180);
+      float a = clampf(wordOr(l, 'S', penAngle), SERVO_MIN, SERVO_MAX);
       penTo(a);
       return std::string("OK SERVO ") + fnum(a, 0);
     }
     case 281:
-      cfg.penUp = clampf(wordOr(l, 'U', cfg.penUp), 0, 180);
-      cfg.penDown = clampf(wordOr(l, 'D', cfg.penDown), 0, 180);
+      cfg.penUp = clampf(wordOr(l, 'U', cfg.penUp), SERVO_MIN, SERVO_MAX);
+      cfg.penDown = clampf(wordOr(l, 'D', cfg.penDown), SERVO_MIN, SERVO_MAX);
       cfgDirty = cfgDirty || has(l, 'U') || has(l, 'D');
       penTo(penIsDown ? cfg.penDown : cfg.penUp);
       return settingsReport();

@@ -310,7 +310,7 @@ export function explain(raw, st0) {
       M205: {S: ["Starting speed", v => `Moves start at ${n(v)} mm per second and ramp up from there.`, "The starting speed in mm per second."]},
       M211: {S: ["On or off", v => (v ? "1 switches the soft limits on." : "0 switches the soft limits off."), "1 for on, 0 for off."]},
       M220: {S: ["Percent", v => `Run at ${n(Math.min(200, Math.max(10, v)))}% of the planned speeds${v < 10 || v > 200 ? " (the plotter keeps it between 10 and 200)" : ""}.`, "The percentage: 100 is normal, 50 is half speed."]},
-      M280: {S: ["Servo angle", v => `Turn the servo to ${deg(v)}.`, "The angle to turn the servo to, 0 to 180 degrees."]},
+      M280: {S: ["Servo angle", v => `Turn the servo to ${deg(v)}.`, "The angle to turn the servo to: 0 to 180 is the usual range, and the plotter accepts -90 to 270."]},
       M281: {U: ["Pen-up angle", v => `The servo angle for pen up becomes ${deg(v)}.`, "The servo angle for pen up."], D: ["Pen-down angle", v => `The servo angle for pen down becomes ${deg(v)}.`, "The servo angle for pen down."]},
     }[p.cmd];
     for (const w of p.words) {

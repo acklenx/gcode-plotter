@@ -75,6 +75,67 @@ def smiley(s):
     s.path(arc(50, 50, 24, 0.15 * math.pi, 0.85 * math.pi), K)
 
 
+def heart(cx, cy, w, n=160):
+    """A heart w wide, centred on cx, cy, as a closed list of points starting and ending at its bottom tip."""
+    k = w / 32
+    pts = []
+    for i in range(n + 1):
+        t = math.pi + TAU * i / n
+        pts.append((cx + k * 16 * math.sin(t) ** 3,
+                    cy - k * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t) + 2.5)))
+    return pts
+
+
+def along(pts, n):
+    """n + 1 points evenly spaced along a line of points."""
+    d = [0]
+    for a, b in zip(pts, pts[1:]):
+        d.append(d[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    out, j = [], 0
+    for i in range(n + 1):
+        s = d[-1] * i / n
+        while j < len(d) - 2 and d[j + 1] < s:
+            j += 1
+        f_ = (s - d[j]) / ((d[j + 1] - d[j]) or 1)
+        out.append((pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f_, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f_))
+    return out
+
+
+@demo("Heart", "1 colour")
+def heart_simple(s):
+    s.path(heart(50, 50, 78), RED, close=True)
+
+
+@demo("Hearts in hearts", "2 colours")
+def heart_nested(s):
+    for i in range(9):
+        w = 84 - i * 9.5
+        s.path(heart(50, 50 + i * 0.9, w), RED if i % 2 == 0 else PINK, close=True)
+
+
+@demo("Lace heart", "3 colours, filled middle")
+def heart_lace(s):
+    edge = heart(50, 51, 70, 400)
+    s.path(edge, RED, close=True)
+    # the lace: a row of small arches standing on the outline, each bulging away from the middle
+    knots = along(edge, 44)
+    for a, b in zip(knots, knots[1:]):
+        mx, my, r = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, math.hypot(b[0] - a[0], b[1] - a[1]) / 2
+        a0 = math.atan2(a[1] - my, a[0] - mx)
+        up = arc(mx, my, r, a0, a0 + math.pi, 10)
+        down = arc(mx, my, r, a0, a0 - math.pi, 10)
+        far = lambda q: math.hypot(q[5][0] - 50, q[5][1] - 51)
+        if abs(mx - 50) < 4 and my < 45:
+            continue                 # no lace down in the notch: the arches would lie on top of each other there
+        s.path(up if far(up) > far(down) else down, PINK)
+    # a row of pearls inside, and a small filled heart in the middle
+    for x, y in along(heart(50, 51, 55, 400), 30)[:-1]:
+        if abs(x - 50) > 3:          # none at the notch or the tip, where they would touch the hearts beside them
+            s.circle(x, y, 1.3, PURPLE)
+    s.path(heart(50, 51, 40), RED, close=True)
+    s.path(heart(50, 51.5, 20), RED, close=True, fill=RED)
+
+
 @demo("Rocket", "4 colours")
 def rocket(s):
     body = [(50, 8)] + [(50 + 14 * math.sin(t * math.pi / 2) ** 0.8, 8 + 22 * t) for t in [i / 10 for i in range(1, 11)]]

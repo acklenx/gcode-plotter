@@ -72,6 +72,13 @@ static const uint16_t SETTINGS_VERSION = 4;
 #ifndef DEFAULT_INVERT_Y
 #define DEFAULT_INVERT_Y 0
 #endif
+// the home corner a new plotter starts with: -1 = the low end of that axis, 1 = the far end (-1, -1 is the bottom left)
+#ifndef DEFAULT_HOME_DIR_X
+#define DEFAULT_HOME_DIR_X -1
+#endif
+#ifndef DEFAULT_HOME_DIR_Y
+#define DEFAULT_HOME_DIR_Y -1
+#endif
 #ifndef DEFAULT_PEN_UP
 #define DEFAULT_PEN_UP 60
 #endif
@@ -80,6 +87,10 @@ static const uint16_t SETTINGS_VERSION = 4;
 #endif
 // The largest speed (mm/s) and acceleration (mm/s^2) a setting may hold. Not a limit on the machine: only a guard
 // against typing errors and corrupt settings. What the motors can really do is found with Test speed on the Settings page.
+// The servo angles a setting or command may hold. On the usual scale 0 is a 1.0 ms pulse and 180 a 2.0 ms pulse; a hobby servo takes
+// 0.5 to 2.5 ms, which on that scale is -90 to 270. (Before 2026-12-17 the limits were 0 and 180, half of what the servo can turn.)
+#define SERVO_MIN -90.0f
+#define SERVO_MAX 270.0f
 #define SPEED_CEILING 1000.0f
 #define ACCEL_CEILING 20000.0f
 #ifndef DEFAULT_STEPS_PER_MM

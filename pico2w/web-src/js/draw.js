@@ -570,7 +570,7 @@ function renderLayers() {
         h("label", {class: "switch"}, onSw, h("span", {class: "track"}))),
       h("div", {class: "layerbody"},
         numField("Speed mm/s", l.speed, {min: 0.5, max: st.maxSpeed, step: 0.5}, v => { l.speed = clamp(v, 0.5, st.maxSpeed); replanSoon(); }),
-        numField("Pen angle °", l.angle, {min: 0, max: 180, step: 1, title: "A larger or smaller angle presses harder, depending on your pen holder"}, v => { l.angle = clamp(v, 0, 180); replanSoon(); }),
+        numField("Pen angle °", l.angle, {min: -90, max: 270, step: 1, title: "A larger or smaller angle presses harder, depending on your pen holder"}, v => { l.angle = clamp(v, -90, 270); replanSoon(); }),
         numField("Passes", l.passes, {min: 1, max: 5, step: 1}, v => { l.passes = clamp(Math.round(v), 1, 5); replanSoon(); }),
         hasFill ? h("label", {}, "Filled shapes", fillSel) : null,
         hasFill && l.fill !== "none" ? numField("Line gap mm", l.spacing, {min: 0.2, max: 10, step: 0.1}, v => { l.spacing = clamp(v, 0.2, 10); replanSoon(); }) : null,

@@ -66,8 +66,8 @@ and turns steady once you are connected.
 The plotter does not know where the pen is when it is switched on. Tell it:
 
 1. Open **Move**.
-2. Use the arrows to jog the pen to the home corner of the paper. Bottom-left is the default; if
-   your plotter parks somewhere else, choose that corner under **Settings, Drawing area, Home corner**.
+2. Use the arrows to jog the pen to the home corner of the paper. Top-left is what the
+   firmware starts with (bottom-left before 2026-12-17); if your plotter parks somewhere else, choose that corner under **Settings, Drawing area, Home corner**.
 3. Press **Set home here**.
 
 Try **Pen down** and **Pen up**. If the pen does not touch the paper, or drags when up, move the

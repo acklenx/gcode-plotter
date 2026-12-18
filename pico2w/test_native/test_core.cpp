@@ -191,6 +191,20 @@ static void testMotion() {
     CHECK(c.http("POST", "/api/settings", "areaW=100\n").code == 200); c.run();
     CHECK(near(c.m.x, 30, 0.02));                      // still 70 mm from home
   }
+  {  // the pen's angles reach the servo's whole range, to try and to keep (they stopped at 180: "try 200" really went to 180, and 200 could not be saved)
+    Rig q;
+    q.g("M280 S200"); q.run();
+    CHECK(near(q.hal.servoAngle, 200, 0.01));
+    CHECK(q.http("POST", "/api/settings", "penUp=200\npenDown=-40\n").code == 200); q.run();
+    CHECK(near(q.ctl.cfg.penUp, 200, 1e-4) && near(q.ctl.cfg.penDown, -40, 1e-4));
+    { Controller again(q.hal); again.begin(); CHECK(near(again.cfg.penUp, 200, 1e-4)); }      // and it is remembered
+    q.g("M5"); q.run();
+    CHECK(near(q.hal.servoAngle, 200, 0.01));
+    q.g("M280 S999"); q.run();
+    CHECK(near(q.hal.servoAngle, 270, 0.01));          // the servo's end
+    auto r = q.http("POST", "/api/settings", "penUp=300\n");
+    CHECK(contains(r.body, "penUp") && near(q.ctl.cfg.penUp, 200, 1e-4));      // beyond it: refused, the old value stays
+  }
   {  // the second Y motor steps with the first, one for one: mirrored as shipped, the same way when its setting is on. X never moves it
     Rig q;
     q.g("G0 X3 Y2");
