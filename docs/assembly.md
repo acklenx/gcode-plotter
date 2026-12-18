@@ -212,22 +212,35 @@ carriage went on first. To take the carriage off again, take one of them out.
 1. Lay a rack strip on each side rail of the frame, teeth up.
 2. Turn the frame on its side and put three screws up into each strip.
 
-### 7. Slide it together, then the four stop screws
+### 7. Slide the X rail and its carriages onto the frame
 
-4 x M3 x 10
+No screws yet.
 
 ![Step 7](img/assembly/step-7.jpg)
 
+**Do this before the stop screws go in.** Once they are in, the carriages cannot get past them.
+
 1. Slide the Y carriages onto the frame's side rails from the back, with the pen toward the
    front bar (the one with the name on it).
-2. Turn one screw into each of the four holes in the outside of the frame's sides, until it
-   stops. Do not force it: the head stays 3 mm out.
+2. Push it forward until both carriages are fully on the rails.
 
-### 8. Y gears, motors and caps
+### 8. The four stop screws
 
 4 x M3 x 10
 
-![Step 8](img/assembly/step-8.jpg)
+![Step 8](img/assembly/step-7b.jpg)
+
+1. Turn one screw into each of the four holes in the outside of the frame's sides, two on each
+   side, until it stops. Do not force it: the head stays 3 mm out.
+
+The picture looks from behind. To take the X rail off the frame again, take out the two rear
+screws first.
+
+### 9. Y gears, motors and caps
+
+4 x M3 x 10
+
+![Step 9](img/assembly/step-8.jpg)
 
 1. Drop a gear into each Y carriage from above, collar toward the middle of the machine, and tip
    it upright.
@@ -237,11 +250,11 @@ carriage went on first. To take the carriage off again, take one of them out.
 The picture looks down from behind. Each motor has one screw at the back and one tucked in next to
 the X rail.
 
-### 9. Driver boards and Pico
+### 10. Driver boards and Pico
 
 5 x M3 x 10
 
-![Step 9](img/assembly/step-9.jpg)
+![Step 10](img/assembly/step-9.jpg)
 
 1. Put the driver and Pico plate under the back of the frame, between the Y motors. Its four
    tongues lie in the pockets under the frame's back bar, and its block stands behind the bar.
@@ -254,11 +267,11 @@ the X rail.
    back.
 5. Stand the Pico plate in the slot in the block, and put the last screw in from behind.
 
-### 10. Pen, pins and rubber band
+### 11. Pen, pins and rubber band
 
 2 x M3 x 10
 
-![Step 10](img/assembly/step-10.jpg)
+![Step 11](img/assembly/step-10.jpg)
 
 1. Turn a screw into each side of the pen holder until it stops, about 5 mm. The heads stand out.
 2. Stand the pen in the holder, its tip about 1 mm above the paper.
