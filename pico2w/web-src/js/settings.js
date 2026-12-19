@@ -3,6 +3,7 @@ import {$, h, icon, toast, on, emit, download, confirmBox} from "./util.js";
 import {S, loadSettings, send, moving} from "./app.js";
 import {api, conn} from "./api.js";
 import {backlashWizard} from "./backlash.js";
+import {speedCal, speedCalSummary} from "./speedcal.js";
 import {homeXY} from "./geom.js";
 
 const CORNERS = {bl: [-1, -1], tl: [-1, 1], br: [1, -1], tr: [1, 1]};
@@ -172,6 +173,9 @@ export function initSettings({connectUsb}) {
         if (await send(speedTestLines(S.settings))) toast("Testing. Stop is at the top right.");
       }}, "Test speed");
       extras.push(g.testBtn);
+      const last = h("p", {class: "note wide", id: "speedCalNote", text: speedCalSummary()});
+      body.append(h("p", {class: "note wide", text: "Calibrate speed finds the numbers for you: it runs each axis faster and faster, you press when a motor stalls, and it sets the top speed and acceleration with a margin."}), last);
+      extras.push(h("button", {type: "button", class: "btn small ghost", id: "speedCalBtn", onclick: async () => { await speedCal(); last.textContent = speedCalSummary(); }}, "Calibrate speed"));
     }
     if (g.extra === "calc") {
       const asked = h("input", {type: "number", value: 50, "aria-label": "Length asked for, in mm", inputmode: "decimal"});

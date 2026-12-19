@@ -1,6 +1,6 @@
 # Getting started
 
-[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Speed](speed.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 This page takes a plotter that is already built and set up to its first drawing. It takes about
 five minutes. If yours is not built yet, or its Pico is blank, start with

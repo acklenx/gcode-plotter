@@ -1453,6 +1453,54 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   await page.evaluate(async () => { await fetch("/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: "backlashX=0\nbacklashY=0" }); });
 }
 
+// ----- speed calibration: staircases, a person pressing It stalled, results saved and remembered -----
+{
+  await page.evaluate(() => localStorage.removeItem("plotter.speedcal"));
+  await page.click("#tab-settings");
+  await page.evaluate(() => { const d = document.getElementById("set-speed"); d.open = true; d.scrollIntoView(); });
+  await until(page, () => window.__S.status && window.__S.status.state === "idle");
+  const sc0 = await page.evaluate(() => ({ ...window.__S.settings }));
+  // the "person": presses It stalled at the step given for a run, lets the others finish
+  const play = async (press, atMap, end) => {
+    const seen = [];
+    for (let t0 = Date.now(); Date.now() - t0 < 240000;) {
+      const d = await page.evaluate(() => ({ open: document.getElementById("dlg").open, title: document.getElementById("dlgTitle").textContent, step: +(document.getElementById("scStep")?.dataset.step ?? -1),
+        btns: [...document.querySelectorAll("#dlgBtns button")].map(x => x.textContent) }));
+      if (d.open && seen[seen.length - 1] !== d.title) seen.push(d.title);
+      if (d.open && d.btns.includes("It stalled") && d.title in press && d.step >= press[d.title]) { await page.click(press[d.title] < 0 ? '#dlgBtns button:has-text("Give up")' : "#scStall"); delete press[d.title]; await page.waitForTimeout(250); }
+      else if (d.open && d.btns.includes("Skip the map")) await page.click(`#dlgBtns button:has-text("${atMap}")`);
+      else if (d.open && d.btns.includes("Done")) { await page.click('#dlgBtns button:has-text("Done")'); break; }
+      else if (!d.open && end && await page.evaluate(() => window.__S.status.state === "idle" && !window.__S.status.job.active) && seen.length) { await page.waitForTimeout(600); if (!(await page.evaluate(() => document.getElementById("dlg").open))) break; }
+      await page.waitForTimeout(60);
+    }
+    return seen;
+  };
+  await page.click("#speedCalBtn"); await page.click('#dlgBtns button:has-text("Start")');
+  const seen = await play({ "Top speed, X: rough": 2, "Top speed, X: exact": 1, "Top speed, Y: rough": 3, "Acceleration, X": 2, "Acceleration, Y": 1 }, "Skip the map");
+  const want = ["Top speed, X: rough", "Top speed, X: exact", "Top speed, Y: rough", "Top speed, Y: exact", "Acceleration, X", "Acceleration, Y", "Check: both axes together", "Top speed and acceleration found", "Speed calibration saved"];
+  check(seen.join("|") === want.join("|"), "speed calibration: the stages come in order: " + seen.join(", "));
+  await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
+  const sc1 = await page.evaluate(() => ({ st: { ...window.__S.settings }, cal: JSON.parse(localStorage.getItem("plotter.speedcal")), note: document.getElementById("speedCalNote").textContent, pos: [window.__S.status.x, window.__S.status.y] }));
+  const cx = sc1.cal.axes[0], cy = sc1.cal.axes[1];
+  check(cx.vStall > 0 && cx.vOk < cx.vStall && cx.vOk > cx.vStall / 1.06, `speed calibration: X stalled in the exact run: the last good step is one 5 % step below the stall (${cx.vOk}, ${cx.vStall})`);
+  check(cy.vStall === null && cy.vOk > 0, "speed calibration: Y did not stall again in the exact run, so its answer is the fastest step of that run");
+  check(Math.abs(sc1.st.maxSpeed - +(0.8 * Math.min(cx.vOk, cy.vOk)).toFixed(1)) < 0.051, `speed calibration: the top speed saved is 80 % of the slower axis' last good step (${sc1.st.maxSpeed})`);
+  check(sc1.st.accel === Math.round(0.7 * Math.min(cx.aOk, cy.aOk)) && cx.aStall > cx.aOk && cy.aStall > cy.aOk, `speed calibration: the acceleration saved is 70 % of the weaker axis' last good step (${sc1.st.accel})`);
+  check(sc1.st.drawSpeed <= sc1.st.maxSpeed && sc1.st.softLimits === sc0.softLimits, "speed calibration: the drawing speed is not above the new top speed, and the limits setting is as it was");
+  const scHome = [sc1.st.homeDirX >= 0 ? sc1.st.areaW : 0, sc1.st.homeDirY >= 0 ? sc1.st.areaH : 0];
+  check(Math.abs(sc1.pos[0] - scHome[0]) < 0.01 && Math.abs(sc1.pos[1] - scHome[1]) < 0.01, "speed calibration: it ends with the pen at home");
+  check(/Last speed calibration/.test(sc1.note) && /X: top speed stalls at/.test(sc1.note), "speed calibration: the Speed card says what was found: " + sc1.note);
+  // giving up puts the speeds back
+  await page.click("#speedCalBtn");
+  check(/Last speed calibration/.test(await page.textContent("#dlgBody")), "speed calibration: the next run shows what the last one found");
+  await page.click('#dlgBtns button:has-text("Start")');
+  await play({ "Top speed, X: rough": -1 }, "Skip the map", true);
+  await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
+  const sc2 = await page.evaluate(() => ({ ...window.__S.settings }));
+  check(sc2.maxSpeed === sc1.st.maxSpeed && sc2.accel === sc1.st.accel, "speed calibration: Give up leaves the speeds as they were");
+  await page.evaluate(async st => { await fetch("/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: `maxSpeed=${st.maxSpeed}\ndrawSpeed=${st.drawSpeed}\naccel=${st.accel}\nstartSpeed=${st.startSpeed}` }); }, sc0);
+}
+
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `${fails} of ${count} FAILED` : `all ${count} app checks passed`);

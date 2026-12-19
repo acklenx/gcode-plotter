@@ -1,6 +1,6 @@
 # Backlash
 
-[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Speed](speed.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 Backlash is the slack in a drive. When an axis turns round, the motor turns a little before the
 pen follows, because the gear has to cross the gap between the rack's teeth and the motor's own
@@ -14,6 +14,7 @@ axis. **Measure backlash** finds out.
 ## What you need
 
 - Home set, and the plotter idle.
+- A plotter that does not stall: run [Calibrate speed](speed.md) first.
 - Fresh paper, taped down.
 - A fine pen. A thick marker hides the small differences the test relies on.
 - A drawing area of at least 75 x 42 mm.

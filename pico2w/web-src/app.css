@@ -638,3 +638,7 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 .blpic svg text { font: 11px sans-serif; fill: currentColor; }
 .blpick { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .blpick select { min-height: 40px; }
+
+/* speed calibration: the step it is on, and the button to press when a motor stalls */
+.scstep { font-size: 1.25rem; font-weight: 600; margin: 10px 0; }
+.btn.big { min-height: 64px; min-width: 160px; font-size: 1.15rem; }
