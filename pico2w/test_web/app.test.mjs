@@ -1465,22 +1465,23 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   await until(page, () => window.__S.status && window.__S.status.state === "idle");
   const sc0 = await page.evaluate(() => ({ ...window.__S.settings }));
   // the "person": presses It stalled at the step given for a run, lets the others finish
-  const play = async (press, atMap, end) => {
+  const play = async (press, atMap, end, atSave, allowMs) => {
     const seen = [];
-    const t0 = Date.now(), allow = end ? 20000 : 90000;
+    const t0 = Date.now(), allow = allowMs || (end ? 20000 : 150000);      // everything in order takes about 72 s in the simulator
     for (; Date.now() - t0 < allow;) {
       const d = await page.evaluate(() => ({ open: document.getElementById("dlg").open, title: document.getElementById("dlgTitle").textContent, step: +(document.getElementById("scStep")?.dataset.step ?? -1),
         btns: [...document.querySelectorAll("#dlgBtns button")].map(x => x.textContent) }));
       if (d.open && seen[seen.length - 1] !== d.title) seen.push(d.title);
       if (d.open && d.btns.includes("It stalled") && d.title in press && d.step >= press[d.title]) { await page.click(press[d.title] < 0 ? '#dlgBtns button:has-text("Give up")' : "#scStall"); delete press[d.title]; await page.waitForTimeout(250); }
       else if (d.open && d.btns.includes("Skip the map")) await page.click(`#dlgBtns button:has-text("${atMap}")`);
+      else if (d.open && d.btns.includes("Do not save")) { await page.click(`#dlgBtns button:has-text("${atSave || "Do not save"}")`); waits.push({ ms: Date.now() - t0, allow, what: "speed calibration stage, start to the save question" }); break; }
       else if (d.open && d.btns.includes("Done")) { await page.click('#dlgBtns button:has-text("Done")'); waits.push({ ms: Date.now() - t0, allow, what: "speed calibration, start to Done" }); break; }
       else if (!d.open && end && await page.evaluate(() => window.__S.status.state === "idle" && !window.__S.status.job.active) && seen.length) { await page.waitForTimeout(600); if (!(await page.evaluate(() => document.getElementById("dlg").open))) break; }
       await page.waitForTimeout(60);
     }
     return seen;
   };
-  await page.click("#speedCalBtn"); await page.click('#dlgBtns button:has-text("Start")');
+  await page.click("#speedCalBtn"); await page.click('#dlgBtns button:has-text("Everything, in order")');
   const seen = await play({ "Top speed, X: rough": 2, "Top speed, X: exact": 1, "Top speed, Y: rough": 3, "Acceleration, X": 2, "Acceleration, Y": 1 }, "Skip the map");
   const want = ["Top speed, X: rough", "Top speed, X: exact", "Top speed, Y: rough", "Top speed, Y: exact", "Acceleration, X", "Acceleration, Y", "Check: both axes together", "Top speed and acceleration found", "Speed calibration saved"];
   check(seen.join("|") === want.join("|"), "speed calibration: the stages come in order: " + seen.join(", "));
@@ -1511,11 +1512,36 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   // giving up puts the speeds back
   await page.click("#speedCalBtn");
   check(/Last speed calibration/.test(await page.textContent("#dlgBody")), "speed calibration: the next run shows what the last one found");
-  await page.click('#dlgBtns button:has-text("Start")');
+  await page.click('#dlgBtns button:has-text("Everything, in order")');
   await play({ "Top speed, X: rough": -1 }, "Skip the map", true);
   await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
   const sc2 = await page.evaluate(() => ({ ...window.__S.settings }));
   check(sc2.maxSpeed === sc1.st.maxSpeed && sc2.accel === sc1.st.accel, "speed calibration: Give up leaves the speeds as they were");
+  // ---- one stage at a time, from a chosen start, with a restart ----
+  await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
+  const sc3 = await page.evaluate(() => ({ ...window.__S.settings }));
+  await page.click("#speedCalBtn");
+  check(await page.locator("#dlgBtns button").count() === 9 && await page.inputValue("#scFromX") !== "", "speed calibration: the menu offers each stage alone, and where each test starts");
+  await page.fill("#scFromZ", "6"); await page.click('#dlgBtns button:has-text("Rail map, X")');
+  await until(page, () => /^Rail map, X/.test(document.getElementById("dlgTitle").textContent) && +(document.getElementById("scStep")?.dataset.step ?? -1) >= 1, null, 4000);      // about 1.9 s
+  const z0 = await page.evaluate(() => ({ title: document.getElementById("dlgTitle").textContent, text: document.getElementById("scStep").textContent }));
+  await page.click("#scRestart");
+  await until(page, () => (document.getElementById("scStep")?.dataset.step ?? "") === "0" || /Starting/.test(document.getElementById("scStep")?.textContent || ""), null, 13500);      // about 6.4 s: stop, back to the stops, begin again
+  check(await page.evaluate(t => document.getElementById("dlgTitle").textContent === t, z0.title), "speed calibration: Restart this step begins the same zone again: " + z0.title + " / " + z0.text);
+  const seenZ = await play({}, "Skip the map", false, null, 62000);      // about 30 s
+  await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
+  const scz = await page.evaluate(() => ({ st: { ...window.__S.settings }, cal: JSON.parse(localStorage.getItem("plotter.speedcal.sim")) }));
+  check(seenZ.every(t => /^Rail map, X|^Stage finished/.test(t)) && seenZ.some(t => /^Rail map, X/.test(t)), "speed calibration: Rail map, X runs only the X zones: " + seenZ.join(", "));
+  check(scz.cal.mapped && scz.cal.axes[0].zones.length >= 3 && scz.cal.axes[0].zones.every(z => z.vStall === null && z.upTo > 6) && scz.cal.axes[0].vOk > 0, "speed calibration: the zones are tested from the chosen 6 mm/s, and what was known before is kept");
+  check(scz.st.maxSpeed === sc3.maxSpeed && scz.st.accel === sc3.accel, "speed calibration: a rail map changes no speed setting");
+  await page.click("#speedCalBtn"); await page.fill("#scFromX", "7"); await page.click('#dlgBtns button:has-text("Top speed, X")');
+  await until(page, () => /^Top speed, X: rough/.test(document.getElementById("dlgTitle").textContent) && +(document.getElementById("scStep")?.dataset.step ?? -1) >= 0, null, 3600);      // about 1.7 s
+  check(/: 7 mm\/s/.test(await page.textContent("#scStep")), "speed calibration: the top speed test starts at the speed typed: " + await page.textContent("#scStep"));
+  const seenV = await play({ "Top speed, X: rough": 1, "Top speed, X: exact": 1 }, "Skip the map", false, "Do not save", 40000);      // about 19 s
+  await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
+  const scv = await page.evaluate(() => ({ st: { ...window.__S.settings }, cal: JSON.parse(localStorage.getItem("plotter.speedcal.sim")) }));
+  check(seenV.join("|") === "Top speed, X: rough|Top speed, X: exact|Stage finished", "speed calibration: Top speed, X alone runs only that, then asks whether to save: " + seenV.join(", "));
+  check(scv.st.maxSpeed === sc3.maxSpeed && scv.cal.axes[0].vStall > 7 && scv.cal.axes[1].vOk === scz.cal.axes[1].vOk, "speed calibration: Do not save leaves the plotter's speed, and the result is still remembered beside what was known for Y");
   await page.evaluate(async st => { await fetch("/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: `maxSpeed=${st.maxSpeed}\ndrawSpeed=${st.drawSpeed}\naccel=${st.accel}\nstartSpeed=${st.startSpeed}` }); }, sc0);
 }
 

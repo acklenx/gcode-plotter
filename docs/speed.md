@@ -21,6 +21,30 @@ that how quickly you press does not matter.
 Allow about 25 minutes, and about 10 more for the rail map. Most of it is the two top speed
 stages: each step runs the whole travel there and back.
 
+## One stage, or all of them
+
+**Calibrate speed** opens a menu. **Everything, in order** runs the whole calibration. Each
+other button runs one stage alone: top speed for X or for Y, acceleration for X or for Y, the
+check, or the rail map for X or for Y. What a single stage finds is added to what is already
+known for this plotter; the rest is kept.
+
+The four boxes above the buttons say where each test starts: the top speed test for X and for Y,
+the acceleration test, and the speed the rail map tests each zone from. They are filled in from
+the last calibration. Raise them to skip speeds you know are fine.
+
+While a stage runs there are three buttons:
+
+- **It stalled**: the answer.
+- **Restart this step**: begins the same stage again from its start, for when something went
+  wrong that was not a stall (a wire caught, you were not watching). Nothing is recorded.
+- **Give up**: ends the calibration and puts the speeds back as they were.
+
+After a single stage that changes the top speed or acceleration, it shows what it worked out
+and asks whether to save it to the plotter. A rail map changes no setting.
+
+**To chase one bad place on a rack:** type a speed a little under where it stalls into *Rail map
+tests each zone from*, and press **Rail map, X** (or Y). Only that axis' zones are run.
+
 ## What it does, in order
 
 | Stage | What moves | What you do |

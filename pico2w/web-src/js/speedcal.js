@@ -39,7 +39,7 @@ const tag = (k, lines) => lines.map(l => `${l} ;s${k}`);
 export function refLines(st, axes, lost = true) {
   const g = scGeom(st), out = [`M203 S${SC.refSpeed}`, `M204 S${SC.gentleAcc}`, `M205 S${Math.min(SC.gentleStart, SC.refSpeed)}`, "M5"];
   if (st.endstops) return out.concat("G28", "G90", ...axes.map(a => `G0 ${L[a]}${g[a].at(SC.edge)}`));
-  if (!lost) out.push("G90", ...axes.map(a => `G0 ${L[a]}${g[a].home}`));
+  if (!lost) out.splice(0, 1, `M203 S${Math.max(SC.refSpeed, Math.min(st.maxSpeed, 8))}`, "G90", ...axes.map(a => `G0 ${L[a]}${g[a].home}`), `M203 S${SC.refSpeed}`);      // back to where home is counted to be at a speed the plotter is known to manage, then the gentle push
   out.push("G91");
   for (const a of axes) out.push(`G0 ${L[a]}${f(-g[a].away * (lost ? g[a].area + 15 : SC.push))}`);
   out.push("G90");
@@ -78,6 +78,7 @@ export function zoneStair(st, a, [d0, d1], speeds, safe, acc, start) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 class Quit extends Error {}
+class Again extends Error {}      // "Restart this step": the stage that was running is begun again
 // A box that stays open while something runs. show() returns what was pressed; close() ends it from outside.
 function box() {
   const dlg = $("dlg");
@@ -109,7 +110,7 @@ async function run(name, lines) {
 async function watch(title, text, lines, stepText) {
   const b = box(), note = h("p", {id: "scStep", class: "scstep", "aria-live": "polite", text: "Starting…"});
   const pressed = b.show(title, [h("p", {text}), note, h("p", {class: "note", text: "Press the moment a motor buzzes and stops turning, or the pen stops short. A late press is fine: it is the step that counts, and there is time."})],
-    [{label: "Give up", value: "quit", kind: "ghost"}, {label: "It stalled", value: "stall", kind: "primary big", id: "scStall"}]);
+    [{label: "Give up", value: "quit", kind: "ghost"}, {label: "Restart this step", value: "restart", kind: "ghost", id: "scRestart"}, {label: "It stalled", value: "stall", kind: "primary big", id: "scStall"}]);
   const stepOf = st => { const m = /;s(\d+)/.exec((st && st.now) || ""); return m ? +m[1] : -1; };
   let step = -1, over = false;
   const job = (async () => {
@@ -125,7 +126,7 @@ async function watch(title, text, lines, stepText) {
   })();
   const what = await pressed;
   over = true;
-  if (what === "stall" || what === "quit") {
+  if (what === "stall" || what === "quit" || what === "restart") {
     let now = step;
     try { const st = await api.status(); if (stepOf(st) >= 0) now = stepOf(st); await api.stop(); } catch (e) { /* the job may have just ended */ }
     step = now;
@@ -133,6 +134,7 @@ async function watch(title, text, lines, stepText) {
   await job.catch(() => {});
   await idle();
   if (what === "quit") throw new Quit();
+  if (what === "restart") throw new Again();
   return what === "stall" ? Math.max(0, step) : -1;
 }
 
@@ -142,9 +144,12 @@ export const speedCalResult = () => prefs.get(calKey(), null);
 // A few lines that say what the last calibration found.
 export function speedCalSummary(r = speedCalResult()) {
   if (!r) return "";
-  const ax = a => { const x = r.axes[a]; return `${L[a]}: top speed ${x.vStall ? "stalls at " + r1(x.vStall) : "no stall up to " + r1(x.vOk)} mm/s` + (x.aOk ? `; acceleration ${x.aStall ? "stalls at " + Math.round(x.aStall) : "no stall up to " + Math.round(x.aOk)} mm/s²` : ""); };
+  const ax = a => { const x = r.axes[a], bits = [];      // a stage that has not been run for this plotter is simply left out
+    if (x.vOk) bits.push(`top speed ${x.vStall ? "stalls at " + r1(x.vStall) : "no stall up to " + r1(x.vOk)} mm/s`);
+    if (x.aOk) bits.push(`acceleration ${x.aStall ? "stalls at " + Math.round(x.aStall) : "no stall up to " + Math.round(x.aOk)} mm/s²`);
+    return `${L[a]}: ${bits.length ? bits.join("; ") : "speed and acceleration not measured"}`; };
   const tight = [0, 1].flatMap(a => (r.axes[a].zones || []).filter(z => z.vStall).map(z => `${L[a]} ${Math.round(z.from)} to ${Math.round(z.to)} mm (${r1(z.vStall)} mm/s)`));
-  return `Last speed calibration, ${r.when}. ${ax(0)}. ${ax(1)}. Set: top speed ${r1(r.maxSpeed)} mm/s, acceleration ${Math.round(r.accel)} mm/s².` +
+  return `Last speed calibration, ${r.when}. ${ax(0)}. ${ax(1)}.` + (r.maxSpeed && r.accel ? ` Worked out: top speed ${r1(r.maxSpeed)} mm/s, acceleration ${Math.round(r.accel)} mm/s².` : "") +
     (r.mapped ? (tight.length ? ` Tight places, from home: ${tight.join("; ")}.` : " Rails mapped: no tight place found.") : "");
 }
 
@@ -156,6 +161,7 @@ export function speedCalChart(r = speedCalResult()) {
   const W = 360, x0 = 22, x1 = W - 8, out = [], esc = t => String(t).replace(/[<&]/g, "");
   let y = 0;
   const bars = (title, unit, ok, stall, kept, fmt) => {
+    if (!r.axes[0][ok] && !r.axes[1][ok]) return;      // this stage has not been run for this plotter
     const top = Math.max(...[0, 1].map(a => r.axes[a][stall] || r.axes[a][ok] || 0), kept || 0) * 1.12 || 1, X = v => x0 + (x1 - x0) * v / top;
     out.push(`<text class="t" x="0" y="${y + 10}">${esc(title)}</text>`);
     y += 15;
@@ -163,10 +169,10 @@ export function speedCalChart(r = speedCalResult()) {
       const A = r.axes[a], v = A[ok] || 0, s = A[stall];
       out.push(`<text class="ax" x="0" y="${y + 10}">${L[a]}</text><rect class="bg" x="${x0}" y="${y}" width="${x1 - x0}" height="13" rx="2"/><rect class="ok" x="${x0}" y="${y}" width="${(X(v) - x0).toFixed(1)}" height="13" rx="2"/>`);
       if (s) out.push(`<rect class="stall" x="${(X(s) - 1.5).toFixed(1)}" y="${y - 2}" width="3" height="17"/><text class="n" x="${(X(s) + (X(s) > x1 - 60 ? -4 : 4)).toFixed(1)}" y="${y + 10}"${X(s) > x1 - 60 ? ' text-anchor="end"' : ""}>${esc("stalled " + fmt(s))}</text>`);
-      out.push(`<text class="in" x="${x0 + 4}" y="${y + 10}">${esc((s ? "" : "no stall up to ") + fmt(v))}</text>`);
+      out.push(`<text class="in" x="${x0 + 4}" y="${y + 10}">${esc(v ? (s ? "" : "no stall up to ") + fmt(v) : "not measured")}</text>`);
       y += 18;
     }
-    if (kept) { out.push(`<line class="kept" x1="${X(kept).toFixed(1)}" y1="${y - 38}" x2="${X(kept).toFixed(1)}" y2="${y - 2}"/><text class="k" x="${X(kept).toFixed(1)}" y="${y + 8}" text-anchor="middle">${esc("saved " + fmt(kept) + " " + unit)}</text>`); y += 12; }
+    if (kept) { out.push(`<line class="kept" x1="${X(kept).toFixed(1)}" y1="${y - 38}" x2="${X(kept).toFixed(1)}" y2="${y - 2}"/><text class="k" x="${X(kept).toFixed(1)}" y="${y + 8}" text-anchor="middle">${esc("worked out " + fmt(kept) + " " + unit)}</text>`); y += 12; }
     y += 8;
   };
   bars("Top speed", "mm/s", "vOk", "vStall", r.maxSpeed, v => String(r1(v)));
@@ -194,90 +200,124 @@ export function speedCalChart(r = speedCalResult()) {
   return `<svg class="sccal" viewBox="0 -2 ${W} ${y + 4}" role="img" aria-label="${esc(speedCalSummary(r))}">${out.join("")}</svg>`;
 }
 
+// The stages, each of which can be run alone. What a stage finds goes into `res` (which starts as what the last calibration found for this plotter),
+// so a single stage adds to what is known and does not throw the rest away.
+export const SC_STAGES = [["all", "Everything, in order"], ["vx", "Top speed, X"], ["vy", "Top speed, Y"], ["ax", "Acceleration, X"], ["ay", "Acceleration, Y"],
+  ["check", "Check: both together"], ["mx", "Rail map, X"], ["my", "Rail map, Y"]];
+
 export async function speedCal() {
   const st0 = S.settings;
   if (!S.online || !S.status || S.status.state !== "idle" || jobActive()) return toast("Wait until the plotter is idle.", "err");
   const before = {maxSpeed: st0.maxSpeed, drawSpeed: st0.drawSpeed, startSpeed: st0.startSpeed, accel: st0.accel, softLimits: st0.softLimits};
   const known = speedCalResult(), g = scGeom(st0);
   if (g[0].span < 30 || g[1].span < 30) return toast("The drawing area is too small for this test.", "err");
-  const go = await dialog({title: "Calibrate speed", body: [
-    h("p", {text: "This finds how fast the plotter can go. It runs each axis faster and faster, and you press It stalled when a motor buzzes and stops. Then it tries again in small steps from just below, so your reaction time does not matter. After the top speed it does the same for acceleration."}),
-    h("p", {text: st0.endstops ? "It uses the limit switches to find its place again after each stall." : "It drives the pen gently into the stops at the home corner, at the start and after each stall, to know where it is. That is harmless to these motors, but they buzz against the stop: a few seconds at the start, up to half a minute after a stall."}),
-    h("p", {text: "Before you start: park the pen at home with home set, lift the pen out or cap it, clear the wires, and set the drawing area to the whole travel (Set max). About 25 minutes; the rail map at the end is optional and takes about 10 more."}),
+  // ---- the menu: where each test starts, and which stage to run ----
+  const num = (id, label, v, unit) => { const i = h("input", {id, type: "number", inputmode: "decimal", step: 0.1, min: 0.5, value: r1(v), "aria-label": label}); return {i, el: h("label", {class: "scfield"}, h("span", {text: `${label} (${unit})`}), i)}; };
+  const vFrom = a => Math.max(2, known && known.axes[a].vOk ? known.axes[a].vOk * 0.7 : before.maxSpeed * 0.6);
+  const fx = num("scFromX", "Top speed test starts at, X", vFrom(0), "mm/s"), fy = num("scFromY", "Top speed test starts at, Y", vFrom(1), "mm/s");
+  const fa = num("scFromA", "Acceleration test starts at", Math.max(5, known && known.axes[0].aOk ? Math.min(known.axes[0].aOk, known.axes[1].aOk || 1e9) * 0.5 : Math.min(before.accel, SC.gentleAcc) * 0.6), "mm/s²");
+  const fz = num("scFromZ", "Rail map tests each zone from", (known && Math.min(known.axes[0].vOk || 1e9, known.axes[1].vOk || 1e9) < 1e9) ? Math.min(known.axes[0].vOk || 1e9, known.axes[1].vOk || 1e9) : before.maxSpeed, "mm/s");
+  const stage = await dialog({title: "Calibrate speed", body: [
+    h("p", {text: "Each test runs faster and faster in steps, and you press It stalled when a motor buzzes and stops. Run everything in order, or any one stage. Set where each test starts, so that it does not crawl through speeds you know are fine."}),
+    h("div", {class: "scfields"}, fx.el, fy.el, fa.el, fz.el),
+    h("p", {class: "note", text: st0.endstops ? "It uses the limit switches to find its place again after a stall." : "It drives the pen gently into the stops at the home corner at the start and after a stall, to know where it is: the motors buzz against the stop, a few seconds at the start, up to half a minute after a stall. Park the pen at home with home set, and take the pen out."}),
     known ? h("p", {class: "note", text: speedCalSummary(known)}) : null],
-    buttons: [{label: "Cancel", value: false, kind: "ghost"}, {label: "Start", value: true, kind: "primary"}]});
-  if (!go) return;
-  const res = {when: new Date().toISOString().slice(0, 10), axes: [{}, {}], mapped: false};
+    buttons: [{label: "Cancel", value: null, kind: "ghost"}].concat(SC_STAGES.map(([v, label], k) => ({label, value: v, kind: k ? "ghost" : "primary"})))});
+  if (!stage) return;
+  const from = {v: [+fx.i.value || vFrom(0), +fy.i.value || vFrom(1)], a: Math.max(0.5, +fa.i.value || 5), z: Math.max(0.5, +fz.i.value || before.maxSpeed)};
+  // what is already known for this plotter is kept; a stage that is run replaces its own part of it
+  const res = known ? JSON.parse(JSON.stringify(known)) : {axes: [{}, {}], mapped: false};
+  res.when = new Date().toISOString().slice(0, 10);
   const start = Math.min(before.startSpeed, SC.gentleStart);
-  let saved = false;
-  try {
-    if (before.softLimits) await api.saveSettings({softLimits: 0});      // the trip to the stops goes outside the drawing area
-    toast("Finding the stops at the home corner.");
-    await run("Speed test: reference", refLines(st0, [0, 1], false));      // the pen's place is known here: a short push is enough
-    // ---- 2. top speed ----
-    for (const a of [0, 1]) {
-      const cap = Math.min(SC.vCap, 0.95 * reach(g[a].span, SC.gentleAcc, SC.gentleStart)), x = res.axes[a];
-      let from = Math.max(2, known && known.axes[a].vOk ? known.axes[a].vOk * 0.7 : before.maxSpeed * 0.6), hit = -1, coarse;
-      for (let tries = 0; tries < 4; tries++) {
-        coarse = stairs(Math.min(from, cap), SC.coarse, cap);
-        hit = await watch(`Top speed, ${L[a]}: rough`, `${L[a]} runs its whole travel and back, faster each time.`, speedStair(st0, a, coarse, 0), k => `Step ${k + 1} of ${coarse.length}: ${r1(coarse[k])} mm/s`);
-        if (hit !== 0) break;
-        from /= 2;      // it stalled on the very first step: start much lower
-        await run("Speed test: reference", refLines(st0, [a]));
-      }
-      if (hit < 0) { x.vOk = coarse[coarse.length - 1]; x.vStall = null; continue; }      // never stalled: as fast as this test can go
-      await run("Speed test: reference", refLines(st0, [a]));
-      const fine = stairs(coarse[Math.max(0, hit - 2)], SC.fine, Math.min(cap, coarse[hit] * 1.1));
-      const hit2 = await watch(`Top speed, ${L[a]}: exact`, `Again from just below, in small steps, with a pause after each step.`, speedStair(st0, a, fine, SC.pauseMs), k => `Step ${k + 1} of ${fine.length}: ${r1(fine[k])} mm/s`);
-      if (hit2 < 0) { x.vOk = fine[fine.length - 1]; x.vStall = null; }      // it did not stall this time, even a little above the rough answer
-      else { x.vStall = fine[hit2]; x.vOk = hit2 > 0 ? fine[hit2 - 1] : fine[0] / SC.fine; await run("Speed test: reference", refLines(st0, [a])); }
+  const ref = (axes, lost) => run("Speed test: reference", refLines(st0, axes, lost));
+  // Run one stage until it ends by itself or by It stalled. "Restart this step" begins it again: the pen's place is still known then (nothing stalled), so a short push is enough.
+  const stageRun = async (axes, fn) => { for (;;) { try { return await fn(); } catch (e) { if (!(e instanceof Again)) throw e; toast("Starting this step again."); await ref(axes, false); } } };
+  const topSpeed = a => stageRun([a], async () => {
+    const cap = Math.min(SC.vCap, 0.95 * reach(g[a].span, SC.gentleAcc, SC.gentleStart)), x = res.axes[a];
+    let f0 = from.v[a], hit = -1, coarse;
+    for (let tries = 0; tries < 4; tries++) {
+      coarse = stairs(Math.min(f0, cap), SC.coarse, cap);
+      hit = await watch(`Top speed, ${L[a]}: rough`, `${L[a]} runs its whole travel and back, faster each time.`, speedStair(st0, a, coarse, 0), k => `Step ${k + 1} of ${coarse.length}: ${r1(coarse[k])} mm/s`);
+      if (hit !== 0) break;
+      f0 /= 2;      // it stalled on the very first step: start much lower
+      await ref([a], true);
     }
-    let top = r1(SC.speedKeep * Math.min(res.axes[0].vOk, res.axes[1].vOk));
-    // ---- 3. acceleration, at that top speed ----
-    for (const a of [0, 1]) {
-      const x = res.axes[a], accs = stairs(Math.max(5, known && known.axes[a].aOk ? known.axes[a].aOk * 0.5 : Math.min(before.accel, SC.gentleAcc) * 0.6), SC.accRatio, SC.accCap);
-      const hit = await watch(`Acceleration, ${L[a]}`, `${L[a]} makes short strokes at ${top} mm/s, starting and stopping harder at each step, with a pause after each.`, accelStair(st0, a, accs, top, start), k => `Step ${k + 1} of ${accs.length}: ${Math.round(accs[k])} mm/s²`);
-      if (hit < 0) { x.aOk = accs[accs.length - 1]; x.aStall = null; }
-      else { x.aStall = accs[hit]; x.aOk = hit > 0 ? accs[hit - 1] : accs[0] / SC.accRatio; await run("Speed test: reference", refLines(st0, [a])); }
-    }
-    let acc = Math.round(SC.accKeep * Math.min(res.axes[0].aOk, res.axes[1].aOk));
-    // ---- 4. both together ----
+    if (hit < 0) { x.vOk = coarse[coarse.length - 1]; x.vStall = null; return; }      // never stalled: as fast as this test can go
+    await ref([a], true);
+    const fine = stairs(coarse[Math.max(0, hit - 2)], SC.fine, Math.min(cap, coarse[hit] * 1.1));
+    const hit2 = await watch(`Top speed, ${L[a]}: exact`, "Again from just below, in small steps, with a pause after each step.", speedStair(st0, a, fine, SC.pauseMs), k => `Step ${k + 1} of ${fine.length}: ${r1(fine[k])} mm/s`);
+    if (hit2 < 0) { x.vOk = fine[fine.length - 1]; x.vStall = null; }      // it did not stall this time, even a little above the rough answer
+    else { x.vStall = fine[hit2]; x.vOk = hit2 > 0 ? fine[hit2 - 1] : fine[0] / SC.fine; await ref([a], true); }
+  });
+  // the top speed that what is known allows: 80 % of the slower axis' last good step. An axis not measured yet counts as the speed the plotter is set to
+  const topNow = () => r1(SC.speedKeep * Math.min(res.axes[0].vOk || before.maxSpeed / SC.speedKeep, res.axes[1].vOk || before.maxSpeed / SC.speedKeep));
+  const accNow = () => Math.round(SC.accKeep * Math.min(res.axes[0].aOk || before.accel / SC.accKeep, res.axes[1].aOk || before.accel / SC.accKeep));
+  const accel = a => stageRun([a], async () => {
+    const x = res.axes[a], top = topNow(), accs = stairs(from.a, SC.accRatio, SC.accCap);
+    const hit = await watch(`Acceleration, ${L[a]}`, `${L[a]} makes short strokes at ${top} mm/s, starting and stopping harder at each step, with a pause after each.`, accelStair(st0, a, accs, top, start), k => `Step ${k + 1} of ${accs.length}: ${Math.round(accs[k])} mm/s²`);
+    if (hit < 0) { x.aOk = accs[accs.length - 1]; x.aStall = null; }
+    else { x.aStall = accs[hit]; x.aOk = hit > 0 ? accs[hit - 1] : accs[0] / SC.accRatio; await ref([a], true); }
+  });
+  const check = () => stageRun([0, 1], async () => {
+    let top = res.maxSpeed || topNow(), acc = res.accel || accNow();
     for (let tries = 0; tries < 4; tries++) {
       const hit = await watch("Check: both axes together", `Corner to corner and round the edge, twice, at ${top} mm/s and ${acc} mm/s².`, checkLines(st0, top, acc, start), () => "Running");
       if (hit < 0) break;
       top = r1(top * 0.9); acc = Math.round(acc * 0.8);      // together they need more than apart: back off and try again
-      await run("Speed test: reference", refLines(st0, [0, 1]));
+      await ref([0, 1], true);
     }
     Object.assign(res, {maxSpeed: top, accel: acc});
-    // ---- 5. the rails, if wanted ----
-    const map = await dialog({title: "Top speed and acceleration found", body: [
-      h("p", {text: `Top speed ${top} mm/s, acceleration ${acc} mm/s². These leave a margin below where it stalled.`}),
-      h("p", {text: "The rail map tests each axis in short zones, pushing each one past the safe speed, to find tight places in the racks. It takes about ten minutes more."})],
-      buttons: [{label: "Skip the map", value: false, kind: "ghost"}, {label: "Map the rails", value: true, kind: "primary"}]});
-    if (map) {
-      for (const a of [0, 1]) {
-        const x = res.axes[a], base = x.vOk, speeds = SC.zoneUp.map(u => r1(Math.min(base * u, 0.95 * reach(SC.zone, acc, start))));
-        x.zones = [];
-        for (const z of zonesOf(g[a].span)) {
-          const hit = await watch(`Rail map, ${L[a]}: ${Math.round(z[0])} to ${Math.round(z[1])} mm from home`, "Short strokes inside this zone, faster at each step.", zoneStair(st0, a, z, speeds, top, acc, start), k => `Step ${k + 1} of ${speeds.length}: ${speeds[k]} mm/s`);
-          x.zones.push({from: z[0], to: z[1], vStall: hit < 0 ? null : speeds[hit], upTo: speeds[speeds.length - 1]});
-          if (hit >= 0) await run("Speed test: reference", refLines(st0, [a]));
-        }
-      }
-      res.mapped = true;
+  });
+  const railMap = (a, base) => stageRun([a], async () => {
+    const x = res.axes[a], top = res.maxSpeed || before.maxSpeed, acc = res.accel || before.accel;
+    const speeds = SC.zoneUp.map(u => r1(Math.min(base * u, 0.95 * reach(SC.zone, acc, start))));
+    x.zones = [];
+    for (const z of zonesOf(g[a].span)) {
+      const hit = await watch(`Rail map, ${L[a]}: ${Math.round(z[0])} to ${Math.round(z[1])} mm from home`, "Short strokes inside this zone, faster at each step.", zoneStair(st0, a, z, speeds, Math.min(top, speeds[0]), acc, start), k => `Step ${k + 1} of ${speeds.length}: ${speeds[k]} mm/s`);
+      x.zones.push({from: z[0], to: z[1], vStall: hit < 0 ? null : speeds[hit], upTo: speeds[speeds.length - 1]});
+      if (hit >= 0) await ref([a], true);
     }
-    // ---- save, and leave the pen at home ----
-    await run("Speed test: reference", refLines(st0, [0, 1], false));
+    res.mapped = true;
+  });
+  let saved = false;
+  try {
+    if (before.softLimits) await api.saveSettings({softLimits: 0});      // the trip to the stops goes outside the drawing area
+    toast("Finding the stops at the home corner.");
+    await ref([0, 1], false);      // the pen's place is known here: a short push is enough
+    const all = stage === "all";
+    if (all || stage === "vx") await topSpeed(0);
+    if (all || stage === "vy") await topSpeed(1);
+    if (all || stage === "vx" || stage === "vy") { res.maxSpeed = topNow(); if (!all) res.accel = res.accel || before.accel; }
+    if (all || stage === "ax") await accel(0);
+    if (all || stage === "ay") await accel(1);
+    if (all || stage === "ax" || stage === "ay") res.accel = accNow();
+    if (all || stage === "check") await check();
+    if (all) {
+      const map = await dialog({title: "Top speed and acceleration found", body: [
+        h("p", {text: `Top speed ${res.maxSpeed} mm/s, acceleration ${res.accel} mm/s². These leave a margin below where it stalled.`}),
+        h("p", {text: "The rail map tests each axis in short zones, pushing each one past the safe speed, to find tight places in the racks. It takes about ten minutes more."})],
+        buttons: [{label: "Skip the map", value: false, kind: "ghost"}, {label: "Map the rails", value: true, kind: "primary"}]});
+      if (map) { await railMap(0, res.axes[0].vOk); await railMap(1, res.axes[1].vOk); }
+    }
+    if (stage === "mx") await railMap(0, from.z);
+    if (stage === "my") await railMap(1, from.z);
+    // ---- leave the pen at home; keep what was found; save the speeds (after a single stage, only if wanted) ----
+    await ref([0, 1], false);
     await run("Speed test: home", [`G92 X${g[0].home} Y${g[1].home}`]);      // a few mm clear of the stops, as home should be
-    S.settings = await api.saveSettings({maxSpeed: top, drawSpeed: Math.min(before.drawSpeed, top), accel: acc, startSpeed: Math.min(before.startSpeed, r1(top / 2)), softLimits: before.softLimits});
-    saved = true;
     prefs.set(calKey(), res);
-    await loadSettings();
+    const top = res.maxSpeed || before.maxSpeed, acc = res.accel || before.accel, changes = stage !== "mx" && stage !== "my" && (top !== before.maxSpeed || acc !== before.accel);
     const pic = h("div", {class: "sccalbox"});
     pic.innerHTML = speedCalChart(res);
-    await dialog({title: "Speed calibration saved", body: [pic, h("p", {text: speedCalSummary(res)}),
+    const keep = all ? true : !changes ? false : await dialog({title: "Stage finished", body: [pic, h("p", {text: speedCalSummary(res)}),
+      h("p", {text: `Save top speed ${top} mm/s and acceleration ${acc} mm/s² to the plotter? (They are ${before.maxSpeed} and ${before.accel} now.)`})],
+      buttons: [{label: "Do not save", value: false, kind: "ghost"}, {label: "Save", value: true, kind: "primary"}]});
+    S.settings = await api.saveSettings(keep ? {maxSpeed: top, drawSpeed: Math.min(before.drawSpeed, top), accel: acc, startSpeed: Math.min(before.startSpeed, r1(top / 2)), softLimits: before.softLimits} : before);
+    saved = true;
+    await loadSettings();
+    if (all || !changes) await dialog({title: all ? "Speed calibration saved" : "Stage finished", body: [pic, h("p", {text: speedCalSummary(res)}),
       h("p", {text: "Home is now where the pen stands: 3 mm clear of the stops at the home corner. If your home was somewhere else, set it again."})],
       buttons: [{label: "Done", value: true, kind: "primary"}]});
+    else toast(keep ? "Saved. Home is 3 mm clear of the stops at the home corner." : "Not saved. Home is 3 mm clear of the stops at the home corner.", "ok");
   } catch (e) {
     if ($("dlg").open) $("dlg").close();
     await idle();

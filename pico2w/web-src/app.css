@@ -667,3 +667,9 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 .prow span { opacity: 0.8; font-size: 0.9em; }
 .prow.here { border-style: dashed; opacity: 0.85; }
 a.prow:hover, a.prow:focus-visible { outline: 2px solid currentColor; }
+
+/* speed calibration: the menu's boxes for where each test starts */
+.scfields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 8px 0; }
+.scfield { display: flex; flex-direction: column; gap: 4px; font-size: 0.9em; }
+.scfield input { min-height: 40px; }
+#dlgBtns { flex-wrap: wrap; }
