@@ -216,6 +216,14 @@ def mlk_words(s):
             x += a * kx
 
 
+@demo("Eagle Globe and Anchor", "1 colour")
+def ega(s):
+    # The Marine Corps emblem as an outline: the edges of a solid black stencil picture, traced once with potrace and thinned
+    # (ega_rings.json beside this file: closed outlines in this drawing's own 100 x 100 units). The continents and the lines of latitude are kept.
+    for ring in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ega_rings.json"))):
+        s.path(ring, K, close=True)
+
+
 @demo("Smiley", "2 colours")
 def smiley(s):
     s.circle(50, 50, 40, YELLOW)
