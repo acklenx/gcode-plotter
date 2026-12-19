@@ -15,7 +15,7 @@ const GROUPS = [
     ["areaW", "Width (X)", "mm", {min: 5, max: 2000, step: 1}],
     ["areaH", "Height (Y)", "mm", {min: 5, max: 2000, step: 1}]],
     extra: "usePos"},
-  {id: "pen", title: "Pen", note: "Angles are servo degrees. Try them with the slider on the Control screen.", fields: [
+  {id: "pen", title: "Pen", note: "Angles are servo degrees. Try them with the pen angle slider on the Move screen.", fields: [
     ["penUp", "Pen up angle", "°", {min: -90, max: 270, step: 1}],
     ["penDown", "Pen down angle", "°", {min: -90, max: 270, step: 1}],
     ["penRate", "Pen speed", "°/s", {min: 5, max: 1000, step: 5}],

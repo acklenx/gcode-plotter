@@ -759,7 +759,7 @@ check(lv.fields, "the plotter reports its motor phases, coil power, status light
 check(lv.moved >= 1, `the pen on the screen keeps moving between the plotter's reports (${lv.moved} of ${lv.frames} frames)`);
 check(await page.evaluate(() => document.querySelectorAll("#leds .led").length === 10 && ["ledXA", "ledYD", "ledPen", "ledStatus"].every(id => document.getElementById(id))), "the page shows the two driver boards' four lights each, the pen and the status light");
 await page.hover("#ledXC");
-check(await page.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && /Coil 3 of the X motor/.test(t.textContent) && /GP12/.test(t.textContent); }), "pointing at a light says what it is and which pin drives it");
+check(await page.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && /X motor's coil on driver input IN2/.test(t.textContent) && /GP20/.test(t.textContent); }), "pointing at a light says what it is and which pin drives it (light C is IN2, GP20)");
 await page.hover("#ledStatus");
 check(await page.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && /CQ in Morse/.test(t.textContent) && /SOS/.test(t.textContent); }), "the status light's tooltip lists what each pattern means");
 await page.mouse.move(5, 5);
@@ -1367,11 +1367,11 @@ const wiring = await page.evaluate(() => ({
   full: document.querySelector(".wiringpic").getAttribute("href") === document.querySelector(".wiringpic img").getAttribute("src"),
 }));
 check(wiring.tab === "wiring" && wiring.shown && wiring.full, "Wiring is a screen of its own, and its picture opens full size");
-check(await page.evaluate(() => { const a = document.getElementById("assemblyLink"), inText = document.querySelector("#p-wiring .note a"); return /github\.io\/gcode-plotter\/docs\/assembly\.html$/.test(a.href) && a.target === "_blank" && a.textContent === "Assembly guide" && inText.href === a.href; }), "the Wiring screen links to the assembly guide");
+check(await page.evaluate(() => { const a = document.getElementById("assemblyLink"), inText = document.querySelector("#p-wiring .note a"); return /github\.com\/acklenx\/gcode-plotter\/blob\/main\/docs\/assembly\.md$/.test(a.href) && a.target === "_blank" && a.textContent === "Assembly guide" && inText.href === a.href; }), "the Wiring screen links to the assembly guide");
 await page.click("#helpBtn");
-check(await page.locator('#dlgBody a[href$="docs/assembly.html"]').count() === 1, "Help links to the assembly guide too");
+check(await page.locator('#dlgBody a[href$="docs/assembly.md"]').count() === 1, "Help links to the assembly guide too");
 await page.click('#dlgBtns button:has-text("Close")');
-check(wiring.rows.length === 3 && /Left Y driver GP6 pin 9 GP7 pin 10 GP8 pin 11 GP9 pin 12/.test(wiring.rows[0]) && /Right Y driver GP10 pin 14 .*GP13 pin 17/.test(wiring.rows[1]) && /X driver GP18 pin 24 GP19 pin 25 GP20 pin 26 GP21 pin 27/.test(wiring.rows[2]), "the Wiring table gives the firmware's pins: " + wiring.rows.join(" | "));
+check(wiring.rows.length === 3 && /Left Y driver GP9 pin 12 GP8 pin 11 GP7 pin 10 GP6 pin 9/.test(wiring.rows[0]) && /Right Y driver GP13 pin 17 .*GP10 pin 14/.test(wiring.rows[1]) && /X driver GP21 pin 27 GP20 pin 26 GP19 pin 25 GP18 pin 24/.test(wiring.rows[2]), "the Wiring table gives the firmware's pins, IN1 first (src/main.cpp: X IN1..IN4 = GP21..GP18): " + wiring.rows.join(" | "));
 check(wiring.wide > 600 && wiring.stage === "none", "on a wide screen the wiring picture has the whole width (" + Math.round(wiring.wide) + " px)");
 await page.click("#tab-control");
 check(await page.evaluate(() => getComputedStyle(document.querySelector(".stage")).display !== "none" && document.getElementById("p-wiring").hidden), "leaving Wiring brings the paper back");
@@ -1520,10 +1520,14 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   // ---- one stage at a time, from a chosen start, with a restart ----
   await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
   const sc3 = await page.evaluate(() => ({ ...window.__S.settings }));
+  // start from home, so that the stage's trip to the stops is always the same short one (the test before leaves the pen wherever it stopped)
+  await page.evaluate(async () => { const st = window.__S.settings, hx = st.homeDirX >= 0 ? st.areaW : 0, hy = st.homeDirY >= 0 ? st.areaH : 0;
+    await fetch("/api/gcode", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: `M5\nG90\nG0 X${hx} Y${hy}` }); });
+  await until(page, () => { const st = window.__S.settings, s = window.__S.status; return s.state === "idle" && Math.abs(s.x - (st.homeDirX >= 0 ? st.areaW : 0)) < 0.01 && Math.abs(s.y - (st.homeDirY >= 0 ? st.areaH : 0)) < 0.01; }, null, 30000);
   await page.click("#speedCalBtn");
   check(await page.locator("#dlgBtns button").count() === 9 && await page.inputValue("#scFromX") !== "", "speed calibration: the menu offers each stage alone, and where each test starts");
   await page.fill("#scFromZ", "6"); await page.click('#dlgBtns button:has-text("Rail map, X")');
-  await until(page, () => /^Rail map, X/.test(document.getElementById("dlgTitle").textContent) && +(document.getElementById("scStep")?.dataset.step ?? -1) >= 1, null, 4000);      // about 1.9 s
+  await until(page, () => /^Rail map, X/.test(document.getElementById("dlgTitle").textContent) && +(document.getElementById("scStep")?.dataset.step ?? -1) >= 1, null, 15000);      // about 7 s from home: the trip to the stops, then the first step
   const z0 = await page.evaluate(() => ({ title: document.getElementById("dlgTitle").textContent, text: document.getElementById("scStep").textContent }));
   await page.click("#scRestart");
   await until(page, () => (document.getElementById("scStep")?.dataset.step ?? "") === "0" || /Starting/.test(document.getElementById("scStep")?.textContent || ""), null, 13500);      // about 6.4 s: stop, back to the stops, begin again

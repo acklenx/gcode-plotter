@@ -140,8 +140,8 @@ On a phone:
 | **Draw** (make something) | A sketch pad drawn straight on the paper; typed text in 28 lettering styles (11 single-line, 17 outline that can be left empty, hatched, cross-hatched or filled solid, in the same pen or a second one); patterns: spirograph, rose, Lissajous, spiral, star tunnel, maze, flow field, Truchet tiles, Hilbert curve, snowflake, tree, sunflower, ridgelines, moiré; photo tracing (squiggle, cross-hatch, outline); calibration patterns (50 mm square, rulers, pen pressure, speed, circles) |
 | **Upload** (files, colours, size, start) | Drop an SVG, G-code or shared drawing file. One pen per colour, each with its own speed, pen angle (pressure), passes, fill style (outline, hatch, cross-hatch) and a pause to change pens. Size, rotation, mirroring, position, margin, gap joining and travel optimisation. Time estimate, G-code export |
 | **Console** | G-code terminal with the plotter's replies and quick commands; a snippet library (starter recipes, edit, run, keep a typed command, import and export); a searchable cheat sheet of every command with "how do I" recipes and a printable one-page version ([`docs/cheat-sheet.pdf`](docs/cheat-sheet.pdf)) |
-| **Library** | Drawings saved on the phone or computer (with autosave of work in progress, import and export) and 22 demo drawings |
-| **Settings** | Drawing area and home corner, pen, speeds, calibration with a steps-per-mm calculator, limit switches, Wi-Fi, backup and restore, source code download |
+| **Library** | Drawings saved on the phone or computer (with autosave of work in progress, import and export) and 28 demo drawings, starting with the Maker Lab Kids logo |
+| **Settings** | Drawing area and home corner, pen, speeds with **Calibrate speed**, calibration with a steps-per-mm calculator and **Measure backlash**, limit switches, Wi-Fi, backup and restore, source code download |
 
 Above the paper, on every screen that shows it: the drawing's name, size and time, **Undo**,
 **Redo**, the **Draw** button (it says **Preview** when no plotter is connected and plays the
@@ -155,8 +155,8 @@ command (`M281`, `M203`, `M92` and so on) is temporary until `M500`; the app sho
 
 **Follow along.** Under the paper, the line of G-code that is running is shown in a
 listing that ticks down as the plotter works, with a scrubber like the one under a video.
-Beside it every word of the line is explained with real numbers ("X68.19: go to 68.19 mm
-from home; the pen is at 11.81 now, so that is 56.38 mm to the right"). While nothing is
+Beside it every word of the line is explained with real numbers ("X68.19: go to 68.19 mm,
+measured from the bottom-left corner; the pen is at 11.81 now, so that is 56.38 mm to the right"). While nothing is
 running, the same view steps or plays through the loaded drawing and the paper shows it
 drawn up to that line. Any G-code on any screen (listing, console log, cheat sheet) has a
 tooltip per word and for the whole line.
@@ -170,6 +170,9 @@ position correct.
 A drawing is a stack of layers. Everything adds one: a sketch drawn on the paper, typed text, a
 pattern, a photo tracing, an uploaded SVG or G-code file, or something from the Library. Layers
 are drawn in order, first to last, and are shown as thumbnails beside the paper.
+
+The eye button in the layer strip hides a layer, shows it again, or shows or hides them all: a
+hidden layer stays in the strip but is left off the paper and is not plotted.
 
 - Click a line on the paper, or a thumbnail, to select a layer. Drag inside its box to move it,
   drag a corner to resize it. Click the thumbnail again to let go.
@@ -327,8 +330,9 @@ without waiting for each line to finish.
 
 ## Home corner
 
-X and Y are always measured from the bottom-left corner of the drawing area, with Y going up
-the page. Home, the corner where the pen is parked at switch-on and where it returns after a
+In G-code and in saved drawings, X and Y are measured from the bottom-left corner of the drawing
+area, with Y going up the page. The position readout at the top of the page and the **Go to**
+boxes on Move count from home instead: home is 0, 0, right and up are positive. Home, the corner where the pen is parked at switch-on and where it returns after a
 drawing, can be any corner: Settings, Drawing area, *Home corner*. Choosing a corner
 only says where the pen parks: it does not change which way the motors turn. If an arrow on the
 Move screen then drives the pen the wrong way, use *Reverse X direction* or *Reverse Y direction*.

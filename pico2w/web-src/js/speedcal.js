@@ -98,6 +98,14 @@ function box() {
   };
 }
 async function idle() { for (let i = 0; i < 400 && !(S.status && S.status.state === "idle" && !jobActive()); i++) await sleep(150); }
+// The status the page holds can be a second old. Before anything is sent, ask the plotter itself until it says it is idle (a move that was
+// just sent may still be finishing), for up to `ms`. False if it never does.
+export async function freshIdle(ms = 20000) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(200)) {
+    try { const st = await api.status(); S.status = st; if (st.state === "idle" && !(st.job && st.job.active)) return true; } catch (e) { /* try again */ }
+  }
+  return false;
+}
 // Run lines as a job and wait until it is over. False if it was stopped from outside (the Stop button).
 async function run(name, lines) {
   S.uploading = true;
@@ -280,6 +288,7 @@ export async function speedCal() {
     res.mapped = true;
   });
   let saved = false;
+  if (!(await freshIdle())) return toast("The plotter is still busy. Try again when it has stopped.", "err");
   try {
     if (before.softLimits) await api.saveSettings({softLimits: 0});      // the trip to the stops goes outside the drawing area
     toast("Finding the stops at the home corner.");

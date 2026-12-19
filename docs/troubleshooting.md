@@ -11,7 +11,7 @@
 | "No internet" warning on the phone | Expected. Choose to stay connected |
 | Cannot find it on your own Wi-Fi | Try the address ending in `.200` on your network (then `.201`, `.202` if you have several plotters), or its name with `.local`, such as `http://penplotter-brave-otter.local`. Look in your router's list of devices. Or power-cycle it, join **PenPlotter** within 20 seconds, and read the address under Settings, Wi-Fi |
 | It will not join your Wi-Fi (dark, SOS three times) | Wrong name or password, or a 5 GHz-only network: the Pico uses 2.4 GHz. It returns to its own network so you can correct it |
-| Phone and plotter are on different networks or VLANs | The phone's network must be allowed to reach the plotter's. `penplotter.local` does not cross networks without an mDNS reflector: use the numeric address |
+| Phone and plotter are on different networks or VLANs | The phone's network must be allowed to reach the plotter's. A plotter's `.local` name (such as `penplotter-brave-otter.local`) does not cross networks without an mDNS reflector: use the numeric address |
 | The fixed `.200` address is not taken | The plotter only takes it if nothing else answers there and the network is an ordinary /24. Otherwise it keeps the address the router gave it. Reserve the address on the router |
 | I want internet and the plotter at once | Put the plotter on your Wi-Fi (Settings, Wi-Fi), or use a USB cable with the [hosted copy](https://acklenx.github.io/gcode-plotter/site/) |
 
@@ -43,7 +43,7 @@
 | The pen drags between strokes | Raise the pen-up angle on Move and *Save as pen up* |
 | The pen does not mark, or presses too hard | Adjust the pen-down angle and *Save as pen down*. Each pen colour can have its own angle on Upload |
 | Raising the top speed changes nothing | The pen never gets that fast before it has to brake. Raise the acceleration too; **Settings, Speed** says what speed is reached |
-| After a drawing the pen stops short of home, and **Go home** does nothing | A motor skipped, most often on the long fast move home. Without limit switches the plotter counts steps and cannot notice, so it believes it is home. Move the pen to the corner, press **Set home here**, and lower the top speed (8 mm/s is safe) or the acceleration in **Settings, Speed**. Check that nothing catches: cables, a screw, a tight rack |
+| After a drawing the pen stops short of home, and **Go home** does nothing | A motor skipped, most often on the long fast move home. Without limit switches the plotter counts steps and cannot notice, so it believes it is home. Move the pen to the corner, press **Set home**, and lower the top speed (8 mm/s is safe) or the acceleration in **Settings, Speed**. Check that nothing catches: cables, a screw, a tight rack |
 | The motors hum but do not turn, or skip | Check all four wires of that motor go to the right pins in order; lower the speed and acceleration |
 | A drawing starts in the middle instead of at one end | Shapes and files are drawn in the order that needs the least pen-up travel. Turn off *Shortest pen-up travel* on Upload to keep the file's own order. Typed text is always written in reading order |
 | The drawing stops and asks for something | A pen change. Fit the pen it names and press **Continue** |

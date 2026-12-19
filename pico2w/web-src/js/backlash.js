@@ -11,6 +11,7 @@
 import {$, h, toast, dialog} from "./util.js";
 import {api} from "./api.js";
 import {S, jobActive, loadSettings} from "./app.js";
+import {freshIdle} from "./speedcal.js";
 
 export const BL = {pairs: 11, pitch: 3, tick: 3.5, gap: 0.6, over: 3, row: 11, mark: 1.6, left: 6, bottom: 6, rounds: 3, coarse: 0.1, fine: 0.04};      // row: from one round to the next. It must be more than 2 * tick + gap + mark
 // how far short of the first line the second line of pair i is asked for, in mm
@@ -80,6 +81,7 @@ export async function backlashWizard() {
     h("p", {text: "Before you start: fresh paper, a fine pen, and home set."})],
     buttons: [{label: "Cancel", value: false, kind: "ghost"}, {label: "Draw round 1", value: true, kind: "primary"}]});
   if (!ok) return;
+  if (!(await freshIdle())) return toast("The plotter is still busy. Try again when it has stopped.", "err");
   const restore = async () => { try { S.settings = await api.saveSettings(before); } catch (e) { /* leave it */ } };
   try {
     let cur = {backlashX: 0, backlashY: 0};

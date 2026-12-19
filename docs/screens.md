@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Speed](speed.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
-The six screens are on the left on a computer and along the bottom on a phone. The paper stays in
+The seven screens (Move, Draw, Upload, Console, Library, Settings and Wiring) are on the left on a computer and along the bottom on a phone. The paper stays in
 view on all of them. **Help** and **About** are in the top bar, next to **Stop**.
 
 ## Above and below the paper
@@ -88,7 +88,7 @@ the page has a tooltip. A printable cheat sheet is in [`cheat-sheet.pdf`](cheat-
 
 ![Library](img/library.png)
 
-Twenty-two demo drawings, and everything you have saved. Work in progress is saved automatically
+Twenty-eight demo drawings, starting with the Maker Lab Kids logo, the Maker Lab Kids name and the Eagle, Globe and Anchor, and everything you have saved. Work in progress is saved automatically
 and comes back when the page is opened again. Drawings are kept in the browser on that phone or
 computer; export them to move them.
 
@@ -100,7 +100,7 @@ computer; export them to move them.
 |---|---|
 | Drawing area | Width and height in mm, home corner, axis directions |
 | Pen | Up and down angles, how long to wait for the servo |
-| Speed | Drawing and travel speed, acceleration, starting speed. **Test speed** tries the numbers as typed, without saving: park the pen at home, press it, and the pen (lifted) runs X, Y and both together and comes back. If it does not stop where it started, the motors lost steps. The line above the button says what speed the pen really reaches **Calibrate speed** finds the top speed and acceleration with you watching: see [Speed calibration](speed.md) |
+| Speed | Drawing and travel speed, acceleration, starting speed. **Test speed** tries the numbers as typed, without saving: park the pen at home, press it, and the pen (lifted) runs X, Y and both together and comes back. If it does not stop where it started, the motors lost steps. The line above the button says what speed the pen really reaches. **Calibrate speed** finds the top speed and acceleration with you watching: see [Speed calibration](speed.md) |
 | Calibration | Steps per mm, with a calculator: draw 50 mm, measure it, type what you measured. Backlash for each axis, and **Measure backlash**, which draws a test and sets them: see [Backlash](backlash.md) |
 | Limit switches | On or off, which end, normally open or closed |
 | Wi-Fi | Your network's name and password, the fixed address number, the plotter's own network password |

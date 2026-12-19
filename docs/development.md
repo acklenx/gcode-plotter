@@ -61,6 +61,9 @@ lettering styles from their sources.
 | `follow.js`, `gexplain.js`, `gview.js` | The line-by-line view, the explainer, tooltips |
 | `live.js` | Following the real pen between status reports; the on-screen lights |
 | `control.js`, `console.js`, `library.js`, `settings.js` | Those screens |
+| `speedcal.js`, `backlash.js` | Calibrate speed and Measure backlash (Settings) |
+| `find.js` | Finding other plotters on the network, the plotter list behind the name in the top bar |
+| `store.js`, `util.js`, `fontdata.js` | Saved drawings in the browser; small helpers; the lettering styles |
 | `dock.js`, `link.js`, `help.js` | Window layout, shareable links, Help and About |
 | `svgimport.js`, `geom.js` | SVG reading; geometry, hatching |
 | `sw.js` | Offline cache for the hosted copy |
@@ -71,7 +74,8 @@ All under `/api/`. Anything that changes state needs the header `X-Requested-Wit
 
 | Path | What |
 |---|---|
-| `GET /api/status` | Position, pen, state, job progress, motor phases, light, network |
+| `GET /api/status` | Position, pen, state, job progress, motor phases, light, network, the plotter's id and name, a mark of its settings (`cfg`) |
+| `GET /api/who` | The plotter's name and id, for a page looking for plotters. The only answer another site may read |
 | `POST /api/gcode` | Run one or more lines of G-code |
 | `GET /api/log` | The plotter's replies since a sequence number |
 | `POST /api/job/begin`, `/append`, `/start`, `/cancel` | Upload a drawing to flash and run it |

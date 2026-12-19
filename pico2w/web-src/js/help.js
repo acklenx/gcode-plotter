@@ -8,7 +8,7 @@ export const REPO_URL = "https://github.com/acklenx/gcode-plotter";
 // The full guide, with pictures.
 export const GUIDE_URL = "https://acklenx.github.io/gcode-plotter/";
 // Building the plotter: parts list, screws, steps, wiring.
-export const ASSEMBLY_URL = "https://acklenx.github.io/gcode-plotter/docs/assembly.html";
+export const ASSEMBLY_URL = "https://github.com/acklenx/gcode-plotter/blob/main/docs/assembly.md";
 const DESIGN_URL = "https://yamanekovillage.com/articles/penplotter/";
 
 const ext = (href, text) => h("a", {href, target: "_blank", rel: "noopener noreferrer", text});
@@ -25,7 +25,7 @@ function helpBody() {
       ["Upload", "open an SVG, G-code or shared drawing file, then set its size and pen colours."],
       ["Console", "send single G-code commands and read what the plotter answers."],
       ["Library", "ready-made drawings, and the ones you have saved."],
-      ["Settings", "paper size, home corner, speeds, pen heights and Wi-Fi."],
+      ["Settings", "paper size, home corner, speeds and Calibrate speed, pen heights, calibration and Measure backlash, and Wi-Fi."],
     ]),
     h("h3", {text: "Drawing it"}),
     h("p", {text: "The Draw button above the paper starts the plotter. With no plotter connected it says Preview and plays the drawing on screen, line by line. Stop, top right, halts everything at once."}),
@@ -53,7 +53,7 @@ function aboutBody() {
   const src = [h("a", {href: "penplotter-source.tar.gz", download: "", text: "Download the source code"}), " (a copy is kept on the plotter itself)"];
   if (REPO_URL) src.push(" · ", ext(REPO_URL, "GitHub"), " · ", ext(GUIDE_URL, "Guide"));
   return [
-    h("p", {text: "Firmware and web app for a small pen plotter built from two 28BYJ-48 stepper motors, a hobby servo and a Raspberry Pi Pico 2 W. The app is served by the plotter itself and also works offline as a demo."}),
+    h("p", {text: "Firmware and web app for a small pen plotter built from two or three 28BYJ-48 stepper motors, a hobby servo and a Raspberry Pi Pico 2 W. The app is served by the plotter itself and also works offline as a demo."}),
     h("p", {text: conn.mode === "demo" ? "Demo mode: no plotter connected." : `Firmware ${st.version || "?"} · connected by ${conn.label || "-"}`}),
     h("p", {}, ...src),
     h("p", {}, "The plotter's mechanical design is by Yamaneko Village: ", ext(DESIGN_URL, "how to build it"), "."),

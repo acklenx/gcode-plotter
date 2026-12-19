@@ -17,7 +17,7 @@ The Console screen has this same list, searchable, and explains any line you poi
 | `G2` | X Y I J  or  R | Clockwise arc to X Y. I J is the centre measured from the start, or give a radius R | `G2 X30 Y20 I10 J0` |
 | `G3` | X Y I J  or  R | Anticlockwise arc | `G3 X10 Y20 R10` |
 | `G4` | P or S | Wait. P is milliseconds, S is seconds | `G4 S2` |
-| `G90` |   | Positions are measured from home (the default) | `G90` |
+| `G90` |   | Positions are measured from the drawing area's bottom-left corner (the default) | `G90` |
 | `G91` |   | Positions are measured from where the pen is now | `G91` |
 | `G20` |   | Use inches for the commands that follow | `G20` |
 | `G21` |   | Use millimetres (the default) | `G21` |
@@ -122,9 +122,14 @@ The Console screen has this same list, searchable, and explains any line you poi
 
 **Set home where the pen is**
 
+With home in the bottom-left corner. For another corner, give that corner's numbers: top-left
+on a 145 x 104 mm area is `G92 X0 Y104`. The Console's ready-made recipe fills in your own.
+
     G92 X0 Y0
 
 **Lift the pen and go home**
+
+Again for a bottom-left home; for top-left use `G0 X0 Y104` (your area's height).
 
     M5
     G90

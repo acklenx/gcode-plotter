@@ -14,7 +14,7 @@ export const CHEATS = [
     ["G2", "X Y I J  or  R", "Clockwise arc to X Y. I J is the centre measured from the start, or give a radius R", "G2 X30 Y20 I10 J0"],
     ["G3", "X Y I J  or  R", "Anticlockwise arc", "G3 X10 Y20 R10"],
     ["G4", "P or S", "Wait. P is milliseconds, S is seconds", "G4 S2"],
-    ["G90", "", "Positions are measured from home (the default)", "G90"],
+    ["G90", "", "Positions are measured from the drawing area's bottom-left corner (the default)", "G90"],
     ["G91", "", "Positions are measured from where the pen is now", "G91"],
     ["G20", "", "Use inches for the commands that follow", "G20"],
     ["G21", "", "Use millimetres (the default)", "G21"]]],

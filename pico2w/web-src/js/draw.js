@@ -707,7 +707,7 @@ async function startDrawing() {
     const how = await dialog({title: "One colour or in colour?", body: [
       h("p", {text: colours > 1 ? `This drawing has ${colours} colours.` : "This drawing has a pen change in it."}),
       h("p", {}, h("b", {text: "One colour: "}), "everything is drawn with the pen that is in the holder now, without stopping."),
-      h("p", {}, h("b", {text: "In colour: "}), "the plotter stops before each new colour, parks at home and waits while you change the pen.")],
+      h("p", {}, h("b", {text: "In colour: "}), "the plotter stops before each new colour, lifts the pen and waits where it is while you change the pen.")],
       buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "One colour", value: "mono"}, {label: "In colour", value: "color", kind: "primary"}]});
     if (!how) return;
     plan = buildPlan(real, {...S.settings, penMode: how}) || plan;
