@@ -16,7 +16,7 @@ axis. **Measure backlash** finds out.
 - Home set, and the plotter idle.
 - Fresh paper, taped down.
 - A fine pen. A thick marker hides the small differences the test relies on.
-- A drawing area of at least 73 x 42 mm.
+- A drawing area of at least 75 x 42 mm.
 
 ## How to run it
 

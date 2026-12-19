@@ -12,7 +12,7 @@ import {$, h, toast, dialog} from "./util.js";
 import {api} from "./api.js";
 import {S, jobActive, loadSettings} from "./app.js";
 
-export const BL = {pairs: 11, pitch: 3, tick: 4, gap: 0.6, over: 3, row: 10.5, left: 6, bottom: 6, rounds: 3, coarse: 0.1, fine: 0.04};
+export const BL = {pairs: 11, pitch: 3, tick: 3.5, gap: 0.6, over: 3, row: 11, mark: 1.6, left: 6, bottom: 6, rounds: 3, coarse: 0.1, fine: 0.04};      // row: from one round to the next. It must be more than 2 * tick + gap + mark
 // how far short of the first line the second line of pair i is asked for, in mm
 export const blOffset = (round, i) => round === 1 ? i * BL.coarse : (i - (BL.pairs - 1) / 2) * BL.fine;
 // the drawing area the test needs, in mm
@@ -22,7 +22,7 @@ const f = v => +v.toFixed(3);
 // The G-code of one round. Round n is drawn beside round n - 1, so three rounds fit on one sheet.
 export function backlashLines(st, round) {
   const p = (round - 1) % BL.rounds, F = Math.round(Math.min(st.drawSpeed, 6) * 60), out = ["M5", "G90", "G21"];
-  const mark = i => i === 0 ? 2.4 : i === (BL.pairs - 1) / 2 ? 1.2 : 0;      // pair 0 has the longest first line, the middle pair a medium one
+  const mark = i => i === 0 ? BL.mark : i === (BL.pairs - 1) / 2 ? BL.mark / 2 : 0;      // pair 0 has the longest first line, the middle pair a medium one
   // X: the pairs lie side by side along X, each pair's two lines one above the other
   const y0 = BL.bottom + p * BL.row, x00 = BL.left + 3;
   for (let i = 0; i < BL.pairs; i++) {
