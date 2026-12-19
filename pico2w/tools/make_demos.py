@@ -106,64 +106,80 @@ def thin(pts, tol=0.05):
     return out + [pts[-1]]
 
 
+def rounded(pts, r, closed=True, n=5):
+    """The same outline with each corner cut off by a small curve, at most r along each side (and never more than 0.45 of a side)."""
+    m, out = len(pts), []
+    for i in range(m):
+        b = pts[i]
+        if not closed and i in (0, m - 1):
+            out.append(b)
+            continue
+        a, c = pts[i - 1], pts[(i + 1) % m]
+        la, lc = math.hypot(a[0] - b[0], a[1] - b[1]), math.hypot(c[0] - b[0], c[1] - b[1])
+        if la < 1e-6 or lc < 1e-6:
+            continue
+        ra, rc = min(r, la * 0.45), min(r, lc * 0.45)
+        p, q = (b[0] + (a[0] - b[0]) * ra / la, b[1] + (a[1] - b[1]) * ra / la), (b[0] + (c[0] - b[0]) * rc / lc, b[1] + (c[1] - b[1]) * rc / lc)
+        out += [((1 - t) ** 2 * p[0] + 2 * t * (1 - t) * b[0] + t * t * q[0], (1 - t) ** 2 * p[1] + 2 * t * (1 - t) * b[1] + t * t * q[1]) for t in [k / n for k in range(n + 1)]]
+    return out
+
+
 @demo("Maker Lab Kids logo", "4 colours")
 def mlk_logo(s):
-    # A simplified line drawing of the Maker Lab Kids mark: a gear, a tilted flask in front of it, and a rocket lifting off.
+    # A simplified line drawing of the Maker Lab Kids mark: a gear, a tilted flask in front of it, and a rocket turning away.
     gx, gy, tilt = 38, 61, math.radians(34)
     place = lambda x, y: (gx + x * math.cos(tilt) - y * math.sin(tilt), gy + x * math.sin(tilt) + y * math.cos(tilt))      # the flask's own frame: neck up (-y)
-    R, w, top = 12.5, 3.4, -30
+    R, w, top = 15, 4, -34
     j = math.asin(w / R)
     flask = [(-w, top)] + [(R * math.sin(a), -R * math.cos(a)) for a in [-j - (TAU - 2 * j) * i / 60 for i in range(61)]] + [(w, top)]
-    lip = [(-w - 1.3, top - 2), (w + 1.3, top - 2), (w + 1.3, top), (-w - 1.3, top)]
+    lip = rounded([(-w - 1.6, top - 2.6), (w + 1.6, top - 2.6), (w + 1.6, top), (-w - 1.6, top)], 1.1)
     F, L = [place(*q) for q in flask], [place(*q) for q in lip]
     front = F + L[::-1]
-    # the gear and the ring inside it, hidden where the flask is in front
+    # the gear, its corners a little round, and the one ring inside it: both hidden where the flask is in front
     teeth, r0, r1, gear = 8, 24.5, 30.5, []
     for k in range(teeth):
         a = TAU * k / teeth
         for da, r in [(-0.27, r0), (-0.17, r1), (0.17, r1), (0.27, r0)]:
             gear.append((gx + r * math.cos(a + da), gy + r * math.sin(a + da)))
-        gear += arc(gx, gy, r0, a + 0.27, a + TAU / teeth - 0.27, 6)[1:-1]
+        gear += arc(gx, gy, r0, a + 0.27, a + TAU / teeth - 0.27, 2)[1:-1]
+    gear = rounded(gear, 1.3)
     gear.append(gear[0])
-    for line, col in [(gear, BLUE), (arc(gx, gy, 19.5, 0, TAU, 90), GREY), (arc(gx, gy, 16.8, 0, TAU, 90), GREY)]:
+    for line, col in [(gear, BLUE), (arc(gx, gy, 20, 0, TAU, 90), GREY)]:
         for run in hide(line, front):
             s.path(thin(run), col)
     s.path(F, K)
     s.path(L, K, close=True)
-    # the liquid: level, whichever way the flask leans, with a green blob floating on it
-    bx, by = place(0, 0)
-    wave = [(bx + x, by + 2 + 0.8 * math.sin(x * 0.9)) for x in [-R + i * 0.5 for i in range(int(4 * R) + 1)]]
-    s.path([q for q in wave if math.hypot(q[0] - bx, q[1] - by) < R - 0.3], TEAL)
-    for cx, r in [(3, 1.5), (5.6, 2.1), (8.2, 1.4)]:      # three bumps
-        s.path(arc(bx + cx, by + 1.9, r, math.pi, TAU, 12), GREEN)
-    for x, y, r in [(-5, 6.5, 1.3), (1, 8, 1.6), (5.5, 5.5, 1), (-1.5, 5, 0.8)]:
-        s.circle(bx + x, by + y, r, TEAL)
-    for x, y, r in [(0.5, -9, 1.1), (-0.8, -16, 1.4), (0.6, -23, 1)]:      # rising up the neck
+    # the liquid: one wave across the flask, high on the left and low on the right, with foam on the low side
+    level = lambda x: gy + 3 - 2.6 * math.sin(math.pi * (x + R) / R)
+    s.path([(gx + x, level(x)) for x in [-R + i * 0.5 for i in range(int(4 * R) + 1)] if math.hypot(x, level(x) - gy) < R - 0.3], TEAL)
+    for x, r in [(4, 1.6), (7.6, 2), (11, 1.4)]:      # three bumps, side by side
+        s.path(arc(gx + x, level(x) + 0.2, r, math.pi, TAU, 12), GREEN)
+    for x, y, r in [(-6, 9, 1.4), (0.5, 10.5, 1.8), (6, 9.5, 1.1), (-2, 6.5, 0.9)]:
+        s.circle(gx + x, gy + y, r, TEAL)
+    for x, y, r in [(0.6, -11, 1.2), (-1, -19, 1.6), (0.8, -27, 1.1)]:      # rising up the neck
         s.circle(*place(x, y), r, TEAL)
-    for x, y, r in [(-1.5, top - 4.5, 1.7), (2, top - 5.5, 2.1), (0.5, top - 8.5, 1.5)]:      # and frothing out of the top
+    for x, y, r in [(-1.8, top - 5.4, 1.9), (2.2, top - 6.6, 2.3), (0.4, top - 10, 1.6)]:      # and frothing out of the top
         s.circle(*place(x, y), r, GREEN)
-    s.circle(*place(-3.5, top - 9.5), 1, TEAL)
-    s.circle(*place(5, top - 9), 0.8, TEAL)
-    # the rocket, nose up and to the left
-    rx, ry, lean = 80, 19, math.radians(-32)
+    s.circle(*place(-4, top - 10.5), 1, TEAL)
+    # the rocket: round nose, round body, round fins, nose up and to the left, close to the flask's froth
+    rx, ry, lean = 76, 21, math.radians(-30)
     rk = lambda x, y: (rx + x * math.cos(lean) - y * math.sin(lean), ry + x * math.sin(lean) + y * math.cos(lean))
-    side = [(0, -13), (1.6, -10.5), (3.2, -7), (4.2, -3), (4.4, 1), (3.9, 5), (3, 8)]
-    s.path([rk(x, y) for x, y in side] + [rk(-x, y) for x, y in side[::-1]], K)
-    s.path([rk(-3, 8), rk(3, 8)], K)
-    s.path([rk(-3.2, -7), rk(3.2, -7)], K)
-    s.circle(*rk(0, -2), 2.1, BLUE)
+    a1 = math.asin(8.5 / 11.5)      # the body is an egg (an ellipse 5.8 by 11.5 about y = -1), cut off flat at the tail
+    body = [(5.8 * math.cos(a), -1 + 11.5 * math.sin(a)) for a in [a1 + (math.pi - 2 * a1 + TAU - math.pi) * 0 + (-math.pi - 2 * a1) * i / 48 for i in range(49)]]
+    s.path([rk(x, y) for x, y in body], K, close=True)
+    s.path([rk(4.6 * math.cos(a), -5.6 - 1.4 * math.sin(a)) for a in [math.pi * i / 12 for i in range(13)]], K)      # the nose cone's seam, curved
+    s.circle(*rk(0, -1), 2.3, BLUE)
     for m in (-1, 1):
-        s.path([rk(m * 4.3, 2.5), rk(m * 7.6, 10.5), rk(m * 3.2, 7.5)], GREEN)
-    s.path([rk(-1.8, 8), rk(-1.2, 11), rk(0, 13.5), rk(1.2, 11), rk(1.8, 8)], GREEN)
-    p0, p1, p2 = rk(0, 17), (87, 52), (66, 73)      # the trail: three lines side by side, curving back toward the gear
-    mid = [((1 - t) ** 2 * p0[0] + 2 * t * (1 - t) * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * t * (1 - t) * p1[1] + t * t * p2[1]) for t in [i / 24 for i in range(25)]]
-    for off, a, b in [(-2.8, 3, 21), (0, 0, 24), (2.8, 2, 19)]:
-        line = []
-        for n in range(a, b + 1):
-            (x0, y0), (x1, y1) = mid[max(n - 1, 0)], mid[min(n + 1, 24)]
-            d = math.hypot(x1 - x0, y1 - y0)
-            line.append((mid[n][0] - (y1 - y0) / d * off, mid[n][1] + (x1 - x0) / d * off))
-        s.path(line, K)
+        fin = rounded([(5.5, 2), (9.6, 6.2), (9.2, 11.2), (5.6, 9.2), (3.7, 7.5)], 2.2, closed=False)
+        s.path([rk(m * x, y) for x, y in fin], GREEN)
+    s.path([rk(x, y) for x, y in rounded([(-2, 7.5), (-2.2, 10.5), (0, 14), (2.2, 10.5), (2, 7.5)], 1.6, closed=False)], GREEN)
+    # the exhaust: the path of a rocket that has been turning, so three arcs of one circle that leave the tail along the rocket's own line
+    tail, turn = rk(0, 15.5), 24
+    hx, hy = rk(0, -1)[0] - rk(0, 0)[0], rk(0, -1)[1] - rk(0, 0)[1]      # the way the nose points
+    cx, cy = tail[0] + turn * hy, tail[1] - turn * hx                      # the middle of the turn: to the left of the flight
+    a0 = math.atan2(tail[1] - cy, tail[0] - cx)
+    for off, da, db in [(-2.9, 0.14, 1.50), (0, 0, 1.70), (2.9, 0.10, 1.42)]:
+        s.path(arc(cx, cy, turn + off, a0 + da, a0 + db, 24), K)
 
 
 @demo("Maker Lab Kids", "4 colours")
