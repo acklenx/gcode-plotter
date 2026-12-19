@@ -642,3 +642,20 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 /* speed calibration: the step it is on, and the button to press when a motor stalls */
 .scstep { font-size: 1.25rem; font-weight: 600; margin: 10px 0; }
 .btn.big { min-height: 64px; min-width: 160px; font-size: 1.15rem; }
+
+/* speed calibration: the picture of what was found */
+.sccalbox { margin: 8px 0; }
+.sccal { width: 100%; height: auto; display: block; }
+.sccal text { font: 9px sans-serif; fill: currentColor; }
+.sccal .t { font-weight: 700; font-size: 10px; }
+.sccal .ax { font-weight: 700; font-size: 10px; }
+.sccal .in { fill: #06231a; font-weight: 600; }
+.sccal .n, .sccal .k { opacity: 0.85; }
+.sccal .bg { fill: currentColor; opacity: 0.12; }
+.sccal .ok { fill: #34d399; }
+.sccal .stall { fill: #f87171; }
+.sccal .kept { stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
+.sccal .z.free { fill: #34d399; }
+.sccal .z.tight { fill: #fbbf24; }
+.sccal .z.worst { fill: #f87171; }
+.sccal .zn { fill: #111827; font-weight: 600; }

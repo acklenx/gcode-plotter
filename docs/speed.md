@@ -46,8 +46,12 @@ together, because a diagonal move asks more of the supply than either axis alone
 - **Acceleration:** 70 % of the hardest step that did not stall, on the weaker axis.
 - **Drawing speed and start speed** are lowered if they were above what the new top speed allows.
 
-The result is shown under Settings, Speed, and the next run starts from it rather than from the
-beginning.
+The result is shown under Settings, Speed, as a sentence and as a picture, and the next run
+starts from it rather than from the beginning. In the picture each axis has a bar as long as the
+fastest step that did not stall, a red mark where it stalled, and a dashed line at what was saved,
+for top speed and for acceleration. If the rails were mapped there is a strip for each axis, zone
+by zone from home: green where nothing stalled, amber where it did, red for the worst zone, each
+with the speed it stalled at.
 
 When it finishes, the pen stands 3 mm clear of the stops at the home corner, and that place is
 home. If your home was somewhere else, set it again.

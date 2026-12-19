@@ -1490,6 +1490,19 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   const scHome = [sc1.st.homeDirX >= 0 ? sc1.st.areaW : 0, sc1.st.homeDirY >= 0 ? sc1.st.areaH : 0];
   check(Math.abs(sc1.pos[0] - scHome[0]) < 0.01 && Math.abs(sc1.pos[1] - scHome[1]) < 0.01, "speed calibration: it ends with the pen at home");
   check(/Last speed calibration/.test(sc1.note) && /X: top speed stalls at/.test(sc1.note), "speed calibration: the Speed card says what was found: " + sc1.note);
+  const chart = await page.evaluate(() => { const g = document.querySelector("#speedCalChart svg"); return g ? { ok: g.querySelectorAll("rect.ok").length, stall: g.querySelectorAll("rect.stall").length, kept: g.querySelectorAll("line.kept").length, zones: g.querySelectorAll("rect.z").length, label: g.getAttribute("aria-label") } : null; });
+  check(chart && chart.ok === 4 && chart.stall === 3 && chart.kept === 2 && chart.zones === 0 && /Last speed calibration/.test(chart.label), "speed calibration: the picture has a bar for each axis' speed and acceleration, a mark at each stall, and a line at what was saved: " + JSON.stringify(chart));
+  // a result with the rails mapped draws a strip of zones for each axis, the worst one marked
+  const zoned = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem("plotter.speedcal")); r.mapped = true;
+    r.axes[0].zones = [{ from: 3, to: 21.5, vStall: 11.6, upTo: 14.3 }, { from: 21.5, to: 40, vStall: null, upTo: 14.3 }, { from: 40, to: 58.5, vStall: 9.2, upTo: 14.3 }, { from: 58.5, to: 77, vStall: null, upTo: 14.3 }];
+    r.axes[1].zones = [{ from: 3, to: 40, vStall: null, upTo: 11.6 }, { from: 40, to: 77, vStall: null, upTo: 11.6 }];
+    localStorage.setItem("plotter.speedcal", JSON.stringify(r)); return r; });
+  await page.reload(); await page.waitForFunction(() => window.__S && window.__S.status && window.__S.settings);
+  await page.click("#tab-settings"); await page.evaluate(() => { const d = document.getElementById("set-speed"); d.open = true; d.scrollIntoView(); });
+  await page.waitForSelector("#speedCalChart svg");
+  const zc = await page.evaluate(() => { const g = document.querySelector("#speedCalChart svg"); return { z: g.querySelectorAll("rect.z").length, free: g.querySelectorAll("rect.z.free").length, tight: g.querySelectorAll("rect.z.tight").length, worst: g.querySelectorAll("rect.z.worst").length }; });
+  check(zc.z === 6 && zc.free === 4 && zc.tight === 1 && zc.worst === 1, "speed calibration: the rail map is drawn zone by zone, the worst zone marked: " + JSON.stringify(zc));
+  await page.screenshot({ path: path.join(shots, "speedcal-chart.png") });
   // giving up puts the speeds back
   await page.click("#speedCalBtn");
   check(/Last speed calibration/.test(await page.textContent("#dlgBody")), "speed calibration: the next run shows what the last one found");

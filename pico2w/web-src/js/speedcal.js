@@ -146,6 +146,52 @@ export function speedCalSummary(r = speedCalResult()) {
     (r.mapped ? (tight.length ? ` Tight places, from home: ${tight.join("; ")}.` : " Rails mapped: no tight place found.") : "");
 }
 
+// The same as a picture. For each axis: a bar as long as the fastest step that did not stall, a red mark where it stalled (if it did),
+// and a line at what was saved. The same for acceleration. If the rails were mapped, a strip for each axis, zone by zone: green where
+// nothing stalled, amber to red where it did, with the speed it stalled at. Colours and type come from app.css (.sccal).
+export function speedCalChart(r = speedCalResult()) {
+  if (!r) return "";
+  const W = 360, x0 = 22, x1 = W - 8, out = [], esc = t => String(t).replace(/[<&]/g, "");
+  let y = 0;
+  const bars = (title, unit, ok, stall, kept, fmt) => {
+    const top = Math.max(...[0, 1].map(a => r.axes[a][stall] || r.axes[a][ok] || 0), kept || 0) * 1.12 || 1, X = v => x0 + (x1 - x0) * v / top;
+    out.push(`<text class="t" x="0" y="${y + 10}">${esc(title)}</text>`);
+    y += 15;
+    for (const a of [0, 1]) {
+      const A = r.axes[a], v = A[ok] || 0, s = A[stall];
+      out.push(`<text class="ax" x="0" y="${y + 10}">${L[a]}</text><rect class="bg" x="${x0}" y="${y}" width="${x1 - x0}" height="13" rx="2"/><rect class="ok" x="${x0}" y="${y}" width="${(X(v) - x0).toFixed(1)}" height="13" rx="2"/>`);
+      if (s) out.push(`<rect class="stall" x="${(X(s) - 1.5).toFixed(1)}" y="${y - 2}" width="3" height="17"/><text class="n" x="${(X(s) + (X(s) > x1 - 60 ? -4 : 4)).toFixed(1)}" y="${y + 10}"${X(s) > x1 - 60 ? ' text-anchor="end"' : ""}>${esc("stalled " + fmt(s))}</text>`);
+      out.push(`<text class="in" x="${x0 + 4}" y="${y + 10}">${esc((s ? "" : "no stall up to ") + fmt(v))}</text>`);
+      y += 18;
+    }
+    if (kept) { out.push(`<line class="kept" x1="${X(kept).toFixed(1)}" y1="${y - 38}" x2="${X(kept).toFixed(1)}" y2="${y - 2}"/><text class="k" x="${X(kept).toFixed(1)}" y="${y + 8}" text-anchor="middle">${esc("saved " + fmt(kept) + " " + unit)}</text>`); y += 12; }
+    y += 8;
+  };
+  bars("Top speed", "mm/s", "vOk", "vStall", r.maxSpeed, v => String(r1(v)));
+  bars("Acceleration", "mm/s²", "aOk", "aStall", r.accel, v => String(Math.round(v)));
+  if (r.mapped) {
+    out.push(`<text class="t" x="0" y="${y + 10}">Rails, from home</text>`);
+    y += 15;
+    const longest = Math.max(1, ...[0, 1].map(a => { const zs = r.axes[a].zones || []; return zs.length ? zs[zs.length - 1].to : 0; }));      // both strips to one scale
+    for (const a of [0, 1]) {
+      const zs = r.axes[a].zones || [];
+      if (!zs.length) continue;
+      const far = zs[zs.length - 1].to, X = d => x0 + (x1 - x0) * d / longest, worst = Math.min(...zs.map(z => z.vStall || Infinity));
+      out.push(`<text class="ax" x="0" y="${y + 12}">${L[a]}</text>`);
+      for (const z of zs) {
+        const k = !z.vStall ? "free" : z.vStall === worst ? "worst" : "tight";
+        out.push(`<rect class="z ${k}" x="${X(z.from).toFixed(1)}" y="${y}" width="${(X(z.to) - X(z.from) - 1).toFixed(1)}" height="18" rx="2"/>` +
+          `<text class="zn" x="${((X(z.from) + X(z.to)) / 2).toFixed(1)}" y="${y + 13}" text-anchor="middle">${z.vStall ? r1(z.vStall) : "ok"}</text>`);
+      }
+      out.push(`<text class="n" x="${x0}" y="${y + 29}">0</text><text class="n" x="${X(far).toFixed(1)}" y="${y + 29}" text-anchor="end">${Math.round(far)} mm</text>`);
+      y += 36;
+    }
+    out.push(`<text class="n" x="0" y="${y + 6}">Each zone: the speed it stalled at, in mm/s, or ok. Red is the worst.</text>`);
+    y += 12;
+  }
+  return `<svg class="sccal" viewBox="0 -2 ${W} ${y + 4}" role="img" aria-label="${esc(speedCalSummary(r))}">${out.join("")}</svg>`;
+}
+
 export async function speedCal() {
   const st0 = S.settings;
   if (!S.online || !S.status || S.status.state !== "idle" || jobActive()) return toast("Wait until the plotter is idle.", "err");
@@ -225,7 +271,9 @@ export async function speedCal() {
     saved = true;
     prefs.set("speedcal", res);
     await loadSettings();
-    await dialog({title: "Speed calibration saved", body: [h("p", {text: speedCalSummary(res)}),
+    const pic = h("div", {class: "sccalbox"});
+    pic.innerHTML = speedCalChart(res);
+    await dialog({title: "Speed calibration saved", body: [pic, h("p", {text: speedCalSummary(res)}),
       h("p", {text: "Home is now where the pen stands: 3 mm clear of the stops at the home corner. If your home was somewhere else, set it again."})],
       buttons: [{label: "Done", value: true, kind: "primary"}]});
   } catch (e) {
