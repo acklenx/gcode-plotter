@@ -50,7 +50,7 @@ const GROUPS = [
     ["ssid", "Join this network", "text", {maxlength: 32, autocomplete: "off"}],
     ["pass", "Its password", "password", {maxlength: 64, autocomplete: "new-password"}],
     ["ipLast", "Ask for the address ending in", "", {min: 0, max: 254, step: 1}],
-    ["apPass", "Password for the plotter's own network", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "unchanged"}]],
+    ["apPass", "Password for the plotter's own network (it has none unless you set one; type none to remove it)", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "leave as it is"}]],
     extra: "wifi"},
 ];
 // a plotter's name as its network host name: "Brave Otter" is penplotter-brave-otter (the firmware does the same)
@@ -112,7 +112,7 @@ function fill() {
   const net = st.net || {};
   const n = $("wifiNote");
   if (n) n.textContent = conn.mode === "demo" ? "Demo mode: there is no plotter to configure."
-    : net.ap ? `The plotter is running its own network "${net.ssid}" at ${net.ip}. Enter your Wi-Fi name and password, save, then restart it. Each time it is switched on it runs its own network for 20 seconds first: join it then and it stays that way, so you can always get in. If nobody joins, it moves to your Wi-Fi and asks for the address ending in the number above (200 gives something like 192.168.1.200; 0 lets the router choose), taking it only if nothing else answers there. It moves to your Wi-Fi (so put your phone back on your own Wi-Fi before restarting, or it may rejoin the plotter and hold it here); if that fails it comes back as its own network.`
+    : net.ap ? `The plotter is running its own network "${net.ssid}" at ${net.ip}, ${st.apOpen === false ? "with the password you set" : "with no password: anyone near it can join"}. Enter your Wi-Fi name and password, save, then restart it. Each time it is switched on it runs its own network for 20 seconds first: join it then and it stays that way, so you can always get in. If nobody joins, it moves to your Wi-Fi and asks for the address ending in the number above (200 gives something like 192.168.1.200; 0 lets the router choose), taking it only if nothing else answers there. It moves to your Wi-Fi (so put your phone back on your own Wi-Fi before restarting, or it may rejoin the plotter and hold it here); if that fails it comes back as its own network.`
     : `Connected to "${net.ssid}" at ${net.ip} (also http://${hostOf(S.settings.name)}.local). Clear the network name and save to go back to its own network.`;
   $("aboutNote").textContent = `Firmware ${st.version || "?"} · connected by ${conn.label || "-"}` + (net.ip ? ` · ${net.ip}` : "");
 }

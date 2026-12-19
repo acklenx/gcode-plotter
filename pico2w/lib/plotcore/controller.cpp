@@ -507,6 +507,7 @@ std::string Controller::settingsJson() {
     }
   }
   j += ",\"id\":" + jstr(hal.machineId().c_str()) + ",\"cfg\":" + std::to_string(cfgMark());
+  j += std::string(",\"apOpen\":") + (apPassword(cfg.apPass).empty() ? "true" : "false");      // whether its own network has a password (the password itself is never sent)
   j += ",\"version\":\"" PLOTTER_VERSION "\",\"net\":" + hal.netJson() + "}";
   return j;
 }
@@ -534,6 +535,7 @@ std::string Controller::applySettingsText(const std::string &body, bool &netChan
       char *dst = base + f.off;
       if (f.type == F_STR || f.type == F_SECRET) {
         if (val.size() >= f.len) { bad += key + " "; break; }
+        if (key == "apPass" && val == "none") val = "";      // "none" takes the password off the plotter's own network (an empty box on the page means "leave it")
         if (key == "apPass" && !val.empty() && val.size() < 8) { bad += key + " "; break; }
         if (strcmp(dst, val.c_str()) != 0 && key != "name") netChanged = true;
         memset(dst, 0, f.len);

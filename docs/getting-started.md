@@ -18,9 +18,9 @@ five minutes. If yours is not built yet, or its Pico is blank, start with
 Open the Wi-Fi settings on your phone **first**, because this step is timed.
 
 1. Plug the plotter in.
-2. Within 15 seconds, join the Wi-Fi network whose name begins with **PenPlotter**, password
-   **penplotter**. The two words after PenPlotter (as in *PenPlotter Brave Otter*) are that
-   plotter's own name.
+2. Within 15 seconds, join the Wi-Fi network whose name begins with **PenPlotter**. It has no
+   password. The two words after PenPlotter (as in *PenPlotter Brave Otter*) are that plotter's
+   own name.
 
 The phone will warn that this network has no internet, and may ask whether to stay. That is
 right: **stay connected**.
@@ -95,6 +95,8 @@ plotter's chip, so it is the same every time; change it under Settings, Wi-Fi if
 
 - **Which one am I on?** The name is at the top of the page, beside *Pen Plotter*. Press it to
   see the others.
+- **No password:** a plotter's own network is open, so there is nothing to type in the 15
+  seconds. Anyone near it can join. Set a password under Settings, Wi-Fi if you want one.
 - **On their own networks:** each plotter's network carries its name (*PenPlotter Brave Otter*),
   and each is at `http://192.168.4.1` on its own network.
 - **On your Wi-Fi:** the first takes the address ending in `.200`, the next `.201`, and so on.

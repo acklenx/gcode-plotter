@@ -32,7 +32,7 @@ void settingsDefaults(Settings &s) {
   s.hardLimits = 1;
   s.idleReleaseS = 5;
   strcpy(s.name, "Pen Plotter");
-  strcpy(s.apPass, "penplotter");
+  s.apPass[0] = 0;                     // the plotter's own network has no password unless one is chosen
   s.ipLast = 200;
 }
 

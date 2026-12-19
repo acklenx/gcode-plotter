@@ -187,7 +187,9 @@ static void startAp() {
   const Settings &c = ctl.cfg;
   WiFi.mode(WIFI_AP);
   apSsid = apName(c.name);
-  WiFi.softAP(apSsid.c_str(), strlen(c.apPass) >= 8 ? c.apPass : "penplotter");      // "PenPlotter Brave Otter": each plotter's network carries its name
+  std::string pw = apPassword(c.apPass);
+  if (pw.empty()) WiFi.softAP(apSsid.c_str());      // open: nothing to type
+  else WiFi.softAP(apSsid.c_str(), pw.c_str());      // "PenPlotter Brave Otter": each plotter's network carries its name
   apMode = true;
 }
 

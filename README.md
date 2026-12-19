@@ -83,7 +83,7 @@ charger or power bank, a phone, a pen and a sheet of paper. Nothing to install, 
 | | |
 |---|---|
 | Network | The one whose name begins with **PenPlotter**, such as **PenPlotter Brave Otter**. The two words after it are that plotter's own name |
-| Password | **penplotter** |
+| Password | None. (You can set one under Settings, Wi-Fi) |
 
 The phone will say this network has no internet, and may ask whether to stay. **Stay connected.**
 
@@ -444,7 +444,14 @@ attacks. Dropped SVG files are stripped of scripts and event handlers and render
 isolation. The Wi-Fi password is write-only.
 
 The plotter serves plain HTTP: browsers will not treat a local device as secure without
-a certificate they trust. Change the default network password under Settings, Wi-Fi.
+a certificate they trust.
+
+The plotter's own Wi-Fi network has no password, so that it can be joined in the few seconds it
+waits after power-on. Anyone within range can join it and use the plotter, and change its
+settings, while it is on that network. If that matters where you use it, set a password under
+Settings, Wi-Fi (8 characters or more; type `none` there to remove it again). Your home Wi-Fi's
+password cannot be read back from the plotter. One request, `GET /api/who`, answers any page on
+the network with the plotter's name and id and nothing else; it is how plotters are found.
 
 ## Troubleshooting
 

@@ -37,6 +37,14 @@ inline std::string hostSlug(const std::string &name) {
   while (!s.empty() && s.back() == '-') s.pop_back();
   return s;
 }
+// The password of the plotter's own network, or "" for none. It has none unless one was chosen (the owner, 2026-12-19: with 15 seconds to join,
+// a password to type is what stops people). "penplotter" was the password every plotter had until then: it counts as none, so plotters that
+// are already set up open as well. A chosen one must be 8 characters or more (the rule for Wi-Fi passwords).
+static const char OLD_AP_PASS[] = "penplotter";
+inline std::string apPassword(const char *set) {
+  std::string p = set ? set : "";
+  return p.size() < 8 || p == OLD_AP_PASS ? "" : p;
+}
 // The name of the Wi-Fi network the plotter puts up: "PenPlotter Brave Otter". Always begins with PenPlotter, so it can be found in a list.
 inline std::string apName(const std::string &name) {
   std::string low;

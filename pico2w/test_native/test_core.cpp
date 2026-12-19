@@ -874,7 +874,13 @@ static void testHttpSecurity() {
   CHECK(!contains(r.http("GET", "/api/settings").body, "hunter2"));
   CHECK(r.hal.haveSaved && !strcmp(r.hal.saved.pass, "hunter2hunter2"));
   r.run();
-  CHECK(r.http("POST", "/api/settings", "apPass=short").code == 200 && !strcmp(r.ctl.cfg.apPass, "penplotter"));
+  CHECK(r.ctl.cfg.apPass[0] == 0 && contains(r.http("GET", "/api/settings").body, "\"apOpen\":true"));       // the plotter's own network has no password to begin with
+  CHECK(r.http("POST", "/api/settings", "apPass=short").code == 200 && r.ctl.cfg.apPass[0] == 0);                // too short for Wi-Fi: refused
+  r.run();
+  CHECK(contains(r.http("POST", "/api/settings", "apPass=longenough1").body, "\"apOpen\":false") && !strcmp(r.ctl.cfg.apPass, "longenough1") && !contains(r.http("GET", "/api/settings").body, "longenough1"));
+  r.run();
+  CHECK(contains(r.http("POST", "/api/settings", "apPass=none").body, "\"apOpen\":true") && r.ctl.cfg.apPass[0] == 0);      // "none" takes it off again
+  CHECK(apPassword("penplotter").empty() && apPassword("") .empty() && apPassword("abcdefgh") == "abcdefgh");    // the password they all had counts as none
   r.run();
   CHECK(r.http("POST", "/api/settings/reset").code == 200 && near(r.ctl.cfg.areaW, 80, 1e-6) && !strcmp(r.ctl.cfg.ssid, "HomeNet"));
 }
