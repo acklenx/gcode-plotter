@@ -26,6 +26,9 @@ Contents: [what you need](#what-you-need) · [before you start](#before-you-star
 
 ![The printed parts, with how many of each](img/assembly/parts-printed.jpg)
 
+The colours are the ones in the picture of the finished machine and in the steps. They only tell
+the parts apart: print in any colour you like.
+
 | Count | Part | Notes |
 |---|---|---|
 | 1 | Frame | Has "Maker Lab Kids" on the front bar; the letters can print in a second colour |
@@ -133,7 +136,10 @@ screw, or stop turning when it gets tight: an M3 x 10 touches the frame there.
 
 ## The build
 
-Light blue is what is already built. Orange is what the step adds. Red is that step's screws.
+Each printed part has one colour, the same on the finished machine at the top, in the parts list
+and in the step that fits it. Light blue is a printed part that is already built. Red is that
+step's screws; a screw from an earlier step is blue-grey. Where a screw cannot be seen from the
+front, a small second picture in the corner shows it.
 
 ### 1. Rack strip and pen carriage onto the X rail
 
