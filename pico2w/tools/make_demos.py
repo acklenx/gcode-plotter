@@ -128,14 +128,15 @@ def rounded(pts, r, closed=True, n=5):
 def mlk_logo(s):
     # A simplified line drawing of the Maker Lab Kids mark: a gear, a tilted flask in front of it, and a rocket turning away.
     gx, gy, tilt = 38, 61, math.radians(34)
-    place = lambda x, y: (gx + x * math.cos(tilt) - y * math.sin(tilt), gy + x * math.sin(tilt) + y * math.cos(tilt))      # the flask's own frame: neck up (-y)
-    A, B, w, top = 16.2, 12.6, 4, -34      # the bulb is not a ball: wider (A, across the neck) than it is deep (B, along it), as in the logo
+    lift = -1.8      # the bulb is deeper below its widest line than above it: the flask sits this much up its own line, to stay in the middle of the ring
+    place = lambda x, y: (gx + x * math.cos(tilt) - (y + lift) * math.sin(tilt), gy + x * math.sin(tilt) + (y + lift) * math.cos(tilt))      # the flask's own frame: neck up (-y)
+    A, B, w, top = 16.2, 12.6, 4, -34      # the bulb's upper half is flattened (B deep) where the shoulders come in; its lower half is a true half circle, radius A
     f0, yn = math.radians(52), -19            # where each shoulder meets the bulb (from the neck's line), and where the neck's straight part ends
     ex, ey, tx, ty = A * math.sin(f0), -B * math.cos(f0), A * math.cos(f0), B * math.sin(f0)
     tl = math.hypot(tx, ty)
     cub = lambda p0, p1, p2, p3: [tuple((1 - t) ** 3 * p0[k] + 3 * t * (1 - t) ** 2 * p1[k] + 3 * t * t * (1 - t) * p2[k] + t ** 3 * p3[k] for k in (0, 1)) for t in [i / 14 for i in range(15)]]
     shoulder = cub((w, yn), (w, yn + 5), (ex - tx / tl * 5.5, ey - ty / tl * 5.5), (ex, ey))      # right side: the neck curving out into the bulb
-    right = [(w, top)] + shoulder + [(A * math.sin(a), -B * math.cos(a)) for a in [f0 + (math.pi - f0) * i / 30 for i in range(1, 31)]]
+    right = [(w, top)] + shoulder + [(A * math.sin(a), -(B if a < math.pi / 2 else A) * math.cos(a)) for a in [f0 + (math.pi - f0) * i / 36 for i in range(1, 37)]]
     flask = [(-x, y) for x, y in right] + right[-2::-1]
     lip = rounded([(-w - 1.6, top - 2.6), (w + 1.6, top - 2.6), (w + 1.6, top), (-w - 1.6, top)], 1.1)
     F, L = [place(*q) for q in flask], [place(*q) for q in lip]
@@ -222,6 +223,9 @@ def ega(s):
     # (ega_rings.json beside this file: closed outlines in this drawing's own 100 x 100 units). The continents and the lines of latitude are kept.
     for ring in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ega_rings.json"))):
         s.path(ring, K, close=True)
+    # The globe's own edge where the stencil leaves it out: the white of north-west Canada runs off the rim there. The circle is the one
+    # that fits the rest of the traced rim (middle 48.19, 64.29, radius 20.95); the gap in it is from 229.5 to 245.5 degrees.
+    s.path(arc(48.19, 64.29, 20.95, math.radians(229.5), math.radians(245.5), 10), K)
 
 
 @demo("Smiley", "2 colours")
