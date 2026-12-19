@@ -1412,6 +1412,47 @@ check(h1.hid === 0 && h1.strokes === h0.strokes && h1.faded === 0, "Show all sho
 await page.mouse.click(5, 5); await page.waitForTimeout(100);
 check(!(await hv()).menu, "a press anywhere else closes the menu");
 
+// ----- backlash: a drawn test, read back, in rounds -----
+{
+  await page.evaluate(() => window.__clear());
+  await page.click("#tab-settings");
+  await page.evaluate(() => { const d = document.getElementById("set-calib"); d.open = true; d.scrollIntoView(); });
+  check(await page.locator("#set-calib input").count() >= 4 && await page.locator("#backlashBtn").count() === 1, "backlash: the two numbers and Measure backlash are under Calibration");
+  await until(page, () => window.__S.status && window.__S.status.state === "idle");
+  await page.click("#backlashBtn");
+  await page.waitForSelector('#dlg[open] button:has-text("Draw round 1")');
+  await page.click('#dlgBtns button:has-text("Draw round 1")');
+  await page.waitForSelector("#dlg[open] #blX", { timeout: 120000 });
+  const r1 = await page.evaluate(() => ({ st: { ...window.__S.settings }, done: window.__S.status.job.done, pic: document.querySelectorAll("#dlgBody .blpic svg text").length, opts: document.querySelectorAll("#blX option").length }));
+  check(r1.st.backlashX === 0 && r1.st.backlashY === 0, "backlash: round 1 is drawn with no compensation");
+  check(r1.done > 200 && r1.pic === 11 && r1.opts === 11, `backlash: round 1 drew its ${r1.done} lines, then shows eleven numbered pairs to choose from`);
+  await page.selectOption("#blX", "3"); await page.selectOption("#blY", "2");
+  await page.click('#dlgBtns button:has-text("Use these")');
+  await page.waitForSelector('#dlg[open] button:has-text("Draw round 2")');
+  let bs = await page.evaluate(() => ({ ...window.__S.settings }));
+  check(Math.abs(bs.backlashX - 0.3) < 1e-6 && Math.abs(bs.backlashY - 0.2) < 1e-6, `backlash: pair 3 on X and pair 2 on Y set 0.30 and 0.20 mm (${bs.backlashX}, ${bs.backlashY})`);
+  await page.click('#dlgBtns button:has-text("Draw round 2")');
+  await page.waitForSelector("#dlg[open] #blX", { timeout: 120000 });
+  check(await page.inputValue("#blX") === "5", "backlash: round 2 starts on the middle pair");
+  await page.selectOption("#blX", "6"); await page.selectOption("#blY", "4");
+  await page.click('#dlgBtns button:has-text("Use these")');
+  await page.waitForSelector('#dlg[open] button:has-text("Finish")');
+  bs = await page.evaluate(() => ({ ...window.__S.settings }));
+  check(Math.abs(bs.backlashX - 0.34) < 1e-6 && Math.abs(bs.backlashY - 0.16) < 1e-6, `backlash: round 2 moves them by one fine step each way, to 0.34 and 0.16 mm (${bs.backlashX}, ${bs.backlashY})`);
+  await page.click('#dlgBtns button:has-text("Finish")');
+  await until(page, () => !document.getElementById("dlg").open);
+  const saved = await (await fetch(base + "/api/settings")).json();
+  check(Math.abs(saved.backlashX - 0.34) < 1e-6 && Math.abs(saved.backlashY - 0.16) < 1e-6, "backlash: the plotter has them saved");
+  // giving up puts back what was there
+  await until(page, () => window.__S.status && window.__S.status.state === "idle");
+  await page.click("#backlashBtn"); await page.click('#dlgBtns button:has-text("Draw round 1")');
+  await page.waitForSelector("#dlg[open] #blX", { timeout: 120000 });
+  await page.click('#dlgBtns button:has-text("Give up")');
+  await until(page, () => Math.abs(window.__S.settings.backlashX - 0.34) < 1e-6);
+  check(true, "backlash: Give up restores the earlier numbers");
+  await page.evaluate(async () => { await fetch("/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: "backlashX=0\nbacklashY=0" }); });
+}
+
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `${fails} of ${count} FAILED` : `all ${count} app checks passed`);

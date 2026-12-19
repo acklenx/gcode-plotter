@@ -2,6 +2,7 @@
 import {$, h, icon, toast, on, emit, download, confirmBox} from "./util.js";
 import {S, loadSettings, send, moving} from "./app.js";
 import {api, conn} from "./api.js";
+import {backlashWizard} from "./backlash.js";
 import {homeXY} from "./geom.js";
 
 const CORNERS = {bl: [-1, -1], tl: [-1, 1], br: [1, -1], tr: [1, 1]};
@@ -31,7 +32,9 @@ const GROUPS = [
     ["stepsPerMmY", "Steps per mm, Y", "", {min: 1, max: 4000, step: 0.01}],
     ["invertX", "Reverse X direction", "bool"],
     ["invertY", "Reverse Y direction", "bool"],
-    ["reverseY2", "Reverse the left Y motor only", "bool"]],
+    ["reverseY2", "Reverse the left Y motor only", "bool"],
+    ["backlashX", "Backlash, X", "mm", {min: 0, max: 3, step: 0.01}],
+    ["backlashY", "Backlash, Y", "mm", {min: 0, max: 3, step: 0.01}]],
     extra: "calc"},
   {id: "switches", title: "Limit switches", note: "Wire one switch per axis between the pin and ground: X on GP2, Y on GP3. Fit them at the home corner chosen under Drawing area.", fields: [
     ["endstops", "Limit switches fitted", "bool"],
@@ -183,6 +186,8 @@ export function initSettings({connectUsb}) {
         if (y > 0) inputs.stepsPerMmY.value = (S.settings.stepsPerMmY * a / y).toFixed(2);
         toast(x > 0 || y > 0 ? "New values filled in. Press Save." : "Enter what you measured first.");
       }}, "Work out steps per mm"));
+      body.append(h("p", {class: "note wide", text: "Backlash is the slack taken up when an axis turns round. Measure backlash draws a test, asks which lines meet, and sets the two numbers for you."}));
+      extras.push(h("button", {type: "button", class: "btn small ghost", id: "backlashBtn", onclick: () => backlashWizard()}, "Measure backlash"));
     }
     if (g.extra === "switchState") extras.push(h("span", {class: "hint", id: "switchLive"}), h("button", {type: "button", class: "btn small ghost", onclick: () => send("G28")}, "Test: find home"));
     if (g.extra === "wifi") {

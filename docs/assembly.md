@@ -1,6 +1,6 @@
 # Building the plotter (version 5.46)
 
-[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 ![The finished plotter](img/assembly/step-13.jpg)
 

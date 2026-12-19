@@ -1,6 +1,6 @@
 # Layers, arranging and undo
 
-[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 A drawing is a stack of layers, drawn first to last. Every sketch, piece of text, pattern, photo
 tracing and uploaded file is a layer with a thumbnail beside the paper.

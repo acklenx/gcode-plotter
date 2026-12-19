@@ -81,6 +81,7 @@ const Field FIELDS[] = {
     FLD(homeSpeed, F_FLOAT, 0.5f, 20),   FLD(homeBackoff, F_FLOAT, 0, 20),
     FLD(softLimits, F_U8, 0, 1),         FLD(hardLimits, F_U8, 0, 1),
     FLD(idleReleaseS, F_U16, 0, 3600),   FLD(ipLast, F_U8, 0, 254),
+    FLD(backlashX, F_FLOAT, 0, BACKLASH_MAX), FLD(backlashY, F_FLOAT, 0, BACKLASH_MAX),
     FLD(name, F_STR, 0, 0),              FLD(ssid, F_STR, 0, 0),
     FLD(pass, F_SECRET, 0, 0),           FLD(apPass, F_SECRET, 0, 0),
 };

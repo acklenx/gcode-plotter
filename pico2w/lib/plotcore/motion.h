@@ -23,6 +23,9 @@ class Motion {
   int limitDir[2] = {-1, -1};
   bool endstopNC = false;
   int limitTripped = -1;                // axis that tripped, or -1
+  // Backlash: the slack in each axis' drive, in steps. When an axis sets off the other way from its last move, the motor first turns this many
+  // steps that are not counted in pos: they only take the slack up. Nothing is done before an axis' first move (which way the slack lies is not known).
+  long backlash[2] = {0, 0};
 
   bool endstopTriggered(int axis) { return hal_.endstopClosed(axis) != endstopNC; }
 
@@ -63,6 +66,8 @@ class Motion {
   bool pathTo(long x, long y) {
     long d[2] = {x - pos[0], y - pos[1]};
     if (d[0] == 0 && d[1] == 0) return true;
+    for (int a = 0; a < 2; a++)
+      if (d[a] && !turnTo(a, d[a] > 0 ? 1 : -1)) return false;
     int major = labs(d[0]) >= labs(d[1]) ? 0 : 1;
     int minor = 1 - major;
     long n = labs(d[major]), m = labs(d[minor]);
@@ -160,6 +165,7 @@ class Motion {
     for (long k = 0; k < maxSteps; k++) {
       if (stopped()) return -1;
       if (endstopTriggered(axis) == until) return k;
+      lastDir_[axis] = dir;                   // homing takes no slack up, but it does leave the slack on a known side
       stepAxis(axis, dir);
       if (v < speed) v += accel / v;          // gentle ramp
       if (v > speed) v = speed;
@@ -174,6 +180,7 @@ class Motion {
     next_ = hal_.micros();
     frac_ = 0.0f;
     if (speed > startSpeed) speed = startSpeed;
+    lastDir_[axis] = dir;
     for (long k = 0; k < n; k++) {
       if (stopped()) return false;
       stepAxis(axis, dir);
@@ -191,6 +198,7 @@ class Motion {
  private:
   Hal &hal_;
   int phase_[2] = {0, 0};
+  int lastDir_[2] = {0, 0};             // which way each axis last moved (0 = not yet)
 public:
   // which of the eight half-steps each motor is on, and the coil pattern that goes with it (0 when resting)
   int phase(int axis) const { return phase_[axis] & 7; }
@@ -204,6 +212,22 @@ private:
     static const uint8_t SEQ[8] = {0x1, 0x3, 0x2, 0x6, 0x4, 0xC, 0x8, 0x9};
     hal_.coils(axis, SEQ[phase_[axis] & 7]);
     if (axis == 1) hal_.coils(2, SEQ[(y2Sign * phase_[1]) & 7]);      // both Y motors always step together
+  }
+
+  // The axis is about to move in dir. If that is a turn-round, take the slack up first: steps the position does not count. False if stopped.
+  bool turnTo(int axis, int dir) {
+    int was = lastDir_[axis];
+    lastDir_[axis] = dir;
+    if (!was || was == dir || backlash[axis] <= 0) return true;
+    float v = startSpeed > 20.0f ? startSpeed : 20.0f;      // from rest and back to rest: the speed that needs no ramp
+    for (long k = 0; k < backlash[axis]; k++) {
+      if (stopped()) return false;
+      phase_[axis] += dir * dirSign[axis];
+      write(axis);
+      waitUs((uint32_t)(1e6f / v));
+    }
+    next_ = hal_.micros();      // the path's own clock starts again from here
+    return true;
   }
 
   void stepAxis(int axis, int dir) {

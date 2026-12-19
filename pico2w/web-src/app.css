@@ -630,3 +630,11 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
   .printarea .pfoot{margin-top:8pt;font-size:8.5pt;color:#333}
   @page{margin:12mm}
 }
+
+/* backlash test: the numbered picture and the two choices in its dialog */
+.blpic { color: var(--text, inherit); margin: 8px 0; }
+.blpic svg { width: 100%; height: auto; max-height: 120px; }
+.blpic svg line { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.blpic svg text { font: 11px sans-serif; fill: currentColor; }
+.blpick { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.blpick select { min-height: 40px; }

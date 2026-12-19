@@ -1,6 +1,6 @@
 # Troubleshooting
 
-[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
+[Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
 ## Connecting
 
@@ -39,6 +39,7 @@
 | Everything is too big or too small | Steps per mm. Draw the 50 mm calibration square (Draw, Calibration), measure it, and use the calculator in Settings |
 | Circles come out as ovals | Steps per mm differs between X and Y: calibrate each |
 | Lines wobble or corners are rounded | Slow down (Settings, Speed), and check the belts or racks for slack |
+| Circles do not close, or the two halves of a shape do not meet | Backlash: the slack when an axis turns round. Run **Measure backlash** under Settings, Calibration: see [Backlash](backlash.md) |
 | The pen drags between strokes | Raise the pen-up angle on Move and *Save as pen up* |
 | The pen does not mark, or presses too hard | Adjust the pen-down angle and *Save as pen down*. Each pen colour can have its own angle on Upload |
 | Raising the top speed changes nothing | The pen never gets that fast before it has to brake. Raise the acceleration too; **Settings, Speed** says what speed is reached |

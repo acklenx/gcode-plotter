@@ -59,12 +59,17 @@ struct Settings {
   char ssid[33], pass[65];
   char apPass[33];
   uint8_t ipLast;                     // on the saved Wi-Fi, ask for the address ending in this number (0 = whatever the router gives)
+  // backlash (version 5): the slack in each axis' drive, in mm. When an axis turns round, the motor takes this up before the pen is counted as moving.
+  float backlashX, backlashY;
 };
 
 static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
 static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
 static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
-static const uint16_t SETTINGS_VERSION = 4;
+static const uint16_t SETTINGS_VERSION = 5;
+static const uint16_t SETTINGS_SIZE_V4 = 232;         // the size of versions 3 and 4, which had no backlash
+#define BACKLASH_MAX 3.0f
+static_assert(offsetof(Settings, backlashX) == SETTINGS_SIZE_V4, "what versions 3 and 4 saved must stay where it was");
 
 #ifndef DEFAULT_INVERT_X
 #define DEFAULT_INVERT_X 0

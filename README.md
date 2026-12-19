@@ -48,6 +48,7 @@ The guide has the same material as step-by-step pages:
 [the screens](docs/screens.md) ·
 [layers and arranging](docs/layers.md) ·
 [G-code reference](docs/gcode.md) ·
+[backlash](docs/backlash.md) ·
 [troubleshooting](docs/troubleshooting.md) ·
 [development](docs/development.md).
 

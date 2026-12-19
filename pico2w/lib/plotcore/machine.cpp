@@ -37,16 +37,24 @@ void settingsDefaults(Settings &s) {
 }
 
 // Version 3 had no ipLast; it sits in what was the unused last byte, so the size did not change.
+// Version 4 had no backlash: the two values are added after everything else, and start at none.
 void settingsUpgrade(Settings &s) {
-  if (s.magic == SETTINGS_MAGIC && s.version == 3 && s.size == sizeof(Settings)) {
+  if (s.magic != SETTINGS_MAGIC || s.size != SETTINGS_SIZE_V4) return;
+  if (s.version == 3) {
     s.ipLast = 200;
+    s.version = 4;
+  }
+  if (s.version == 4) {
+    s.backlashX = s.backlashY = 0;
+    s.size = sizeof(Settings);
     s.version = SETTINGS_VERSION;
   }
 }
 
 bool settingsValid(const Settings &s) {
   return s.magic == SETTINGS_MAGIC && s.version == SETTINGS_VERSION && s.size == sizeof(Settings) &&
-         s.stepsPerMmX >= 1 && s.stepsPerMmY >= 1 && s.maxSpeed > 0;
+         s.stepsPerMmX >= 1 && s.stepsPerMmY >= 1 && s.maxSpeed > 0 &&
+         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX;
 }
 
 // ---------- helpers ----------
@@ -96,6 +104,8 @@ void Machine::applySettings() {
   motion.dirSign[0] = cfg.invertX ? -1 : 1;
   motion.dirSign[1] = cfg.invertY ? -1 : 1;
   motion.y2Sign = cfg.reverseY2 ? 1 : -1;
+  motion.backlash[0] = lroundf(cfg.backlashX * cfg.stepsPerMmX);
+  motion.backlash[1] = lroundf(cfg.backlashY * cfg.stepsPerMmY);
   motion.endstopNC = cfg.endstopNC;
   motion.limitEnabled = cfg.endstops && cfg.hardLimits;
   motion.limitDir[0] = cfg.homeDirX >= 0 ? 1 : -1;

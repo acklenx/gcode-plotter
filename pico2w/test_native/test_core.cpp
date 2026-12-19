@@ -226,6 +226,32 @@ static void testMotion() {
   }
 }
 
+static void testBacklash() {
+  // The slack in a drive: when an axis turns round, the motor turns that much further than the pen is counted as moving.
+  Rig r;                                   // 100 steps per mm
+  r.http("POST", "/api/settings", "backlashX=0.2\nbacklashY=0.3\n");
+  CHECK(near(r.ctl.cfg.backlashX, 0.2, 1e-5) && r.m.motion.backlash[0] == 20 && r.m.motion.backlash[1] == 30);
+  r.g("G0 X5 Y5");
+  CHECK(r.hal.rotor[0] == 500 && r.hal.rotor[1] == 500);               // the first move: nothing taken up, which side the slack is on is not known
+  r.g("G0 X6");
+  CHECK(r.hal.rotor[0] == 600);                                        // on in the same direction: nothing
+  r.g("G0 X4");
+  CHECK(r.hal.rotor[0] == 600 - 200 - 20 && r.hal.rotor[1] == 500);    // turned round: 20 more steps, X only
+  CHECK(near(r.m.x, 4, 1e-4));                                         // and the position is what was asked for
+  r.g("G0 X3 Y4");
+  CHECK(r.hal.rotor[0] == 280 && r.hal.rotor[1] == 500 - 100 - 30);    // X carries on, Y turns round
+  r.g("G0 X5 Y6");
+  CHECK(r.hal.rotor[0] == 280 + 200 + 20 && r.hal.rotor[1] == 370 + 200 + 30 && !r.hal.bad);   // both back again: the motors end where they were for (5, 6)... plus nothing
+  r.g("G2 X5 Y6 I1 J0");                                                // a full circle, clockwise from its leftmost point
+  CHECK(r.hal.rotor[0] == 480 && r.hal.rotor[1] == 600 && near(r.m.x, 5, 1e-4) && near(r.m.y, 6, 1e-4));   // back where it began. Y turned round twice, X once: X's slack is now on its other side
+  Rig o;                                   // out of range: refused
+  CHECK(contains(o.http("POST", "/api/settings", "backlashX=9\n").body, "backlashX") && o.ctl.cfg.backlashX == 0);
+  Rig z;                                   // none set: nothing extra, ever
+  z.g("G0 X5");
+  z.g("G0 X2");
+  CHECK(z.hal.rotor[0] == 200);
+}
+
 static void testGcode() {
   Rig r;
   EQ(r.g("G0 X1 Y2"), "OK");
@@ -517,6 +543,7 @@ static void testHomingAndLimits() {
     Settings old;
     settingsDefaults(old);
     old.version = 3;                       // as written by the firmware before this setting existed
+    old.size = SETTINGS_SIZE_V4;           // (those versions were this long)
     old.ipLast = 0;                        // that byte was unused padding
     old.penDown = 77;
     old.homeDirY = 1;
@@ -529,6 +556,13 @@ static void testHomingAndLimits() {
     CHECK(c2.cfg.penDown == 77 && c2.cfg.homeDirY == 1 && std::string(c2.cfg.ssid) == "homewifi");   // nothing lost
     CHECK(c2.cfg.ipLast == 200 && c2.cfg.version == SETTINGS_VERSION);
     CHECK(c2.cfg.reverseY2 == 0);          // that byte was unused too
+    CHECK(c2.cfg.backlashX == 0 && c2.cfg.backlashY == 0 && c2.cfg.size == sizeof(Settings));   // no backlash until it is measured
+    old.version = 4;                       // and the same from the firmware just before backlash: 232 bytes, nothing lost
+    old.ipLast = 150;
+    h2.saved = old;
+    Controller c4(h2);
+    c4.begin();
+    CHECK(c4.cfg.ipLast == 150 && c4.cfg.penDown == 77 && std::string(c4.cfg.ssid) == "homewifi" && c4.cfg.version == SETTINGS_VERSION && c4.cfg.backlashX == 0);
     old.version = 2;                       // anything older still falls back to the factory values
     h2.saved = old;
     Controller c3(h2);
@@ -797,6 +831,7 @@ static void testHttpSecurity() {
 int main() {
   testMotion();
   testGcode();
+  testBacklash();
   testArcs();
   testHomingAndLimits();
   testNumbers();
