@@ -3,6 +3,7 @@ import {initLink, link} from "./link.js";      // first: a link that was followe
 import {$, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
 import {api, conn} from "./api.js";
 import {S, loadSettings, jobActive} from "./app.js";
+import {homeXY} from "./geom.js";
 import {Paper} from "./paper.js";
 import {initControl} from "./control.js";
 import {initDraw, clearAll, replan, resetHistory, hasContent} from "./draw.js";
@@ -116,8 +117,10 @@ function render() {
   } else {
     dot.className = "dot " + (st.state === "idle" ? "ok" : st.state === "alarm" ? "err" : "busy");
     $("stateText").textContent = (conn.mode === "demo" ? "Demo · " : "") + (STATE_TEXT[st.state] || st.state);
-    $("posX").textContent = st.x.toFixed(1);
-    $("posY").textContent = st.y.toFixed(1);
+    // shown from home: 0, 0 at home, right and up positive. (G-code and drawings keep the area's own coordinates.)
+    const [hx, hy] = S.settings ? homeXY(S.settings) : [0, 0], rel = v => { const t = v.toFixed(1); return t === "-0.0" ? "0.0" : t; };
+    $("posX").textContent = rel(st.x - hx);
+    $("posY").textContent = rel(st.y - hy);
     $("penText").textContent = st.pen ? "Down" : "Up";
     $("chipPen").classList.toggle("down", !!st.pen);
   }

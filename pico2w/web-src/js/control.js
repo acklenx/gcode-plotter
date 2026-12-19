@@ -84,8 +84,8 @@ export function initControl() {
   $("clearAlarmBtn").onclick = () => send("M999");
   $("gotoForm").addEventListener("submit", e => {
     e.preventDefault();
-    const x = +$("gotoX").value, y = +$("gotoY").value;
-    if (isFinite(x) && isFinite(y)) send(["G90", `G0 X${x} Y${y}`]);
+    const x = +$("gotoX").value, y = +$("gotoY").value, [hx, hy] = homeXY(S.settings);      // typed from home, like the position readout
+    if (isFinite(x) && isFinite(y)) send(["G90", `G0 X${+(x + hx).toFixed(3)} Y${+(y + hy).toFixed(3)}`]);
   });
   $("tapMove").onchange = e => {
     S.paper.tapMode = e.target.checked;

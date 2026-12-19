@@ -27,7 +27,7 @@ view on all of them. **Help** and **About** are in the top bar, next to **Stop**
 - **Jog pad**: move the pen by 0.1, 1, 5 or 25 mm. Hold a button to repeat. The arrow keys work too.
 - **Pen up, Pen down**, and sliders for both servo angles with *Save as pen up / pen down*.
 - **Set home** asks first, and offers **Go Home** as well. **Set max** makes the pen's present place the far corner of the drawing area, and offers **Go to Max**. **Find home** appears with limit switches. **Motors off**.
-- **Go to**: type an X and Y, or tap the paper to send the pen there.
+- **Go to**: type an X and Y, or tap the paper to send the pen there. X and Y count from home: home is 0, 0, right and up are positive, left and down negative. The position at the top of the page counts the same way. (G-code still uses the drawing area's own numbers, with 0, 0 at its bottom-left corner: see [G-code](gcode.md).)
 - **Speed**: a live override, also while drawing.
 
 ## Draw
