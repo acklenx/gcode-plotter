@@ -31,7 +31,7 @@ check(true, "jogging works against the in-browser plotter");
 // run a demo drawing end to end
 await page.click("#tab-library");
 await page.waitForSelector("#demos .tile");
-await page.locator("#demos .tile button.open").first().click();
+await page.locator('#demos .tile:has-text("Smiley") button.open').first().click();      // by name: the Maker Lab Kids drawings come first now
 await until(page, () => window.__S.doc && window.__S.plan);
 const total = await page.evaluate(() => window.__S.plan.lines.length);
 // no plotter connected: the button above the paper previews, line by line with the G-code showing

@@ -580,6 +580,7 @@ await page.click("#tab-library");
 await page.waitForSelector("#demos .tile");
 const demoList = await (await fetch(base + "/demos/index.json")).json();
 check(demoList.length >= 20 && await page.locator("#demos .tile").count() === demoList.length, `${demoList.length} demo drawings in the library`);
+check(demoList[0].name === "Maker Lab Kids logo" && demoList[1].name === "Maker Lab Kids", "library: the Maker Lab Kids logo and name come first");
 let demoPens = 0, demoBad = [];
 for (let i = 0; i < demoList.length; i++) {
   await page.click("#tab-library");

@@ -67,6 +67,122 @@ def demo(name, note):
     return wrap
 
 
+def inside(p, poly):
+    x, y, c = p[0], p[1], False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+def hide(pts, poly, step=0.4):
+    """The parts of a line that are not behind a shape: the line is cut where it enters poly."""
+    fine = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+        fine += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    fine.append(pts[-1])
+    runs, cur = [], []
+    for q in fine:
+        if inside(q, poly):
+            if len(cur) > 1:
+                runs.append(cur)
+            cur = []
+        else:
+            cur.append(q)
+    if len(cur) > 1:
+        runs.append(cur)
+    return runs
+
+
+def thin(pts, tol=0.05):
+    """Drop points that lie on the straight line between their neighbours."""
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        (ax, ay), (bx, by), (cx, cy) = out[-1], pts[i], pts[i + 1]
+        if abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) > tol * math.hypot(cx - ax, cy - ay):
+            out.append(pts[i])
+    return out + [pts[-1]]
+
+
+@demo("Maker Lab Kids logo", "4 colours")
+def mlk_logo(s):
+    # A simplified line drawing of the Maker Lab Kids mark: a gear, a tilted flask in front of it, and a rocket lifting off.
+    gx, gy, tilt = 38, 61, math.radians(34)
+    place = lambda x, y: (gx + x * math.cos(tilt) - y * math.sin(tilt), gy + x * math.sin(tilt) + y * math.cos(tilt))      # the flask's own frame: neck up (-y)
+    R, w, top = 12.5, 3.4, -30
+    j = math.asin(w / R)
+    flask = [(-w, top)] + [(R * math.sin(a), -R * math.cos(a)) for a in [-j - (TAU - 2 * j) * i / 60 for i in range(61)]] + [(w, top)]
+    lip = [(-w - 1.3, top - 2), (w + 1.3, top - 2), (w + 1.3, top), (-w - 1.3, top)]
+    F, L = [place(*q) for q in flask], [place(*q) for q in lip]
+    front = F + L[::-1]
+    # the gear and the ring inside it, hidden where the flask is in front
+    teeth, r0, r1, gear = 8, 24.5, 30.5, []
+    for k in range(teeth):
+        a = TAU * k / teeth
+        for da, r in [(-0.27, r0), (-0.17, r1), (0.17, r1), (0.27, r0)]:
+            gear.append((gx + r * math.cos(a + da), gy + r * math.sin(a + da)))
+        gear += arc(gx, gy, r0, a + 0.27, a + TAU / teeth - 0.27, 6)[1:-1]
+    gear.append(gear[0])
+    for line, col in [(gear, BLUE), (arc(gx, gy, 19.5, 0, TAU, 90), GREY), (arc(gx, gy, 16.8, 0, TAU, 90), GREY)]:
+        for run in hide(line, front):
+            s.path(thin(run), col)
+    s.path(F, K)
+    s.path(L, K, close=True)
+    # the liquid: level, whichever way the flask leans, with a green blob floating on it
+    bx, by = place(0, 0)
+    wave = [(bx + x, by + 2 + 0.8 * math.sin(x * 0.9)) for x in [-R + i * 0.5 for i in range(int(4 * R) + 1)]]
+    s.path([q for q in wave if math.hypot(q[0] - bx, q[1] - by) < R - 0.3], TEAL)
+    for cx, r in [(3, 1.5), (5.6, 2.1), (8.2, 1.4)]:      # three bumps
+        s.path(arc(bx + cx, by + 1.9, r, math.pi, TAU, 12), GREEN)
+    for x, y, r in [(-5, 6.5, 1.3), (1, 8, 1.6), (5.5, 5.5, 1), (-1.5, 5, 0.8)]:
+        s.circle(bx + x, by + y, r, TEAL)
+    for x, y, r in [(0.5, -9, 1.1), (-0.8, -16, 1.4), (0.6, -23, 1)]:      # rising up the neck
+        s.circle(*place(x, y), r, TEAL)
+    for x, y, r in [(-1.5, top - 4.5, 1.7), (2, top - 5.5, 2.1), (0.5, top - 8.5, 1.5)]:      # and frothing out of the top
+        s.circle(*place(x, y), r, GREEN)
+    s.circle(*place(-3.5, top - 9.5), 1, TEAL)
+    s.circle(*place(5, top - 9), 0.8, TEAL)
+    # the rocket, nose up and to the left
+    rx, ry, lean = 80, 19, math.radians(-32)
+    rk = lambda x, y: (rx + x * math.cos(lean) - y * math.sin(lean), ry + x * math.sin(lean) + y * math.cos(lean))
+    side = [(0, -13), (1.6, -10.5), (3.2, -7), (4.2, -3), (4.4, 1), (3.9, 5), (3, 8)]
+    s.path([rk(x, y) for x, y in side] + [rk(-x, y) for x, y in side[::-1]], K)
+    s.path([rk(-3, 8), rk(3, 8)], K)
+    s.path([rk(-3.2, -7), rk(3.2, -7)], K)
+    s.circle(*rk(0, -2), 2.1, BLUE)
+    for m in (-1, 1):
+        s.path([rk(m * 4.3, 2.5), rk(m * 7.6, 10.5), rk(m * 3.2, 7.5)], GREEN)
+    s.path([rk(-1.8, 8), rk(-1.2, 11), rk(0, 13.5), rk(1.2, 11), rk(1.8, 8)], GREEN)
+    p0, p1, p2 = rk(0, 17), (87, 52), (66, 73)      # the trail: three lines side by side, curving back toward the gear
+    mid = [((1 - t) ** 2 * p0[0] + 2 * t * (1 - t) * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * t * (1 - t) * p1[1] + t * t * p2[1]) for t in [i / 24 for i in range(25)]]
+    for off, a, b in [(-2.8, 3, 21), (0, 0, 24), (2.8, 2, 19)]:
+        line = []
+        for n in range(a, b + 1):
+            (x0, y0), (x1, y1) = mid[max(n - 1, 0)], mid[min(n + 1, 24)]
+            d = math.hypot(x1 - x0, y1 - y0)
+            line.append((mid[n][0] - (y1 - y0) / d * off, mid[n][1] + (x1 - x0) / d * off))
+        s.path(line, K)
+
+
+@demo("Maker Lab Kids", "4 colours")
+def mlk_words(s):
+    # The two lines of the Maker Lab Kids name as outlined block letters, each in the logo's colour for it.
+    # The outlines are in mlk_letters.json beside this file (made once from Liberation Sans Bold): per letter, its width and its contours, cap height 1.
+    G = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mlk_letters.json")))
+    lines = [("MAKER", [ORANGE, GREEN, BLUE, YELLOW, GREEN]), ("LAB KIDS", [ORANGE, GREEN, BLUE, None, YELLOW, GREEN, BLUE, YELLOW])]
+    h, gap, left, wide = 25, 7, 3, 94
+    for row, (word, cols) in enumerate(lines):
+        adv = [G[c]["w"] if c != " " else 0.32 for c in word]
+        kx, x, y0 = wide / sum(adv), left, 50 - gap / 2 - h + row * (h + gap) + h      # each line fills the width; y0 is its baseline
+        for c, col, a in zip(word, cols, adv):
+            if c != " ":
+                for cont in G[c]["c"]:
+                    s.path([(x + px * kx, y0 - py * h) for px, py in cont], col, close=True)
+            x += a * kx
+
+
 @demo("Smiley", "2 colours")
 def smiley(s):
     s.circle(50, 50, 40, YELLOW)
