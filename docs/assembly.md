@@ -362,7 +362,7 @@ plugs, so that nothing bare is left and the plugs cannot pull off.
 
 1. **Before plugging in,** check once more that every board's `+` goes to the splitter.
 2. Plug the USB cable into the 5 volt supply. The Pico's light comes on.
-3. On your phone, join the Wi-Fi network **PenPlotter** (password `penplotter`) and open
+3. On your phone, join the Wi-Fi network whose name begins with **PenPlotter** (password `penplotter`) and open
    `http://192.168.4.1`. The phone will say there is no internet: that is expected.
 4. Open **Move**. Press an arrow. If a motor runs the wrong way, there are switches for that
    under **Settings, Calibration**: *Reverse X direction*, *Reverse Y direction*, and *Reverse

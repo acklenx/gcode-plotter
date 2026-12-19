@@ -6,11 +6,15 @@ import path from "path";
 const require = createRequire(process.env.PW_REQUIRE || import.meta.url);
 const { chromium } = require("playwright");
 // Wait for a condition without eval (the page's CSP forbids it, so waitForFunction cannot be used).
+// It returns the moment the condition holds (it looks every 60 ms). The timeout is only a safety net for something that is never
+// going to happen: it should be about twice what the wait normally takes, not more (the owner's rule, 2026-12-19). Every wait is
+// timed, and the run ends with a list of waits whose allowance is far above what they needed, so that the allowances can be kept honest.
+const waits = [];
 async function until(pg, fn, arg, opts) {
-  const end = Date.now() + ((opts && opts.timeout) || 15000);
+  const allow = typeof opts === "number" ? opts : (opts && opts.timeout) || 15000, t0 = Date.now(), end = t0 + allow;
   for (;;) {
-    if (await pg.evaluate(fn, arg)) return;
-    if (Date.now() > end) throw new Error("timed out waiting for: " + fn);
+    if (await pg.evaluate(fn, arg)) { waits.push({ ms: Date.now() - t0, allow, what: String(fn).replace(/\s+/g, " ").slice(0, 90) }); return; }
+    if (Date.now() > end) throw new Error(`timed out after ${allow} ms waiting for: ` + fn);
     await new Promise(r => setTimeout(r, 60));
   }
 }
@@ -220,7 +224,7 @@ await startJob("#startBtn");
 if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primary");
 let pauses = 0;
 for (let i = 0; i < 4; i++) {
-  await page.waitForSelector("#resumeBtn:not([hidden]):not([disabled])", { timeout: 120000 });
+  await until(page, () => { const b = document.getElementById("resumeBtn"); return !b.hidden && !b.disabled; }, null, 10000);      // the longest stretch between pen changes takes about 4.5 s
   const msg = await text("jobMsg");
   if (i === 0) { check(/Fit the Blue pen/.test(msg), "pause prompt names the pen: " + msg); await page.screenshot({ path: path.join(shots, "penchange-desktop.png") }); }
   s = await status();
@@ -229,7 +233,7 @@ for (let i = 0; i < 4; i++) {
   await page.click("#resumeBtn");
   await until(page, () => document.getElementById("resumeBtn").hidden, null, { timeout: 20000 });
 }
-await page.waitForSelector("#jobBar[hidden]", { state: "attached", timeout: 180000 });
+await until(page, () => document.getElementById("jobBar").hidden, null, 4000);      // about 1.9 s
 s = await idle();
 check(pauses === 4 && s.job.done === planned.lines.length && s.job.errors === 0, `job finished: ${s.job.done}/${planned.lines.length} lines, ${s.job.errors} errors`);
 check(s.x === 0 && s.y === 0 && s.pen === 0, "ends at home, pen up");
@@ -586,7 +590,7 @@ for (let i = 0; i < demoList.length; i++) {
   await page.click("#tab-library");
   await fresh(page);
   await page.locator("#demos .tile button.open").nth(i).click();
-  await until(page, n => window.__S.doc && window.__S.doc.name === n, demoList[i].name);
+  await until(page, n => window.__S.doc && window.__S.doc.name === n, demoList[i].name, 3000);      // the biggest drawing takes about 1.2 s to load
   const r = await page.evaluate(() => { const p = window.__S.plan, d = window.__S.doc; return { n: p.strokes.length, layers: d.layers.length, box: p.box, secs: p.seconds, bad: p.lines.filter(l => l.length >= 96 || /NaN|Infinity/.test(l)).length, lines: p.lines.length }; });
   const want = parseInt(demoList[i].note) || 1;
   const ok = r.n > 0 && r.bad === 0 && r.box.x0 >= -0.01 && r.box.y0 >= -0.01 && r.box.x1 <= 80.01 && r.box.y1 <= 80.01 && r.layers === want;
@@ -1422,7 +1426,7 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   await page.click("#backlashBtn");
   await page.waitForSelector('#dlg[open] button:has-text("Draw round 1")');
   await page.click('#dlgBtns button:has-text("Draw round 1")');
-  await page.waitForSelector("#dlg[open] #blX", { timeout: 120000 });
+  await until(page, () => !!document.querySelector("#dlg[open] #blX"), null, 21000);      // a round takes about 10 s in the simulator
   const r1 = await page.evaluate(() => ({ st: { ...window.__S.settings }, done: window.__S.status.job.done, pic: document.querySelectorAll("#dlgBody .blpic svg text").length, opts: document.querySelectorAll("#blX option").length }));
   check(r1.st.backlashX === 0 && r1.st.backlashY === 0, "backlash: round 1 is drawn with no compensation");
   check(r1.done > 200 && r1.pic === 11 && r1.opts === 11, `backlash: round 1 drew its ${r1.done} lines, then shows eleven numbered pairs to choose from`);
@@ -1432,7 +1436,7 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   let bs = await page.evaluate(() => ({ ...window.__S.settings }));
   check(Math.abs(bs.backlashX - 0.3) < 1e-6 && Math.abs(bs.backlashY - 0.2) < 1e-6, `backlash: pair 3 on X and pair 2 on Y set 0.30 and 0.20 mm (${bs.backlashX}, ${bs.backlashY})`);
   await page.click('#dlgBtns button:has-text("Draw round 2")');
-  await page.waitForSelector("#dlg[open] #blX", { timeout: 120000 });
+  await until(page, () => !!document.querySelector("#dlg[open] #blX"), null, 21000);      // a round takes about 10 s in the simulator
   check(await page.inputValue("#blX") === "5", "backlash: round 2 starts on the middle pair");
   await page.selectOption("#blX", "6"); await page.selectOption("#blY", "4");
   await page.click('#dlgBtns button:has-text("Use these")');
@@ -1446,7 +1450,7 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   // giving up puts back what was there
   await until(page, () => window.__S.status && window.__S.status.state === "idle");
   await page.click("#backlashBtn"); await page.click('#dlgBtns button:has-text("Draw round 1")');
-  await page.waitForSelector("#dlg[open] #blX", { timeout: 120000 });
+  await until(page, () => !!document.querySelector("#dlg[open] #blX"), null, 21000);      // a round takes about 10 s in the simulator
   await page.click('#dlgBtns button:has-text("Give up")');
   await until(page, () => Math.abs(window.__S.settings.backlashX - 0.34) < 1e-6);
   check(true, "backlash: Give up restores the earlier numbers");
@@ -1455,7 +1459,7 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
 
 // ----- speed calibration: staircases, a person pressing It stalled, results saved and remembered -----
 {
-  await page.evaluate(() => localStorage.removeItem("plotter.speedcal"));
+  await page.evaluate(() => localStorage.removeItem("plotter.speedcal.sim"));
   await page.click("#tab-settings");
   await page.evaluate(() => { const d = document.getElementById("set-speed"); d.open = true; d.scrollIntoView(); });
   await until(page, () => window.__S.status && window.__S.status.state === "idle");
@@ -1463,13 +1467,14 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   // the "person": presses It stalled at the step given for a run, lets the others finish
   const play = async (press, atMap, end) => {
     const seen = [];
-    for (let t0 = Date.now(); Date.now() - t0 < 240000;) {
+    const t0 = Date.now(), allow = end ? 20000 : 90000;
+    for (; Date.now() - t0 < allow;) {
       const d = await page.evaluate(() => ({ open: document.getElementById("dlg").open, title: document.getElementById("dlgTitle").textContent, step: +(document.getElementById("scStep")?.dataset.step ?? -1),
         btns: [...document.querySelectorAll("#dlgBtns button")].map(x => x.textContent) }));
       if (d.open && seen[seen.length - 1] !== d.title) seen.push(d.title);
       if (d.open && d.btns.includes("It stalled") && d.title in press && d.step >= press[d.title]) { await page.click(press[d.title] < 0 ? '#dlgBtns button:has-text("Give up")' : "#scStall"); delete press[d.title]; await page.waitForTimeout(250); }
       else if (d.open && d.btns.includes("Skip the map")) await page.click(`#dlgBtns button:has-text("${atMap}")`);
-      else if (d.open && d.btns.includes("Done")) { await page.click('#dlgBtns button:has-text("Done")'); break; }
+      else if (d.open && d.btns.includes("Done")) { await page.click('#dlgBtns button:has-text("Done")'); waits.push({ ms: Date.now() - t0, allow, what: "speed calibration, start to Done" }); break; }
       else if (!d.open && end && await page.evaluate(() => window.__S.status.state === "idle" && !window.__S.status.job.active) && seen.length) { await page.waitForTimeout(600); if (!(await page.evaluate(() => document.getElementById("dlg").open))) break; }
       await page.waitForTimeout(60);
     }
@@ -1480,7 +1485,7 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   const want = ["Top speed, X: rough", "Top speed, X: exact", "Top speed, Y: rough", "Top speed, Y: exact", "Acceleration, X", "Acceleration, Y", "Check: both axes together", "Top speed and acceleration found", "Speed calibration saved"];
   check(seen.join("|") === want.join("|"), "speed calibration: the stages come in order: " + seen.join(", "));
   await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
-  const sc1 = await page.evaluate(() => ({ st: { ...window.__S.settings }, cal: JSON.parse(localStorage.getItem("plotter.speedcal")), note: document.getElementById("speedCalNote").textContent, pos: [window.__S.status.x, window.__S.status.y] }));
+  const sc1 = await page.evaluate(() => ({ st: { ...window.__S.settings }, cal: JSON.parse(localStorage.getItem("plotter.speedcal.sim")), note: document.getElementById("speedCalNote").textContent, pos: [window.__S.status.x, window.__S.status.y] }));
   const cx = sc1.cal.axes[0], cy = sc1.cal.axes[1];
   check(cx.vStall > 0 && cx.vOk < cx.vStall && cx.vOk > cx.vStall / 1.06, `speed calibration: X stalled in the exact run: the last good step is one 5 % step below the stall (${cx.vOk}, ${cx.vStall})`);
   check(cy.vStall === null && cy.vOk > 0, "speed calibration: Y did not stall again in the exact run, so its answer is the fastest step of that run");
@@ -1493,11 +1498,11 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   const chart = await page.evaluate(() => { const g = document.querySelector("#speedCalChart svg"); return g ? { ok: g.querySelectorAll("rect.ok").length, stall: g.querySelectorAll("rect.stall").length, kept: g.querySelectorAll("line.kept").length, zones: g.querySelectorAll("rect.z").length, label: g.getAttribute("aria-label") } : null; });
   check(chart && chart.ok === 4 && chart.stall === 3 && chart.kept === 2 && chart.zones === 0 && /Last speed calibration/.test(chart.label), "speed calibration: the picture has a bar for each axis' speed and acceleration, a mark at each stall, and a line at what was saved: " + JSON.stringify(chart));
   // a result with the rails mapped draws a strip of zones for each axis, the worst one marked
-  const zoned = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem("plotter.speedcal")); r.mapped = true;
+  const zoned = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem("plotter.speedcal.sim")); r.mapped = true;
     r.axes[0].zones = [{ from: 3, to: 21.5, vStall: 11.6, upTo: 14.3 }, { from: 21.5, to: 40, vStall: null, upTo: 14.3 }, { from: 40, to: 58.5, vStall: 9.2, upTo: 14.3 }, { from: 58.5, to: 77, vStall: null, upTo: 14.3 }];
     r.axes[1].zones = [{ from: 3, to: 40, vStall: null, upTo: 11.6 }, { from: 40, to: 77, vStall: null, upTo: 11.6 }];
-    localStorage.setItem("plotter.speedcal", JSON.stringify(r)); return r; });
-  await page.reload(); await page.waitForFunction(() => window.__S && window.__S.status && window.__S.settings);
+    localStorage.setItem("plotter.speedcal.sim", JSON.stringify(r)); return r; });
+  await page.reload(); await until(page, () => !!(window.__S && window.__S.status && window.__S.settings));
   await page.click("#tab-settings"); await page.evaluate(() => { const d = document.getElementById("set-speed"); d.open = true; d.scrollIntoView(); });
   await page.waitForSelector("#speedCalChart svg");
   const zc = await page.evaluate(() => { const g = document.querySelector("#speedCalChart svg"); return { z: g.querySelectorAll("rect.z").length, free: g.querySelectorAll("rect.z.free").length, tight: g.querySelectorAll("rect.z.tight").length, worst: g.querySelectorAll("rect.z.worst").length }; });
@@ -1514,7 +1519,70 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   await page.evaluate(async st => { await fetch("/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: `maxSpeed=${st.maxSpeed}\ndrawSpeed=${st.drawSpeed}\naccel=${st.accel}\nstartSpeed=${st.startSpeed}` }); }, sc0);
 }
 
+// ----- one phone, several plotters: the settings always come from the plotter the page is talking to -----
+{
+  await until(page, () => window.__S.status && window.__S.status.state === "idle" && !document.getElementById("dlg").open);
+  await until(page, () => window.__S.status.cfg === window.__S.settings.cfg && window.__S.status.id === window.__S.settings.id, null, 8000).catch(() => {});      // (the test before this one changed a setting: let the page catch up)
+  const mine = await page.evaluate(() => ({ id: window.__S.settings.id, cfg: window.__S.settings.cfg, dirY: window.__S.settings.homeDirY, areaW: window.__S.settings.areaW }));
+  check(mine.id === "sim" && typeof mine.cfg === "number" && await page.evaluate(() => window.__S.status.id === "sim" && window.__S.status.cfg === window.__S.settings.cfg),
+    "several plotters: the plotter says which one it is, and marks its settings, in the settings and in every status report");
+  // someone else changes this plotter's settings: the page takes them up by itself, on whatever tab it is
+  await page.click("#tab-control");
+  const post = body => fetch(base + "/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body });
+  await post(`homeDirY=${-mine.dirY}\nareaW=${mine.areaW + 7}`);
+  await until(page, w => window.__S.settings.areaW === w, mine.areaW + 7, 8000);
+  await until(page, d => window.__S.settings.homeDirY === d && document.getElementById("homeNote").textContent.includes(d >= 0 ? "top" : "bottom"), -mine.dirY, 8000).catch(() => {});
+  const after = await page.evaluate(() => ({ dirY: window.__S.settings.homeDirY, cfg: window.__S.settings.cfg, note: document.getElementById("homeNote").textContent, paper: window.__paper.area ? window.__paper.area.w : null }));
+  check(after.dirY === -mine.dirY && after.cfg !== mine.cfg && after.note.includes(after.dirY >= 0 ? "top" : "bottom"), "several plotters: a change made elsewhere reaches the page without a reload: " + after.note);
+  await post(`homeDirY=${mine.dirY}\nareaW=${mine.areaW}`);
+  await until(page, w => window.__S.settings.areaW === w, mine.areaW, 8000);
+  // the phone moves to another plotter at the same address: its settings replace the first one's, and the first one's calibration is not shown as its own
+  await page.click("#tab-settings");
+  await page.evaluate(() => { const d = document.getElementById("set-speed"); d.open = true; });
+  check(/Last speed calibration/.test(await page.textContent("#speedCalNote")), "several plotters: this plotter's speed calibration is shown");
+  await fetch(base + "/sim/id", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: "another" });
+  await until(page, () => window.__S.settings.id === "another", null, 8000);
+  await until(page, () => document.getElementById("speedCalNote").textContent === "" && !document.querySelector("#speedCalChart svg"));
+  check(true, "several plotters: on another plotter the page fetches that plotter's settings and shows no calibration from the first");
+  await fetch(base + "/sim/id", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: "sim" });
+  await until(page, () => window.__S.settings.id === "sim" && /Last speed calibration/.test(document.getElementById("speedCalNote").textContent), null, 8000);
+  check(true, "several plotters: back on the first, its calibration is there again");
+}
+
+// ----- several plotters on one network: each has a name, and the page can find the others -----
+{
+  const { spawn } = await import("child_process");
+  const other = spawn(new URL("../sim/plotsim", import.meta.url).pathname, ["8177"], { env: { ...process.env, SIM_ID: "E6614103E7452D30", SIM_SPEED: "40" }, stdio: "ignore" });
+  try {
+    await new Promise(r => setTimeout(r, 700));
+    const me = await (await fetch(base + "/api/who")).json(), them = await (await fetch("http://localhost:8177/api/who")).json();
+    check(me.plotter && them.plotter && me.name !== them.name && / /.test(them.name) && me.id !== them.id, `several plotters: each says who it is, with a name of its own (${me.name}; ${them.name})`);
+    check((await fetch("http://localhost:8177/api/who")).headers.get("access-control-allow-origin") === "*" && (await fetch(base + "/api/status")).headers.get("access-control-allow-origin") === null,
+      "several plotters: only the who-are-you answer may be read by a page from elsewhere");
+    await page.click("#tab-control");
+    await until(page, n => document.getElementById("plotterName").textContent === n && !document.getElementById("plotterChip").hidden, me.name);
+    check(true, "several plotters: the header says which plotter this is: " + me.name);
+    await page.evaluate(() => localStorage.setItem("plotter.plotters", JSON.stringify([{ addr: "localhost:8177", name: "", id: "" }])));
+    await page.click("#plotterChip");
+    await page.waitForSelector('#plotterList a.prow', { timeout: 15000 });
+    const rows = await page.evaluate(() => [...document.querySelectorAll("#plotterList .prow")].map(r => ({ text: r.textContent, href: r.getAttribute("href"), here: r.classList.contains("here") })));
+    check(rows.length === 2 && rows[0].here && rows[0].text.includes(me.name) && rows[1].text.includes(them.name) && rows[1].href === "http://localhost:8177/", "several plotters: the list shows this one and the other, which opens at its own address: " + JSON.stringify(rows));
+    await page.click('#dlgBtns button:has-text("Close")');
+    // the page loses its plotter (it has moved to another address): the notice offers the one that answers
+    await page.route("**/api/status", r => r.abort());
+    await until(page, () => /answers at localhost:8177/.test(document.getElementById("bannerText").textContent), null, 5000);      // takes about 2.3 s: three missed status reports, then one look round
+    check(await page.textContent("#bannerBtn") === "Open it", "several plotters: with the connection lost, the notice offers the plotter that answers");
+    await page.unroute("**/api/status");
+    await until(page, () => window.__S.online && !/answers at/.test(document.getElementById("bannerText").textContent), null, 4000);      // about 1.7 s
+  } finally { other.kill(); }
+}
+
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
+{ // the waits that took a second or more, slowest first, with what they were allowed. An allowance over 2.1 times the time taken is marked
+  const slow = waits.filter(w => w.ms >= 1000).sort((a, b) => b.ms - a.ms), loose = slow.filter(w => w.allow > 2.1 * w.ms);
+  console.log(`waits: ${waits.length}, of which ${slow.length} took a second or more; ${loose.length} of those are allowed more than 2.1 times what they took`);
+  for (const w of slow.slice(0, 25)) console.log(`  ${(w.ms / 1000).toFixed(1)} s of ${(w.allow / 1000).toFixed(0)} s${w.allow > 2.1 * w.ms ? "  LOOSE" : ""}  ${w.what}`);
+}
 console.log(fails ? `${fails} of ${count} FAILED` : `all ${count} app checks passed`);
 process.exit(fails ? 1 : 0);

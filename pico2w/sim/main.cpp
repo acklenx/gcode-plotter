@@ -121,6 +121,8 @@ struct SimHal : Hal {
     return (int)len;
   }
   void jobClose() override {}
+  std::string machineId() override { const char *e = getenv("SIM_ID"); return simId.empty() ? (e ? e : "sim") : simId; }
+  std::string simId;      // set through /sim/id, to stand in for a different plotter at the same address
   std::string netJson() override { return "{\"ap\":true,\"ssid\":\"PenPlotter\",\"ip\":\"192.168.4.1\",\"sim\":true}"; }
   void restart() override { restarted = true; }
 };
@@ -198,6 +200,9 @@ static void serve(int fd) {
     ctl.machine.cfgDirty = false;
     ctl.machine.begin();
     res.body = "{\"ok\":true}";
+  } else if (req.path == "/sim/id") {      // become "another plotter": the same address, a different board
+    hal.simId = req.body;
+    res.body = "{\"ok\":true}";
   } else if (req.path == "/sim/reset") {
     std::lock_guard<std::mutex> g(hal.traceMu);
     hal.trace.clear();
@@ -217,7 +222,9 @@ static void serve(int fd) {
   if (!res.etag.empty()) out += "ETag: " + res.etag + "\r\n";
   if (res.gzip && res.code != 304) out += "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n";
   for (int i = 0; i < SECURITY_HEADER_COUNT; i++)
-    out += std::string(SECURITY_HEADERS[i].name) + ": " + SECURITY_HEADERS[i].value + "\r\n";
+    if (!(res.anyOrigin && std::string(SECURITY_HEADERS[i].name) == "Cross-Origin-Resource-Policy"))
+      out += std::string(SECURITY_HEADERS[i].name) + ": " + SECURITY_HEADERS[i].value + "\r\n";
+  if (res.anyOrigin) out += "Access-Control-Allow-Origin: *\r\n";
   out += "\r\n";
   if (req.method != "HEAD" && res.code != 304) {
     if (res.data) out.append((const char *)res.data, res.len);

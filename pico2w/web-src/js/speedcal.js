@@ -136,7 +136,9 @@ async function watch(title, text, lines, stepText) {
   return what === "stall" ? Math.max(0, step) : -1;
 }
 
-export const speedCalResult = () => prefs.get("speedcal", null);
+// What a calibration found is about one plotter, and a phone may be used with several: it is kept under that plotter's own id.
+const calKey = () => "speedcal." + ((S.settings && S.settings.id) || "plotter");
+export const speedCalResult = () => prefs.get(calKey(), null);
 // A few lines that say what the last calibration found.
 export function speedCalSummary(r = speedCalResult()) {
   if (!r) return "";
@@ -269,7 +271,7 @@ export async function speedCal() {
     await run("Speed test: home", [`G92 X${g[0].home} Y${g[1].home}`]);      // a few mm clear of the stops, as home should be
     S.settings = await api.saveSettings({maxSpeed: top, drawSpeed: Math.min(before.drawSpeed, top), accel: acc, startSpeed: Math.min(before.startSpeed, r1(top / 2)), softLimits: before.softLimits});
     saved = true;
-    prefs.set("speedcal", res);
+    prefs.set(calKey(), res);
     await loadSettings();
     const pic = h("div", {class: "sccalbox"});
     pic.innerHTML = speedCalChart(res);

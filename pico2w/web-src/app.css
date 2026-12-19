@@ -659,3 +659,11 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 .sccal .z.tight { fill: #fbbf24; }
 .sccal .z.worst { fill: #f87171; }
 .sccal .zn { fill: #111827; font-weight: 600; }
+
+/* which plotter this is (in the header), and the list of plotters found on the network */
+.chip.pname { cursor: pointer; font-weight: 600; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plist { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
+.prow { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid currentColor; text-decoration: none; color: inherit; }
+.prow span { opacity: 0.8; font-size: 0.9em; }
+.prow.here { border-style: dashed; opacity: 0.85; }
+a.prow:hover, a.prow:focus-visible { outline: 2px solid currentColor; }

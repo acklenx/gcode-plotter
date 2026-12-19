@@ -18,7 +18,9 @@ five minutes. If yours is not built yet, or its Pico is blank, start with
 Open the Wi-Fi settings on your phone **first**, because this step is timed.
 
 1. Plug the plotter in.
-2. Within 15 seconds, join the Wi-Fi network **PenPlotter**, password **penplotter**.
+2. Within 15 seconds, join the Wi-Fi network whose name begins with **PenPlotter**, password
+   **penplotter**. The two words after PenPlotter (as in *PenPlotter Brave Otter*) are that
+   plotter's own name.
 
 The phone will warn that this network has no internet, and may ask whether to stay. That is
 right: **stay connected**.
@@ -80,11 +82,31 @@ So that your phone stays online while you plot:
    or pick another, or 0 to let the router choose.
 2. Save and restart the plotter.
 3. At each power-on it still runs its own **PenPlotter** network for 20 seconds. If nobody joins,
-   it switches to your Wi-Fi. Find it at `http://penplotter.local`, or at your network's address
-   ending in `.200` (for example `http://192.168.1.200`).
+   it switches to your Wi-Fi. Find it at your network's address ending in `.200` (for example
+   `http://192.168.1.200`), or at its name with `.local` (for example `http://penplotter-brave-otter.local`).
 
 If it cannot join, the light goes dark, flashes **SOS** three times, and the plotter returns to its
 own network so you can fix the password.
+
+## More than one plotter
+
+Each plotter has a name of its own, two words such as *Brave Otter*. It is worked out from the
+plotter's chip, so it is the same every time; change it under Settings, Wi-Fi if you like.
+
+- **Which one am I on?** The name is at the top of the page, beside *Pen Plotter*. Press it to
+  see the others.
+- **On their own networks:** each plotter's network carries its name (*PenPlotter Brave Otter*),
+  and each is at `http://192.168.4.1` on its own network.
+- **On your Wi-Fi:** the first takes the address ending in `.200`, the next `.201`, and so on.
+  In your router's list of devices each shows as `penplotter-` and its name, such as
+  `penplotter-brave-otter`.
+  Press the name at the top of any plotter's page for a list of the others, and tap one to open
+  it.
+- **The app with no plotter connected** looks for plotters by itself. If it finds one it opens
+  it; if it finds several it lets you choose.
+- **Settings stay with the plotter.** Home corner, directions, speeds and calibration are kept in
+  each plotter. One phone can go from plotter to plotter: the page takes its settings from
+  whichever plotter it is talking to. Your saved drawings stay on the phone.
 
 ## Next
 

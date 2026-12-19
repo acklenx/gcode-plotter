@@ -26,6 +26,7 @@ struct Hal {
   virtual int jobReadLine(char *dst, size_t n) = 0;  // length, or -1 at end of file
   virtual void jobClose() = 0;
   // misc
+  virtual std::string machineId() { return ""; }     // something only this board has (its chip's serial number): the page uses it to tell plotters apart
   virtual std::string netJson() = 0;                 // {"ap":true,"ssid":"..","ip":".."}
   virtual void restart() = 0;
   virtual ~Hal() {}

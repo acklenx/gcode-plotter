@@ -2,6 +2,7 @@
 // flash, a reply log, settings, and the HTTP API. Hardware-independent.
 #pragma once
 #include <string>
+#include "names.h"
 #include "hal.h"
 #include "machine.h"
 
@@ -30,6 +31,7 @@ struct HttpResponse {
   bool gzip = false;
   std::string etag;
   std::string cacheControl = "no-store";
+  bool anyOrigin = false;           // may be read by a page from somewhere else (only "who are you": nothing that changes anything)
 };
 
 // Security headers sent with every response.
@@ -133,6 +135,8 @@ class Controller {
 
   // http
   std::string statusJson();
+  uint32_t cfgMark();
+  void ownName();
   std::string logJson(uint32_t since);
   std::string settingsJson();
   std::string applySettingsText(const std::string &body, bool &netChanged);

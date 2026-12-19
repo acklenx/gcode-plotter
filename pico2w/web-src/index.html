@@ -7,7 +7,7 @@
 <meta name="description" content="Control panel for the Pico 2 W pen plotter: move the pen, draw SVG files in several colours, create patterns and text, and send G-code.">
 <meta name="theme-color" content="#0b0f17">
 <meta name="color-scheme" content="dark light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -92,6 +92,7 @@
   <div class="brand">
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" class="logo-bg"/><path class="logo-line" d="M8 22c4-10 7 4 10-6s5-6 6-3"/><circle class="logo-dot" cx="24" cy="13" r="2.4"/></svg>
     <h1>Pen Plotter</h1>
+    <button class="chip pname" id="plotterChip" type="button" title="Which plotter this is. Press to see the others on the network" hidden><span id="plotterName"></span></button>
   </div>
   <div class="readouts" aria-live="polite">
     <span class="chip" id="chipState"><span class="dot" id="stateDot"></span><span id="stateText">Connecting</span></span>

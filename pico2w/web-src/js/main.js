@@ -4,6 +4,7 @@ import {$, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.
 import {api, conn} from "./api.js";
 import {S, loadSettings, jobActive} from "./app.js";
 import {homeXY} from "./geom.js";
+import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
 import {Paper} from "./paper.js";
 import {initControl} from "./control.js";
 import {initDraw, clearAll, replan, resetHistory, hasContent} from "./draw.js";
@@ -119,6 +120,9 @@ function render() {
     $("stateText").textContent = (conn.mode === "demo" ? "Demo · " : "") + (STATE_TEXT[st.state] || st.state);
     // shown from home: 0, 0 at home, right and up positive. (G-code and drawings keep the area's own coordinates.)
     const [hx, hy] = S.settings ? homeXY(S.settings) : [0, 0], rel = v => { const t = v.toFixed(1); return t === "-0.0" ? "0.0" : t; };
+    const pn = conn.mode === "http" && S.settings ? S.settings.name : "";      // which plotter this is, beside the title
+    $("plotterChip").hidden = !pn;
+    if ($("plotterName").textContent !== pn) $("plotterName").textContent = pn;
     $("posX").textContent = rel(st.x - hx);
     $("posY").textContent = rel(st.y - hy);
     $("penText").textContent = st.pen ? "Down" : "Up";
@@ -134,7 +138,9 @@ function render() {
       try { await api.saveSettings({}); await loadSettings(); toast("Saved: the plotter will remember it", "ok"); } catch (e) { toast(e.message, "err"); }
     }];
   }
+  else if (conn.mode === "demo" && found.length) { text = found.length === 1 ? `Found a plotter: ${found[0].name}, at ${found[0].addr}.` : `Found ${found.length} plotters on this network.`; action = found.length === 1 ? ["Open it", () => openPlotter(found[0])] : ["Choose one", plottersBox]; }
   else if (conn.mode === "demo") { text = "Demo mode: no plotter connected. Everything works, but nothing moves."; if (api.canUsb()) action = ["Connect by USB", connectUsb]; }
+  else if (!S.online && lost && found.length) { text = found.length === 1 ? `Lost the connection. ${found[0].name} answers at ${found[0].addr}.` : `Lost the connection. ${found.length} plotters answer on this network.`; err = true; action = found.length === 1 ? ["Open it", () => openPlotter(found[0])] : ["Choose one", plottersBox]; }
   else if (!S.online && lost) { text = "Lost the connection to the plotter. Trying again…"; err = true; }
   else if (S.online && st && st.message) text = st.message;
   banner.hidden = !text;
@@ -207,15 +213,36 @@ async function connectUsb() {
 }
 
 // ---------- status loop ----------
+// Every plotter has the same address, and one phone may go from one to another with this page still open. So each status report says which
+// plotter it comes from (id) and carries a mark that changes whenever a setting does (cfg). If either is not what the settings we hold came
+// with, they are another plotter's, or out of date: fetch them again before anything is built on them. (Older firmware sends neither.)
+let staleAt = 0;
+function settingsStale(st) {
+  const have = S.settings;
+  if (!st || st.cfg === undefined || !have || have.cfg === undefined) return false;
+  if (st.cfg === have.cfg && st.id === have.id) return false;
+  if (Date.now() - staleAt < 700) return false;      // one fetch at a time
+  staleAt = Date.now();
+  return true;
+}
+// Coming back to the page (the phone was on another Wi-Fi, or the screen was off): look at once, not at the next tick.
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !S.online) return;
+  try { const st = await api.status(); S.status = st; if (settingsStale(st)) await loadSettings(); } catch (e) { /* the loop will notice */ }
+});
 let fails = 0, lost = false;
 async function poll() {
   try {
     S.status = await api.status();
     if (!S.online) { S.online = true; loadSettings().catch(() => {}); }
+    else if (settingsStale(S.status)) loadSettings().catch(() => {});
     fails = 0;
     lost = false;
   } catch (e) {
-    if (++fails >= 3) { S.online = false; lost = true; }
+    if (++fails >= 3) {
+      if (!lost) findPlotters().then(render);      // the moment it is lost, not at the next look round: it may simply be at another address now
+      S.online = false; lost = true;
+    }
   }
   render();
   const busy = S.online && S.status && S.status.state !== "idle";
@@ -225,6 +252,8 @@ async function poll() {
 // ---------- boot ----------
 S.paper = new Paper($("paper"), $("paperWrap"));
 window.__S = S;            // handles for the automated tests
+$("plotterChip").onclick = plottersBox;
+watchForPlotters(() => render());
 window.__clear = () => { clearAll(); resetHistory(); };
 window.__replan = replan;
 window.__paper = S.paper;

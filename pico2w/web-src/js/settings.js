@@ -53,6 +53,9 @@ const GROUPS = [
     ["apPass", "Password for the plotter's own network", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "unchanged"}]],
     extra: "wifi"},
 ];
+// a plotter's name as its network host name: "Brave Otter" is penplotter-brave-otter (the firmware does the same)
+const hostOf = n => { const s = String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return !s || s === "pen-plotter" || s === "penplotter" ? "penplotter" : (s.startsWith("penplotter") ? s : "penplotter-" + s).slice(0, 31).replace(/-+$/, ""); };
 const inputs = {};
 
 // ---- speed test: runs the numbers typed in the Speed card, saved or not ----
@@ -110,7 +113,7 @@ function fill() {
   const n = $("wifiNote");
   if (n) n.textContent = conn.mode === "demo" ? "Demo mode: there is no plotter to configure."
     : net.ap ? `The plotter is running its own network "${net.ssid}" at ${net.ip}. Enter your Wi-Fi name and password, save, then restart it. Each time it is switched on it runs its own network for 20 seconds first: join it then and it stays that way, so you can always get in. If nobody joins, it moves to your Wi-Fi and asks for the address ending in the number above (200 gives something like 192.168.1.200; 0 lets the router choose), taking it only if nothing else answers there. It moves to your Wi-Fi (so put your phone back on your own Wi-Fi before restarting, or it may rejoin the plotter and hold it here); if that fails it comes back as its own network.`
-    : `Connected to "${net.ssid}" at ${net.ip} (also http://penplotter.local). Clear the network name and save to go back to its own network.`;
+    : `Connected to "${net.ssid}" at ${net.ip} (also http://${hostOf(S.settings.name)}.local). Clear the network name and save to go back to its own network.`;
   $("aboutNote").textContent = `Firmware ${st.version || "?"} · connected by ${conn.label || "-"}` + (net.ip ? ` · ${net.ip}` : "");
 }
 
@@ -176,7 +179,9 @@ export function initSettings({connectUsb}) {
       const last = h("p", {class: "note wide", id: "speedCalNote", text: speedCalSummary()}), pic = h("div", {class: "sccalbox wide", id: "speedCalChart"});
       pic.innerHTML = speedCalChart();
       body.append(h("p", {class: "note wide", text: "Calibrate speed finds the numbers for you: it runs each axis faster and faster, you press when a motor stalls, and it sets the top speed and acceleration with a margin."}), pic, last);
-      extras.push(h("button", {type: "button", class: "btn small ghost", id: "speedCalBtn", onclick: async () => { await speedCal(); last.textContent = speedCalSummary(); pic.innerHTML = speedCalChart(); }}, "Calibrate speed"));
+      const showCal = () => { last.textContent = speedCalSummary(); pic.innerHTML = speedCalChart(); };
+      on("settings", showCal);      // another plotter's settings have arrived: show that plotter's calibration, or none
+      extras.push(h("button", {type: "button", class: "btn small ghost", id: "speedCalBtn", onclick: async () => { await speedCal(); showCal(); }}, "Calibrate speed"));
     }
     if (g.extra === "calc") {
       const asked = h("input", {type: "number", value: 50, "aria-label": "Length asked for, in mm", inputmode: "decimal"});

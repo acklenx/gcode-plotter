@@ -8,7 +8,7 @@
 const HeaderPair SECURITY_HEADERS[] = {
     {"Content-Security-Policy",
      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-     "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
+     "connect-src 'self' http:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
      "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
     {"X-Content-Type-Options", "nosniff"},
     {"X-Frame-Options", "DENY"},
@@ -161,7 +161,16 @@ void Controller::begin() {
   } else {
     settingsDefaults(cfg);
   }
+  ownName();
   ready = true;
+}
+
+// A plotter still called by the name they all had gets its own, from its chip. (It is not saved by this: it comes out the same every time.)
+void Controller::ownName() {
+  if (cfg.name[0] && strcmp(cfg.name, DEFAULT_NAME) != 0) return;
+  std::string n = plotterName(hal.machineId());
+  strncpy(cfg.name, n.c_str(), sizeof(cfg.name) - 1);
+  cfg.name[sizeof(cfg.name) - 1] = 0;
 }
 
 void Controller::backBegin() { machine.begin(); }
@@ -396,6 +405,15 @@ void Controller::serialLineQueued(const std::string &line) {
 }
 
 // ================= JSON =================
+// A number that is different whenever the settings are: the page compares it with the one it got its settings with, and fetches them
+// again when it is not the same. (FNV-1a over the settings as they are held.)
+uint32_t Controller::cfgMark() {
+  uint32_t h = 2166136261u;
+  const uint8_t *p = (const uint8_t *)&cfg;
+  for (size_t i = 0; i < sizeof(cfg); i++) { h ^= p[i]; h *= 16777619u; }
+  return h;
+}
+
 std::string Controller::statusJson() {
   const char *state = "idle";
   if (machine.alarm[0]) state = "alarm";
@@ -429,6 +447,8 @@ std::string Controller::statusJson() {
   j += ",\"endstopY\":" + std::string(cfg.endstops && machine.motion.endstopTriggered(1) ? "true" : "false");
   j += ",\"alarm\":" + jstr(machine.alarm) + ",\"message\":" + jstr(machine.message);
   j += ",\"unsaved\":" + std::string(machine.cfgDirty ? "true" : "false");
+  j += ",\"id\":" + jstr(hal.machineId().c_str()) + ",\"cfg\":" + std::to_string(cfgMark());      // which plotter this is, and a mark that changes whenever any setting does
+  j += ",\"name\":" + jstr(cfg.name);
   j += ",\"job\":{\"active\":" + std::string(job_ != JOB_NONE && job_ != JOB_UPLOADING ? "true" : "false");
   j += ",\"name\":" + jstr(jobName_) + ",\"total\":" + std::to_string(jobTotal_);
   j += ",\"done\":" + std::to_string((uint32_t)jobDone_) + ",\"errors\":" + std::to_string((uint32_t)jobErrors_);
@@ -486,6 +506,7 @@ std::string Controller::settingsJson() {
       default: j += jstr(p);
     }
   }
+  j += ",\"id\":" + jstr(hal.machineId().c_str()) + ",\"cfg\":" + std::to_string(cfgMark());
   j += ",\"version\":\"" PLOTTER_VERSION "\",\"net\":" + hal.netJson() + "}";
   return j;
 }
@@ -597,6 +618,12 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
 
   if (!post) {
     if (p == "/api/status") { res.body = statusJson(); return; }
+    if (p == "/api/who") {      // "who are you": for a page looking for plotters on the network. Says nothing that needs keeping from anyone there
+      res.anyOrigin = true;
+      res.body = std::string("{\"plotter\":true,\"name\":") + jstr(cfg.name) + ",\"id\":" + jstr(hal.machineId().c_str()) + ",\"host\":" + jstr((hostSlug(cfg.name) + ".local").c_str()) +
+                 ",\"version\":\"" PLOTTER_VERSION "\",\"busy\":" + (idle() ? "false" : "true") + "}";
+      return;
+    }
     if (p == "/api/log") { res.body = logJson((uint32_t)strtoul(queryArg(req.query, "since").c_str(), nullptr, 10)); return; }
     if (p == "/api/settings") { res.body = settingsJson(); return; }
     return fail(404, "not found");
@@ -716,6 +743,7 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
       settingsDefaults(cfg);
       memcpy(cfg.ssid, ssid, sizeof(ssid));
       memcpy(cfg.pass, pass, sizeof(pass));
+      ownName();
     } else {
       bad = applySettingsText(req.body, net);
     }

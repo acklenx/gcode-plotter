@@ -134,7 +134,7 @@ def main():
     with open(os.path.join(SITE, "_headers"), "w") as hf:
         hf.write("/*\n"
                  "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-                 "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
+                 "connect-src 'self' http:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
                  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n"
                  "  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n"
                  "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), serial=(self)\n"

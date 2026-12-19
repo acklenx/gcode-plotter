@@ -1,3 +1,4 @@
+#include <set>
 // PC tests for lib/plotcore: motion, G-code machine, controller and HTTP API.
 #include <cstdio>
 #include <cstring>
@@ -224,6 +225,56 @@ static void testMotion() {
     i.m.motion.release();
     CHECK(i.hal.bits2 == 0);                // and it rests with the others
   }
+}
+
+static void testIdentity() {
+  // One phone may talk to several plotters at the same address: every status report says which plotter it is and carries a mark of its settings
+  Rig r;
+  auto num = [](const std::string &j, const char *key) { size_t p = j.find(std::string("\"") + key + "\":"); return p == std::string::npos ? std::string("?") : j.substr(p + strlen(key) + 3, j.find_first_of(",}", p + strlen(key) + 3) - p - strlen(key) - 3); };
+  std::string s0 = r.status(), g0 = r.http("GET", "/api/settings", "").body;
+  CHECK(contains(s0, "\"id\":") && contains(g0, "\"id\":"));
+  CHECK(num(s0, "cfg") != "?" && num(s0, "cfg") == num(g0, "cfg"));          // the settings and the status agree
+  r.http("POST", "/api/settings", "areaW=91\n");
+  std::string s1 = r.status();
+  CHECK(num(s1, "cfg") != num(s0, "cfg"));                                   // a setting changed: so did the mark
+  CHECK(num(s1, "cfg") == num(r.http("GET", "/api/settings", "").body, "cfg"));
+  r.g("M203 S5");
+  CHECK(num(r.status(), "cfg") != num(s1, "cfg"));                           // also when a command changed it
+  r.http("POST", "/api/settings", "areaW=80\nmaxSpeed=8\n");
+  Rig q;
+  CHECK(num(q.status(), "cfg") == num(s0, "cfg"));                           // the same settings: the same mark
+}
+
+static void testNames() {
+  // Each plotter has a name of its own, from its chip: the same every time for one board, and (nearly always) different between boards
+  CHECK(plotterName("") == "Pen Plotter");
+  std::string a = plotterName("E6614103E7452D2F"), b = plotterName("E6614103E7452D30");
+  CHECK(a == plotterName("E6614103E7452D2F") && a != b && a.find(' ') != std::string::npos && a.size() <= 23);
+  std::set<std::string> seen;
+  for (int i = 0; i < 200; i++) seen.insert(plotterName("E66141" + std::to_string(1000003 * i)));
+  CHECK(seen.size() > 170);                                              // 200 boards, 1024 names: few share one
+  CHECK(hostSlug("Brave Otter") == "penplotter-brave-otter" && hostSlug("  My  Plotter #2! ") == "penplotter-my-plotter-2" && hostSlug("") == "penplotter" && hostSlug("Pen Plotter") == "penplotter");
+  CHECK(hostSlug("PenPlotter Shop") == "penplotter-shop" && hostSlug(std::string(40, 'x')).size() == 31);      // always says what it is, never twice, never too long
+  CHECK(apName("Brave Otter") == "PenPlotter Brave Otter" && apName("Pen Plotter") == "PenPlotter" && apName(std::string(40, 'x')).size() == 32);
+  CHECK(apName("PenPlotter Shop") == "PenPlotter Shop" && apName("pen plotter 2") == "pen plotter 2");
+  struct IdHal : TestHal { std::string machineId() override { return "E6614103E7452D2F"; } };
+  IdHal h;
+  Controller c(h);
+  c.begin();
+  CHECK(std::string(c.cfg.name) == a);                                   // a new plotter takes its own name
+  HttpRequest q; q.method = "GET"; q.path = "/api/who"; q.host = "192.168.1.200"; q.origin = "https://somewhere.else";
+  HttpResponse rs;
+  c.handleHttp(q, rs);
+  CHECK(rs.code == 200 && rs.anyOrigin && contains(rs.body, "\"plotter\":true") && contains(rs.body, a.c_str()) && contains(rs.body, "E6614103E7452D2F") && contains(rs.body, "-") );
+  HttpResponse r2; q.path = "/api/status";
+  c.handleHttp(q, r2);
+  CHECK(!r2.anyOrigin && contains(r2.body, "\"name\":"));                // everything else stays closed to other sites
+  Settings keep = c.cfg;                                                 // a name that was chosen is kept
+  strcpy(keep.name, "Workshop");
+  IdHal h2; h2.saved = keep; h2.haveSaved = true;
+  Controller c2(h2);
+  c2.begin();
+  CHECK(std::string(c2.cfg.name) == "Workshop");
 }
 
 static void testBacklash() {
@@ -832,6 +883,8 @@ int main() {
   testMotion();
   testGcode();
   testBacklash();
+  testIdentity();
+  testNames();
   testArcs();
   testHomingAndLimits();
   testNumbers();

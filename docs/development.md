@@ -88,3 +88,12 @@ Pins are at the top of `pico2w/src/main.cpp`. First-boot defaults are `build_fla
 
 The simulator runs the real core but not the Pico's Wi-Fi, HTTP server, flash or servo code, and
 the USB test uses a fake port. Check those on hardware after changing `main.cpp`.
+
+## Waiting, in the tests
+
+A test waits for the thing itself and goes on the moment it happens. A timeout is only a safety
+net for something that is never going to happen, so it is set to about twice what the wait
+normally takes, not more. `until()` in `test_web/app.test.mjs` times every wait, and the run ends
+with a list of the waits that took a second or more and what each was allowed; any marked LOOSE
+is allowed more than 2.1 times what it took and should be tightened. If a wait is slow because
+the app is waiting on a timer, fix the app to react to the event instead.

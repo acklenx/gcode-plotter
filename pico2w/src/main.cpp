@@ -26,6 +26,7 @@
 #include <LittleFS.h>
 #include <Servo.h>
 #include <WebServer.h>
+#include "names.h"
 #include <WiFi.h>
 #include <pico/mutex.h>
 #include "controller.h"
@@ -37,6 +38,7 @@ static const uint8_t PIN_SERVO = 22;
 static const uint8_t PIN_ENDSTOP[2] = {2, 3};
 static const uint8_t PIN_LED_EXT = 15;
 static const char *JOB_PATH = "/job.gcode";
+static std::string apSsid = "PenPlotter";      // the name of the plotter's own network, once it is up: "PenPlotter " and the plotter's name
 #ifndef AP_SSID
 #define AP_SSID "PenPlotter"
 #endif
@@ -88,12 +90,13 @@ struct PicoHal : Hal {
     return (int)len;
   }
   void jobClose() override { if (job) job.close(); }
+  std::string machineId() override { return rp2040.getChipID(); }
   std::string netJson() override {
     IPAddress ip = apMode ? WiFi.softAPIP() : WiFi.localIP();
     std::string j = "{\"ap\":";
     j += apMode ? "true" : "false";
     j += ",\"ssid\":\"";
-    j += apMode ? AP_SSID : WiFi.SSID().c_str();
+    j += apMode ? apSsid.c_str() : WiFi.SSID().c_str();
     j += "\",\"ip\":\"";
     j += ip.toString().c_str();
     j += "\",\"rssi\":" + std::to_string(apMode ? 0 : (int)WiFi.RSSI()) + "}";
@@ -150,7 +153,9 @@ static void handleRequest() {
   HttpResponse res;
   ctl.handleHttp(req, res);
 
-  for (int i = 0; i < SECURITY_HEADER_COUNT; i++) server.sendHeader(SECURITY_HEADERS[i].name, SECURITY_HEADERS[i].value);
+  for (int i = 0; i < SECURITY_HEADER_COUNT; i++)
+    if (!(res.anyOrigin && strcmp(SECURITY_HEADERS[i].name, "Cross-Origin-Resource-Policy") == 0)) server.sendHeader(SECURITY_HEADERS[i].name, SECURITY_HEADERS[i].value);
+  if (res.anyOrigin) server.sendHeader("Access-Control-Allow-Origin", "*");      // only "who are you", for a page that is looking for plotters
   server.sendHeader("Cache-Control", res.cacheControl.c_str());
   if (!res.etag.empty()) server.sendHeader("ETag", res.etag.c_str());
   if (res.code == 304) {
@@ -181,7 +186,8 @@ static const int FAIL_SOS_TIMES = 3;
 static void startAp() {
   const Settings &c = ctl.cfg;
   WiFi.mode(WIFI_AP);
-  WiFi.softAP(AP_SSID, strlen(c.apPass) >= 8 ? c.apPass : "penplotter");
+  apSsid = apName(c.name);
+  WiFi.softAP(apSsid.c_str(), strlen(c.apPass) >= 8 ? c.apPass : "penplotter");      // "PenPlotter Brave Otter": each plotter's network carries its name
   apMode = true;
 }
 
@@ -219,7 +225,7 @@ static void pollWifi() {
       apStations = 0;
       apMode = false;
       WiFi.mode(WIFI_STA);
-      WiFi.setHostname("penplotter");
+      WiFi.setHostname(hostSlug(c.name).c_str());      // the name the router lists it under
       WiFi.begin(c.ssid, c.pass);
       ctl.forceLed(Controller::LED_FAST, now);
       netPhase = NET_JOINING;
@@ -234,10 +240,20 @@ static void pollWifi() {
         IPAddress ip = WiFi.localIP(), mask = WiFi.subnetMask(), gw = WiFi.gatewayIP();
         if (c.ipLast && !fixedTried && mask == IPAddress(255, 255, 255, 0) && ip[3] != c.ipLast) {
           fixedTried = true;
-          IPAddress want(ip[0], ip[1], ip[2], c.ipLast);
           WiFi.setTimeout(1500);
           bool gwAnswers = WiFi.ping(gw) >= 0;                   // can we tell afterwards whether it still works?
-          if (want != gw && WiFi.ping(want) < 0) {
+          // Several plotters on one network: the first takes .200, the next .201, and so on. Each takes the first of ten
+          // addresses, from the one it is set to ask for, that nothing answers on.
+          IPAddress want(ip[0], ip[1], ip[2], c.ipLast);
+          bool freeOne = false;
+          for (int k = 0; k < 10 && !freeOne; k++) {
+            int last = c.ipLast + k;
+            if (last > 254) break;
+            want = IPAddress(ip[0], ip[1], ip[2], last);
+            if (want == ip) { freeOne = false; break; }         // the router gave us one of them already: keep it
+            freeOne = want != gw && WiFi.ping(want) < 0;
+          }
+          if (freeOne) {
             struct netif *nif = netif_default;
             if (nif) {
               ip4_addr_t a, m, g;
@@ -263,7 +279,7 @@ static void pollWifi() {
           break;
         }
         if (!WiFi.localIP().isSet()) break;
-        MDNS.begin("penplotter");
+        MDNS.begin(hostSlug(c.name).c_str());            // http://brave-otter.local
         MDNS.addService("http", "tcp", 80);
         server.begin();
         ctl.forceLed(Controller::LED_AUTO, now);

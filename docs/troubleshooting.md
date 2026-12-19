@@ -9,7 +9,7 @@
 | No **PenPlotter** network | When a Wi-Fi network is saved, the plotter's own network only lasts 20 seconds after power-on unless someone joins. Unplug it, plug it in and join straight away. If the light never comes on, the firmware is not flashed: see [getting started](getting-started.md) |
 | Joined, but the page does not open | Use `http://192.168.4.1` with `http://` typed out. Turn off mobile data if the phone keeps leaving for the internet |
 | "No internet" warning on the phone | Expected. Choose to stay connected |
-| Cannot find it on your own Wi-Fi | Try `http://penplotter.local`, then the address ending in `.200` on your network. Look in your router's list of devices. Or power-cycle it, join **PenPlotter** within 20 seconds, and read the address under Settings, Wi-Fi |
+| Cannot find it on your own Wi-Fi | Try the address ending in `.200` on your network (then `.201`, `.202` if you have several plotters), or its name with `.local`, such as `http://penplotter-brave-otter.local`. Look in your router's list of devices. Or power-cycle it, join **PenPlotter** within 20 seconds, and read the address under Settings, Wi-Fi |
 | It will not join your Wi-Fi (dark, SOS three times) | Wrong name or password, or a 5 GHz-only network: the Pico uses 2.4 GHz. It returns to its own network so you can correct it |
 | Phone and plotter are on different networks or VLANs | The phone's network must be allowed to reach the plotter's. `penplotter.local` does not cross networks without an mDNS reflector: use the numeric address |
 | The fixed `.200` address is not taken | The plotter only takes it if nothing else answers there and the network is an ordinary /24. Otherwise it keeps the address the router gave it. Reserve the address on the router |

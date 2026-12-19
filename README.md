@@ -82,7 +82,7 @@ charger or power bank, a phone, a pen and a sheet of paper. Nothing to install, 
 
 | | |
 |---|---|
-| Network | **PenPlotter** |
+| Network | The one whose name begins with **PenPlotter**, such as **PenPlotter Brave Otter**. The two words after it are that plotter's own name |
 | Password | **penplotter** |
 
 The phone will say this network has no internet, and may ask whether to stay. **Stay connected.**
@@ -104,10 +104,10 @@ something, and press the **Draw** button above the paper. Or pick a ready-made d
 
 **If the page does not open**
 
-- **Missed the 15 seconds, or `PenPlotter` is not in the list?** Unplug the plotter, plug it in
+- **Missed the 15 seconds, or no `PenPlotter` network is in the list?** Unplug the plotter, plug it in
   again, and join straight away. Left alone, it also comes back by itself in about a minute.
 - **Joined, but the page will not load?** The phone has gone back to its usual Wi-Fi or to mobile
-  data. Join `PenPlotter` again and choose to stay on it. Turning mobile data off for a moment
+  data. Join the `PenPlotter` network again and choose to stay on it. Turning mobile data off for a moment
   helps on some phones.
 - **Why the hurry?** A plotter that has been given a home Wi-Fi network leaves its own network
   after 20 seconds to look for that one. Joining it in time keeps it where you can reach it.
@@ -274,14 +274,14 @@ far-end mounting are settings. `docs/wiring.py` draws the picture
 
 ## Getting connected
 
-Each time it is switched on, the plotter runs its own network (`PenPlotter`, http://192.168.4.1)
+Each time it is switched on, the plotter runs its own network (`PenPlotter` and its name, http://192.168.4.1)
 for 20 seconds. Join it in that time and it stays that way until the next power-up, so there is
 always a way in. If nobody joins and a Wi-Fi network has been saved under Settings, it joins that
-network (`http://penplotter.local`); if it cannot within 15 seconds it signals the failure on the
+network (at its name with `.local`, for example `http://penplotter-brave-otter.local`); if it cannot within 15 seconds it signals the failure on the
 light and returns to its own network.
 
 On the saved network the plotter asks for a fixed address so it is easy to find: by default the
-one ending in **.200** (for example 192.168.1.200). Change the number under Settings, Wi-Fi; 0 lets
+one ending in **.200** (for example 192.168.1.200). If another plotter already has it, it takes .201, then .202, and so on. Change the number under Settings, Wi-Fi; 0 lets
 the router choose. It first joins normally to learn the network, then takes the fixed address only
 if nothing answers a ping there and the network is an ordinary /24. Keep that address out of the
 router's DHCP pool, or reserve it, so nothing else is given it later.
@@ -291,7 +291,7 @@ Three ways to reach the plotter:
 | How | Address | Good for |
 |---|---|---|
 | Its own Wi-Fi, `PenPlotter` | `http://192.168.4.1` | First use, anywhere without a router |
-| Your Wi-Fi | `http://penplotter.local` or the fixed address | Everyday use while staying online |
+| Your Wi-Fi | Its name with `.local`, or the fixed address | Everyday use while staying online |
 | USB cable | the [hosted copy](#hosted-copy-and-offline-use), *Connect by USB* | No Wi-Fi at all (Chrome or Edge) |
 
 ## Status light
@@ -456,7 +456,7 @@ The [troubleshooting page](docs/troubleshooting.md) has the long list. The commo
 | The drawing comes out mirrored or upside down | Set **Settings, Drawing area, Home corner** to the corner where your pen really parks |
 | Lines are the wrong length | Draw the 50 mm calibration square, measure it, and use the steps-per-mm calculator in Settings |
 | The pen drags when it should be up, or does not touch | Adjust the pen-up and pen-down angles on Move, then *Save as pen up / pen down* |
-| Cannot find the plotter on your Wi-Fi | Try `http://penplotter.local`, then the address ending in `.200`; see [Getting connected](#getting-connected) |
+| Cannot find the plotter on your Wi-Fi | Try the address ending in `.200` (then `.201`, `.202`), or its name with `.local`; see [Getting connected](#getting-connected) |
 | The light flashes SOS | An alarm (a limit switch was hit or homing failed): clear it from the page, or send `M999` |
 
 ## Credits and licences
