@@ -129,9 +129,14 @@ def mlk_logo(s):
     # A simplified line drawing of the Maker Lab Kids mark: a gear, a tilted flask in front of it, and a rocket turning away.
     gx, gy, tilt = 38, 61, math.radians(34)
     place = lambda x, y: (gx + x * math.cos(tilt) - y * math.sin(tilt), gy + x * math.sin(tilt) + y * math.cos(tilt))      # the flask's own frame: neck up (-y)
-    R, w, top = 15, 4, -34
-    j = math.asin(w / R)
-    flask = [(-w, top)] + [(R * math.sin(a), -R * math.cos(a)) for a in [-j - (TAU - 2 * j) * i / 60 for i in range(61)]] + [(w, top)]
+    A, B, w, top = 16.2, 12.6, 4, -34      # the bulb is not a ball: wider (A, across the neck) than it is deep (B, along it), as in the logo
+    f0, yn = math.radians(52), -19            # where each shoulder meets the bulb (from the neck's line), and where the neck's straight part ends
+    ex, ey, tx, ty = A * math.sin(f0), -B * math.cos(f0), A * math.cos(f0), B * math.sin(f0)
+    tl = math.hypot(tx, ty)
+    cub = lambda p0, p1, p2, p3: [tuple((1 - t) ** 3 * p0[k] + 3 * t * (1 - t) ** 2 * p1[k] + 3 * t * t * (1 - t) * p2[k] + t ** 3 * p3[k] for k in (0, 1)) for t in [i / 14 for i in range(15)]]
+    shoulder = cub((w, yn), (w, yn + 5), (ex - tx / tl * 5.5, ey - ty / tl * 5.5), (ex, ey))      # right side: the neck curving out into the bulb
+    right = [(w, top)] + shoulder + [(A * math.sin(a), -B * math.cos(a)) for a in [f0 + (math.pi - f0) * i / 30 for i in range(1, 31)]]
+    flask = [(-x, y) for x, y in right] + right[-2::-1]
     lip = rounded([(-w - 1.6, top - 2.6), (w + 1.6, top - 2.6), (w + 1.6, top), (-w - 1.6, top)], 1.1)
     F, L = [place(*q) for q in flask], [place(*q) for q in lip]
     front = F + L[::-1]
@@ -150,12 +155,16 @@ def mlk_logo(s):
     s.path(F, K)
     s.path(L, K, close=True)
     # the liquid: one wave across the flask, high on the left and low on the right, with foam on the low side
-    level = lambda x: gy + 3 - 2.6 * math.sin(math.pi * (x + R) / R)
-    s.path([(gx + x, level(x)) for x in [-R + i * 0.5 for i in range(int(4 * R) + 1)] if math.hypot(x, level(x) - gy) < R - 0.3], TEAL)
-    for x, r in [(4, 1.6), (7.6, 2), (11, 1.4)]:      # three bumps, side by side
-        s.path(arc(gx + x, level(x) + 0.2, r, math.pi, TAU, 12), GREEN)
-    for x, y, r in [(-6, 9, 1.4), (0.5, 10.5, 1.8), (6, 9.5, 1.1), (-2, 6.5, 0.9)]:
-        s.circle(gx + x, gy + y, r, TEAL)
+    # It is drawn in its own frame, turned wv clockwise about the bulb's middle, and kept inside the glass.
+    R, wv = 16, math.radians(15)
+    turn = lambda x, y: (gx + x * math.cos(wv) - y * math.sin(wv), gy + x * math.sin(wv) + y * math.cos(wv))
+    glass = [(gx + (q[0] - gx) * 0.97, gy + (q[1] - gy) * 0.97) for q in F]
+    level = lambda x: 0.5 - 2.6 * math.sin(math.pi * (x + R) / R)
+    s.path([q for q in [turn(x, level(x)) for x in [-R - 3 + i * 0.5 for i in range(int(4 * R) + 13)]] if inside(q, glass)], TEAL)
+    for x, r in [(3.6, 1.6), (7.2, 2), (10.6, 1.4)]:      # three bumps, side by side
+        s.path([turn(x + r * math.cos(a), level(x) + 0.2 + r * math.sin(a)) for a in [math.pi + math.pi * i / 12 for i in range(13)]], GREEN)
+    for x, y, r in [(-7, 6.5, 1.4), (-0.5, 8, 1.8), (5.5, 6.5, 1.1), (-3, 4, 0.9)]:
+        s.circle(*turn(x, y), r, TEAL)
     for x, y, r in [(0.6, -11, 1.2), (-1, -19, 1.6), (0.8, -27, 1.1)]:      # rising up the neck
         s.circle(*place(x, y), r, TEAL)
     for x, y, r in [(-1.8, top - 5.4, 1.9), (2.2, top - 6.6, 2.3), (0.4, top - 10, 1.6)]:      # and frothing out of the top
@@ -165,7 +174,15 @@ def mlk_logo(s):
     rx, ry, lean = 76, 21, math.radians(-30)
     rk = lambda x, y: (rx + x * math.cos(lean) - y * math.sin(lean), ry + x * math.sin(lean) + y * math.cos(lean))
     a1 = math.asin(8.5 / 11.5)      # the body is an egg (an ellipse 5.8 by 11.5 about y = -1), cut off flat at the tail
-    body = [(5.8 * math.cos(a), -1 + 11.5 * math.sin(a)) for a in [a1 + (math.pi - 2 * a1 + TAU - math.pi) * 0 + (-math.pi - 2 * a1) * i / 48 for i in range(49)]]
+    body = [(5.8 * math.cos(a), -1 + 11.5 * math.sin(a)) for a in [a1 + (-math.pi - 2 * a1) * i / 48 for i in range(49)]]
+    n0, tip, sharp = -5, -13.7, 1.8      # the nose: above n0 the egg is drawn in to a tip, a little pointed (sharp = 2 would be round, 1 a cone)
+    wn = 5.8 * math.sqrt(1 - ((n0 + 1) / 11.5) ** 2)
+    def nose(x, y):
+        if y >= n0:
+            return (x, y)
+        y2 = n0 + (y - n0) * (n0 - tip) / (n0 + 12.5)      # stretched to reach the tip
+        return (math.copysign(wn * (1 - min(1, (n0 - y2) / (n0 - tip)) ** sharp), x), y2)
+    body = [nose(x, y) for x, y in body]
     s.path([rk(x, y) for x, y in body], K, close=True)
     s.path([rk(4.6 * math.cos(a), -5.6 - 1.4 * math.sin(a)) for a in [math.pi * i / 12 for i in range(13)]], K)      # the nose cone's seam, curved
     s.circle(*rk(0, -1), 2.3, BLUE)
