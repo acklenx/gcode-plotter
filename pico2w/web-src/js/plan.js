@@ -91,15 +91,13 @@ export function buildPlan(items, st) {
   // "color" = stop before every new colour, also between layers that have no pen change of their own. Not set: only the stops the drawing asks for.
   const mono = st.penMode === "mono", byColor = st.penMode === "color";
   let lastColor = null, parked = true;
+  // A pen change waits where the last line ended, with the pen up. (Until 2026-12-18 the pen went home for every change: a long trip there and back each time.)
   const park = msg => {
     if (mono) return;
     parked = true;
-    lines.push(goHome, msg);
-    travelMm += toHome(cur);
-    seconds += moveTime(toHome(cur), st.maxSpeed, st.startSpeed, st.accel);
-    travel.push([cur[0], cur[1], home[0], home[1]]);
-    cur = home;
-    lineDist.push(drawn, drawn);
+    if (lines[lines.length - 1] !== "M5") { lines.push("M5"); lineDist.push(drawn); }      // after a G-code layer the pen may still be down
+    lines.push(msg);
+    lineDist.push(drawn);
   };
 
   for (const doc of items) {

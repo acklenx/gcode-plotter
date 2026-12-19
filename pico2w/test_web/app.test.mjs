@@ -224,7 +224,7 @@ for (let i = 0; i < 4; i++) {
   const msg = await text("jobMsg");
   if (i === 0) { check(/Fit the Blue pen/.test(msg), "pause prompt names the pen: " + msg); await page.screenshot({ path: path.join(shots, "penchange-desktop.png") }); }
   s = await status();
-  check(s.pen === 0 && s.x === 0 && s.y === 0, "paused at home with the pen up for the change");
+  check(s.pen === 0 && !(s.x === 0 && s.y === 0), "paused where the last line ended, pen up, not sent home for the change");
   pauses++;
   await page.click("#resumeBtn");
   await until(page, () => document.getElementById("resumeBtn").hidden, null, { timeout: 20000 });
@@ -508,7 +508,7 @@ await page.click("#lyPause");
 await until(page, () => window.__S.items.length === 5 && window.__S.plan.lines.some(l => l.startsWith("M0")));
 LY = await lay();
 const lyM0 = await page.evaluate(() => { const ls = window.__S.plan.lines, i = ls.indexOf("M0 Change the pen."); return { n: ls.filter(l => l === "M0 Change the pen.").length, parked: ls[i - 1], text: ls[i] }; });
-check(LY.names.join() === "Spirograph,(pause),Sketch,Maker Lab Kids,Second" && lyM0.n === 1 && lyM0.parked === "G0 X0 Y0" && lyM0.text === "M0 Change the pen.", "a pen change sits after the selected layer and pauses the job there, parked at home: " + LY.names.join() + " " + JSON.stringify(lyM0));
+check(LY.names.join() === "Spirograph,(pause),Sketch,Maker Lab Kids,Second" && lyM0.n === 1 && lyM0.parked === "M5" && lyM0.text === "M0 Change the pen.", "a pen change sits after the selected layer and pauses the job there, pen up, without going home: " + LY.names.join() + " " + JSON.stringify(lyM0));
 // colour and delete
 await page.click("#lyColor"); await page.locator("#lySwatches button").nth(2).click(); await page.waitForTimeout(200);
 check(await page.evaluate(() => { const d = window.__S.items[0]; return d.layers.length === 1 && d.layers[0].color === "#1f5fb4" && window.__S.plan.strokes.filter(x => x.item === d.id).every(x => x.color === "#1f5fb4"); }), "a layer can be given another colour");

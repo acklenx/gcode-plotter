@@ -59,7 +59,7 @@ it offers to delete every layer. Deleting the last layer leaves a new blank one.
 
 A drawing with more than one colour, or with a pen change in it, asks when it is started:
 **One colour** draws all of it with the pen that is in the holder, without stopping; **In colour**
-stops before each new colour, parks at home and waits while you change the pen.
+stops before each new colour, lifts the pen and waits where it is while you change the pen.
 
 ## Upload
 
