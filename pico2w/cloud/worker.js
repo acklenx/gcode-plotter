@@ -1,4 +1,5 @@
 // Pen plotter logs and tests: a Cloudflare Worker in front of a D1 database (binding name DB; tables in schema.sql).
+// Deployed from GitHub by Cloudflare Workers Builds on every push to main (wrangler.jsonc).
 //   POST /report        {"plotter","source":"plotter|app","kind":"log|selftest|result","fw","task","lines":[...]}
 //                       from the plotter (on the home Wi-Fi) or the app (passing the plotter's log on over Bluetooth)
 //   GET  /tasks?plotter=<id>   tests queued for that plotter (or for any): handed out once, marked taken

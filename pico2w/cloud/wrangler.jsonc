@@ -1,0 +1,17 @@
+// The pen plotter logs Worker. Deployed by Cloudflare Workers Builds from GitHub (acklenx/gcode-plotter, root directory
+// pico2w/cloud, deploy command "npx wrangler deploy") on every push to main. The database is created by hand in the
+// dashboard (schema.sql); its id goes below.
+{
+  "name": "penplotter-logs",
+  "main": "worker.js",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "penplotter",
+      "database_id": "PUT-THE-DATABASE-ID-HERE"
+    }
+  ]
+}
