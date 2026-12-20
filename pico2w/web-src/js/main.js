@@ -260,6 +260,7 @@ async function poll() {
 // ---------- boot ----------
 S.paper = new Paper($("paper"), $("paperWrap"));
 window.__S = S;            // handles for the automated tests
+window.__api = api;
 $("plotterChip").onclick = plottersBox;
 watchForPlotters(() => render());
 window.__clear = () => { clearAll(); resetHistory(); };

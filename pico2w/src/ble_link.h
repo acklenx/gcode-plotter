@@ -8,6 +8,8 @@
 // than one packet loses pieces. TxChar keeps the whole reply and sends the next piece only when the radio has taken
 // the last one.
 //
+// Writes may come with or without response (the app sends without, so a request is not held up by one round trip per
+// packet); the queue holds 8 KB and the app sends one request at a time, under 1 KB.
 // Writes are taken as they come (the library ignores write offsets), so the app keeps each write within one packet.
 // It asks how big that is with the line "@MTU", answered here, not by the controller.
 #pragma once
@@ -41,9 +43,24 @@ public:
     return con_handle ? att_server_get_mtu(con_handle) : 23;
   }
   bool connected() { return con_handle != 0; }
+  // Ask the phone for a short connection interval (7.5 to 15 ms instead of Android's usual 30 to 50): every packet waits for
+  // the next connection event, so this sets how fast short requests are answered. Asked once, a moment after connecting,
+  // when the phone has finished its own setting up. The phone may say no; nothing else depends on it.
+  void askFast() {
+    if (fastAsked_ || !con_handle) return;               // the usual case: no lock taken
+    BluetoothLock lock;
+    if (con_handle && !fastAsked_ && millis() - connectedAt_ > 1500) {
+      fastAsked_ = true;
+      gap_request_connection_parameter_update(con_handle, 6, 12, 0, 300);
+    }
+  }
 
 protected:
-  void setConHandle(uint16_t c) override { BLECharacteristic::setConHandle(c); }
+  void setConHandle(uint16_t c) override {
+    BLECharacteristic::setConHandle(c);
+    connectedAt_ = millis();
+    fastAsked_ = false;
+  }
   void disconnected() override {
     BLECharacteristic::disconnected();
     out_.clear();
@@ -59,21 +76,28 @@ private:
   static void canSend(void *ctx) {
     TxChar *t = (TxChar *)ctx;
     t->pending_ = false;
-    if (!t->con_handle || t->out_.empty()) return;
+    if (!t->con_handle) return;
     size_t room = att_server_get_mtu(t->con_handle) - 3;
-    size_t n = t->out_.size() < room ? t->out_.size() : room;
-    if (att_server_notify(t->con_handle, t->_valueHandle, (uint8_t *)t->out_.data(), n) == 0) t->out_.erase(0, n);
+    // as many packets as the radio will take now: several fit in one connection event
+    for (int k = 0; k < 8 && !t->out_.empty(); k++) {
+      if (k && !att_server_can_send_packet_now(t->con_handle)) break;
+      size_t n = t->out_.size() < room ? t->out_.size() : room;
+      if (att_server_notify(t->con_handle, t->_valueHandle, (uint8_t *)t->out_.data(), n) != 0) break;
+      t->out_.erase(0, n);
+    }
     t->kick();                                             // more to go (or the radio was busy): ask again
   }
   btstack_context_callback_registration_t reg_;
   std::string out_;
   bool pending_ = false;
+  bool fastAsked_ = false;
+  uint32_t connectedAt_ = 0;
 };
 
 // Phone -> plotter: bytes go into a queue the main loop drains, like Serial.
 class RxChar : public BLECharacteristic, public BLECharacteristicCallbacks {
 public:
-  RxChar() : BLECharacteristic(BLEUUID(RX), BLEWrite, "plotter requests"), q_(8192) { setCallbacks(this); }
+  RxChar() : BLECharacteristic(BLEUUID(RX), BLEWrite | BLEWriteWithoutResponse, "plotter requests"), q_(8192) { setCallbacks(this); }
   int read() {
     uint8_t c;
     return q_.read(&c) ? c : -1;
@@ -108,6 +132,7 @@ public:
   }
   // handle(line) -> reply line for "@..." requests; called from the main loop
   template <typename F> void poll(F handle) {
+    tx_.askFast();
     int c;
     while ((c = rx_.read()) >= 0) {
       if (c == '\n' || c == '\r') {

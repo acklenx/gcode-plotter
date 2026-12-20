@@ -224,6 +224,7 @@ export function initSettings({connectUsb, connectBluetooth}) {
   $("usbBtn").onclick = connectUsb;
   $("bleBtn").hidden = !api.canBluetooth();
   $("bleBtn").onclick = connectBluetooth;
+  on("status", () => { const t = api.linkInfo(), el = $("linkNote"); el.hidden = !t; if (t) el.textContent = "Bluetooth: " + t; });
   $("backupBtn").onclick = () => {
     const st = Object.assign({}, S.settings);
     delete st.net; delete st.version;

@@ -28,7 +28,7 @@ const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
 await page.addInitScript(() => {
   const MTU = 185, ROOM = MTU - 3;
-  const B = window.__ble = { lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0 };
+  const B = window.__ble = { held: [], lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0 };
   const SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
   const listeners = {};
   let notifying = false, connected = false, buf = "";
@@ -46,7 +46,10 @@ await page.addInitScript(() => {
     }
   };
   const rx = {
-    async writeValueWithResponse(data) {
+    properties: { write: true, writeWithoutResponse: true },
+    async writeValueWithoutResponse(data) { B.quick = (B.quick || 0) + 1; return this.writeValueWithResponse(data, true); },
+    async writeValueWithResponse(data, quick) {
+      if (!quick) B.slow = (B.slow || 0) + 1;
       if (!connected) throw new Error("GATT Server is disconnected.");
       B.maxWrite = Math.max(B.maxWrite, data.byteLength);
       if (data.byteLength > ROOM) throw new Error("write longer than one packet: " + data.byteLength);
@@ -61,8 +64,9 @@ await page.addInitScript(() => {
         const m = /^@(\S+) (\S+)(?: ([\s\S]*))?$/.exec(line);
         if (!m) { notify("ERR only @ requests over Bluetooth\n"); continue; }
         const body = (m[3] || "").replace(/\\(.)/g, (_, ch) => (ch === "n" ? "\n" : ch));
+        if (B.hold) { B.held.push(line); }
         window.__realFetch(m[2], { method: m[1], headers: { "X-Requested-With": "plotter" }, body: m[1] === "POST" ? body : undefined, cache: "no-store" })
-          .then(async r => notify("@" + r.status + " " + (await r.text()) + "\n"));
+          .then(async r => { const t = "@" + r.status + " " + (await r.text()) + "\n"; while (B.hold) await new Promise(f => setTimeout(f, 20)); notify(t); });
       }
     },
   };
@@ -101,7 +105,7 @@ const httpBefore = await page.evaluate(() => window.__httpApiCalls);
 await page.waitForTimeout(1500);
 const s1 = await page.evaluate(() => ({ lines: window.__ble.lines, http: window.__httpApiCalls, about: document.getElementById("aboutNote").textContent }));
 check(s1.lines > 2 && s1.http === httpBefore, "after connecting, status polling goes over Bluetooth only (" + s1.lines + " lines, no HTTP)");
-check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about), "the app says it is connected by Bluetooth, and to which plotter: " + s1.about);
+check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about) && /182-byte packets, last answer \d+ ms/.test(await page.textContent("#linkNote")), "the app says it is connected by Bluetooth, and to which plotter: " + s1.about);
 check(await page.evaluate(() => window.__ble.maxNote > 100 && window.__ble.notes > window.__ble.lines), "replies longer than one packet are put back together");
 // jog
 await page.click("#tab-control");
@@ -109,6 +113,22 @@ await page.click('#stepSeg [data-step="5"]');
 await page.click('[aria-label^="Move right"]');
 await until(page, () => document.getElementById("posX").textContent.trim() === "5.0");
 check(true, "jogging works over Bluetooth");
+check(await page.evaluate(() => window.__ble.quick > 5 && !window.__ble.slow), "requests are written without waiting for a response to each packet");
+// a button press goes ahead of background checks: with replies held, queue four status checks and then a command
+await page.evaluate(() => { window.__ble.hold = true; });
+await page.waitForTimeout(300);
+const order = await page.evaluate(async () => {
+  const n0 = window.__ble.sample.length;
+  const ps = [0, 1, 2, 3].map(() => window.__api.status().catch(() => {}));
+  ps.push(window.__api.gcode("G4 P0").catch(() => {}));
+  await new Promise(f => setTimeout(f, 200));
+  window.__ble.hold = false;
+  await Promise.all(ps);
+  await new Promise(f => setTimeout(f, 200));
+  return window.__ble.sample.slice(n0 - 1, n0 + 6);
+});
+const iCmd = order.findIndex(l => l.startsWith("@POST /api/gcode"));
+check(iCmd >= 0 && iCmd <= 2, "a command goes ahead of queued status checks: " + order.map(l => l.slice(0, 22)).join(" | "));
 // the plotter goes out of range for a moment, then comes back by itself
 await page.evaluate(() => { window.__ble.refuse = true; window.__ble.drop(); });
 await page.waitForTimeout(2500);

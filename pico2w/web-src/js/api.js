@@ -25,7 +25,7 @@ async function httpRequest(method, path, body) {
 // Both cable and radio carry the same text lines: "@METHOD path body" out (newlines in the body escaped),
 // "@code json" back. Anything else coming back (G-code replies, start-up text) is ignored.
 class LineLink {
-  constructor(name) { this.name = name; this.waiters = []; this.chain = Promise.resolve(); this.buf = ""; }
+  constructor(name) { this.name = name; this.waiters = []; this.queue = []; this.busy = false; this.buf = ""; this.ms = 0; }
   feed(text) {
     this.buf += text;
     let i;
@@ -40,28 +40,42 @@ class LineLink {
     // gone for good (cable out, or Bluetooth not back after a minute): demo mode, whose notice bar offers to connect again
     if (link === this) { link = null; demo = demo || new DemoPlotter(); conn.mode = "demo"; conn.label = "Demo"; emit("conn"); }
   }
-  // one line out, the next "@..." line back
-  ask(text, ms = 8000) {
-    const run = async () => {
-      let waiter, timer;
-      const reply = new Promise((res, rej) => {
-        waiter = line => { clearTimeout(timer); line === null ? rej(new Error("lost the " + this.name + " connection")) : res(line); };
-        // if no answer comes, give up on this one only: later answers must not be matched to it
-        timer = setTimeout(() => { drop(); rej(new Error("no answer over " + this.name)); }, ms);
-      });
-      const drop = () => { const i = this.waiters.indexOf(waiter); if (i >= 0) this.waiters.splice(i, 1); };
-      this.waiters.push(waiter);
-      try { await this.write(text + "\n"); }
-      catch (e) { clearTimeout(timer); drop(); reply.catch(() => {}); throw e; }      // never sent: no answer is coming for it
-      return reply;
-    };
-    const p = this.chain.then(run, run);
-    this.chain = p.catch(() => {});
-    return p;
+  // One line out, the next "@..." line back; one at a time, as the reply carries no id. Background checks (low) wait behind
+  // everything else, so a button press never queues behind status polls: it waits at most for the one already on its way.
+  ask(text, ms = 8000, low = false) {
+    return new Promise((res, rej) => {
+      const job = {text, ms, res, rej, low};
+      const at = low ? -1 : this.queue.findIndex(j => j.low);
+      if (at < 0) this.queue.push(job); else this.queue.splice(at, 0, job);
+      this.pump();
+    });
+  }
+  pump() {
+    if (this.busy || !this.queue.length) return;
+    this.busy = true;
+    const job = this.queue.shift();
+    this.once(job.text, job.ms).then(job.res, job.rej).finally(() => { this.busy = false; this.pump(); });
+  }
+  async once(text, ms) {
+    let waiter, timer;
+    const t0 = performance.now();
+    const reply = new Promise((res, rej) => {
+      waiter = line => { clearTimeout(timer); line === null ? rej(new Error("lost the " + this.name + " connection")) : res(line); };
+      // if no answer comes, give up on this one only: later answers must not be matched to it
+      timer = setTimeout(() => { drop(); rej(new Error("no answer over " + this.name)); }, ms);
+    });
+    const drop = () => { const i = this.waiters.indexOf(waiter); if (i >= 0) this.waiters.splice(i, 1); };
+    this.waiters.push(waiter);
+    try { await this.write(text + "\n"); }
+    catch (e) { clearTimeout(timer); drop(); reply.catch(() => {}); throw e; }      // never sent: no answer is coming for it
+    const line = await reply;
+    this.ms = Math.round(performance.now() - t0);      // how long the last request took, sent and answered
+    return line;
   }
   async request(method, path, body) {
     const esc = (body || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n");
-    const line = await this.ask(`@${method} ${path}${esc ? " " + esc : ""}`);
+    const low = method === "GET" && (path === "/api/status" || path.startsWith("/api/log"));
+    const line = await this.ask(`@${method} ${path}${esc ? " " + esc : ""}`, 8000, low);
     const sp = line.indexOf(" ");
     let json = null;
     try { json = JSON.parse(line.slice(sp + 1)); } catch (e) { /* not json */ }
@@ -135,7 +149,12 @@ class BleLink extends LineLink {
   }
   async write(text) {
     const bytes = new TextEncoder().encode(text);
-    for (let i = 0; i < bytes.length; i += this.room) await this.rx.writeValueWithResponse(bytes.slice(i, i + this.room));
+    // without a response when the plotter offers it: no round trip per packet (its queue holds far more than one request)
+    const quick = this.rx.properties && this.rx.properties.writeWithoutResponse && this.rx.writeValueWithoutResponse;
+    for (let i = 0; i < bytes.length; i += this.room) {
+      const part = bytes.slice(i, i + this.room);
+      await (quick ? this.rx.writeValueWithoutResponse(part) : this.rx.writeValueWithResponse(part));
+    }
   }
   disconnect() { this.dropped = true; if (this.device.gatt.connected) this.device.gatt.disconnect(); }
 }
@@ -184,6 +203,8 @@ export const api = {
     await l.open();
     return use(l, "serial", "USB");
   },
+  // for the About line: how the link is doing ("" when there is nothing to say)
+  linkInfo: () => (conn.mode === "ble" && link ? `${link.room}-byte packets, last answer ${link.ms} ms` : ""),
   canBluetooth: () => !!(navigator.bluetooth && window.isSecureContext),
   async connectBluetooth() {
     const device = await navigator.bluetooth.requestDevice({filters: [{namePrefix: "PenPlotter"}, {services: [BLE_SERVICE]}], optionalServices: [BLE_SERVICE]});
