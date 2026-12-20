@@ -130,8 +130,13 @@ private:
   }
   // as many packets as the radio will take now (its buffers, not this loop, are the limit): several go out in one connection
   // event, as many as the phone and the radio agree on. With the Bluetooth lock held (the callback runs with it).
+  // Each packet small enough to cross to the radio in one piece. A longer one is cut up on its way to the radio (its buffers
+  // hold 251 bytes, used as 248), and on the Pico W a packet in three or more pieces never left: a phone's log (2026-12-20)
+  // had every answer of 460 bytes (two pieces) arrive and every one starting with 509 bytes (three) lost, holding up the rest.
+  static const size_t ONE_PIECE = 240;
   void sendNow() {
     size_t room = att_server_get_mtu(con_handle) - 3;
+    if (room > ONE_PIECE) room = ONE_PIECE;
     int k = 0;
     while (k < 32 && !out_.empty()) {
       if (!att_server_can_send_packet_now(con_handle)) { if (k) fullTimes++; break; }
