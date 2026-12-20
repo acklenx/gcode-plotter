@@ -6,6 +6,8 @@
   "main": "worker.js",
   "compatibility_date": "2025-12-01",
   "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,      // keep variables set in the dashboard across deploys (READ_KEY should be a Secret, which is kept anyway)
   "observability": { "enabled": true },
   "d1_databases": [
     {
