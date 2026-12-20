@@ -836,7 +836,9 @@ await page.click("#set-calib summary");
 await page.fill('#set-calib [aria-label="Measured X length in mm"]', "49");
 await page.fill('#set-calib [aria-label="Measured Y length in mm"]', "51");
 await page.click("#set-calib .btn.ghost");
-check(await page.inputValue("#set-calib input >> nth=0") === "102.04" && await page.inputValue("#set-calib input >> nth=1") === "98.04", "calibration calculator works out new steps per mm");
+// new steps/mm = old x commanded 50 mm / measured, from whatever the plotter holds (54.1 on a fresh one)
+const calWant = [(set.stepsPerMmX * 50 / 49).toFixed(2), (set.stepsPerMmY * 50 / 51).toFixed(2)];
+check(await page.inputValue("#set-calib input >> nth=0") === calWant[0] && await page.inputValue("#set-calib input >> nth=1") === calWant[1], "calibration calculator works out new steps per mm (" + calWant.join(", ") + ")");
 await page.click("#set-switches summary");
 await page.locator("#set-switches .switch").first().click();
 await page.click("#set-switches .btn.primary");

@@ -6,7 +6,7 @@ import {emit, toast, prefs} from "./util.js";
 export const S = {
   online: false,
   status: null,
-  settings: {areaW: 80, areaH: 80, stepsPerMmX: 100, stepsPerMmY: 100, maxSpeed: 8, drawSpeed: 8, startSpeed: 2.5, accel: 15, penUp: 60, penDown: 80, penSettleMs: 150, penRate: 70, endstops: 0},
+  settings: {areaW: 80, areaH: 80, stepsPerMmX: 54.1, stepsPerMmY: 54.1, maxSpeed: 8, drawSpeed: 8, startSpeed: 2.5, accel: 15, penUp: 60, penDown: 80, penSettleMs: 150, penRate: 70, endstops: 0},
   paper: null,
   step: prefs.get("step", 5),
   items: [],        // the drawing: a stack of layers, drawn first to last (see doc.js)

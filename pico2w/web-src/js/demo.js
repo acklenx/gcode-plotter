@@ -2,7 +2,7 @@
 // without a real one (for example from a hosted copy). Same API as the firmware.
 const QLEN = 32;
 import {homeXY} from "./geom.js";
-const DEF = {stepsPerMmX: 100, stepsPerMmY: 100, areaW: 80, areaH: 80, invertX: 0, invertY: 1, reverseY2: 0, backlashX: 0, backlashY: 0, maxSpeed: 8, drawSpeed: 8,
+const DEF = {stepsPerMmX: 54.1, stepsPerMmY: 54.1, areaW: 80, areaH: 80, invertX: 0, invertY: 1, reverseY2: 0, backlashX: 0, backlashY: 0, maxSpeed: 8, drawSpeed: 8,
   startSpeed: 2.5, accel: 15, penUp: 60, penDown: 80, penSettleMs: 150, penRate: 70, endstops: 0, endstopNC: 0, homeDirX: -1,
   homeDirY: -1, homeSpeed: 4, homeBackoff: 3, softLimits: 0, hardLimits: 1, idleReleaseS: 5, ipLast: 200, name: "Demo plotter", ssid: ""};
 

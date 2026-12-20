@@ -110,8 +110,12 @@ export async function freshIdle(ms = 20000) {
 async function run(name, lines) {
   S.uploading = true;
   try { await api.runJob(name, lines); } finally { S.uploading = false; }
-  for (let i = 0; i < 40 && !jobActive(); i++) await sleep(150);
-  while (jobActive()) await sleep(200);
+  // Ask the plotter itself: the job has been started, so what it says is about this job. A short job can start and end between two of the
+  // page's status polls; waiting to see it active then cost 6 s (seen with 54.1 steps per mm, where the reference push is quicker).
+  for (;;) {
+    try { const st = await api.status(); S.status = st; if (!(st.job && st.job.active)) break; } catch (e) { if (!S.online) break; }
+    await sleep(200);
+  }
   await idle();
 }
 // Run a staircase with the "It stalled" box open. Returns the step that was running when it was pressed, or -1 if it ran to the end.

@@ -43,7 +43,9 @@ export function initControl() {
   // Home and the far corner come from the settings: never move by settings that are not this plotter's (still loading).
   const settingsReady = () => {
     const st = S.status, have = S.settings;
-    if (!st || st.cfg === undefined || (have && have.cfg === st.cfg)) return true;
+    // demo settings carry no cfg, and another plotter's carry another id; a cfg that differs only because
+    // a save here is newer than the last status is fine
+    if (!st || st.cfg === undefined || (have && have.cfg !== undefined && have.id === st.id)) return true;
     toast("Still reading the plotter's settings. Try again in a moment.", "err");
     loadSettings().catch(() => {});
     return false;
