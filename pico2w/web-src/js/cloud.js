@@ -10,7 +10,9 @@ import * as diag from "./diag.js";
 
 export const CLOUD = "https://penplotter-logs.cloudflare-com-cc6.workers.dev/";
 const EVERY = 15000;
-let busy = false;
+let busy = false, lastWhy = "";
+// why the cloud was not used, logged once each time the reason changes (so a silent failure shows in the app log)
+function why(text) { if (text !== lastWhy) { lastWhy = text; diag.log("cloud", text); } }
 const seen = key => { try { return JSON.parse(localStorage.getItem("pp.cloud") || "{}")[key]; } catch (e) { return undefined; } };
 const mark = (key, v) => { try { const m = JSON.parse(localStorage.getItem("pp.cloud") || "{}"); m[key] = v; localStorage.setItem("pp.cloud", JSON.stringify(m)); } catch (e) { /* off */ } };
 
@@ -20,11 +22,14 @@ async function post(report) {
 }
 
 export async function cloudTick() {
-  if (busy || !conn.mode || conn.mode === "demo" || !navigator.onLine) return;
+  if (busy) return;
+  if (!conn.mode || conn.mode === "demo") return why("not sending: no plotter connected");
+  if (!navigator.onLine) return why("not sending: this phone is offline");
   const st = S.status || {}, set = S.settings || {};
-  if (+set.cloudLog === 0) return;
+  if (+set.cloudLog === 0) return why("not sending: the plotter's Send logs setting is off");
   const id = st.id || set.id;
-  if (!id || !/^[A-Za-z0-9_-]{1,40}$/.test(id) || id === "sim" && !window.__cloudTest) return;      // the simulator (tests): not unless asked
+  if (id === "sim" && !window.__cloudTest) return;      // the simulator (tests): not unless asked
+  if (!id || !/^[A-Za-z0-9_-]{1,40}$/.test(id)) return why("not sending: no plotter id in its status (" + JSON.stringify(id) + ")");
   busy = true;
   try {
     const fw = set.version || "";
@@ -42,7 +47,8 @@ export async function cloudTick() {
       await post({plotter: id, source: "plotter", kind: "log", fw, lines});
       mark(plotKey, d.seq);
     }
-  } catch (e) { /* offline or the cloud is away: next time */ }
+    why("sending to the cloud: working");
+  } catch (e) { why("sending to the cloud failed: " + e.message); }
   finally { busy = false; }
 }
 
@@ -95,7 +101,7 @@ async function taskTick() {
     if (!r.ok) return;
     const {tasks} = await r.json();
     for (const t of tasks || []) await runTask(st.id, t);
-  } catch (e) { /* offline: next time */ }
+  } catch (e) { why("asking the cloud for tests failed: " + e.message); }
   finally { taskBusy = false; }
 }
 
