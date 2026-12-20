@@ -157,6 +157,13 @@ static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate, hwRev and cloud
 #define SERVO_MAX 270.0f
 #define SPEED_CEILING 1000.0f
 #define ACCEL_CEILING 20000.0f
+// the drawing area a new plotter starts with, in mm (platformio.ini sets the machine's own; the simulator and tests keep 80 x 80)
+#ifndef DEFAULT_AREA_W
+#define DEFAULT_AREA_W 80
+#endif
+#ifndef DEFAULT_AREA_H
+#define DEFAULT_AREA_H 80
+#endif
 #ifndef DEFAULT_STEPS_PER_MM
 #define DEFAULT_STEPS_PER_MM 100.0f
 #endif

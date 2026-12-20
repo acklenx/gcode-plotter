@@ -10,8 +10,8 @@ void settingsDefaults(Settings &s) {
   s.version = SETTINGS_VERSION;
   s.size = sizeof(Settings);
   s.stepsPerMmX = s.stepsPerMmY = DEFAULT_STEPS_PER_MM;
-  s.areaW = 80;
-  s.areaH = 80;
+  s.areaW = DEFAULT_AREA_W;
+  s.areaH = DEFAULT_AREA_H;
   s.invertX = DEFAULT_INVERT_X;
   s.invertY = DEFAULT_INVERT_Y;
   s.maxSpeed = 8;
