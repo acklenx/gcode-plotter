@@ -56,11 +56,6 @@ export default {
       const r = await env.DB.prepare("INSERT INTO tasks (plotter, test, args) VALUES (?, ?, ?)").bind(t.plotter, t.test, String(t.args || "").slice(0, 200)).run();
       return json({ ok: true, id: r.meta ? r.meta.last_row_id : null });
     }
-    if (url.pathname === "/keycheck") {      // is READ_KEY set, and which one: its length and the first 8 hex digits of its SHA-256, never the key
-      const k = env.READ_KEY || "";
-      const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k)));
-      return json({ set: !!k, length: k.length, sha8: [...d.slice(0, 4)].map(b => b.toString(16).padStart(2, "0")).join(""), trimmedDiffers: k !== k.trim() });
-    }
     if (url.pathname === "/") return new Response("pen plotter logs\n", { headers: CORS });
     return json({ error: "not found" }, 404);
   },
