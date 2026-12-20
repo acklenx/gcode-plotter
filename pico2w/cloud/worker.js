@@ -3,9 +3,11 @@
 //   POST /report        {"plotter","source":"plotter|app","kind":"log|selftest|result","fw","task","lines":[...]}
 //                       from the plotter (on the home Wi-Fi) or the app (passing the plotter's log on over Bluetooth)
 //   GET  /tasks?plotter=<id>   tests queued for that plotter (or for any): handed out once, marked taken
-// Nothing here reads reports back: they are read with the database's own API, by whoever holds a token for it.
+//   GET  /reports?plotter=&since=&limit=     reports, newest first        } only with "Authorization: Bearer <READ_KEY>",
+//   POST /tasks {"plotter","test","args"}       queue a test for a plotter } READ_KEY being a secret set on this Worker
+// The key reaches this database only, and only these two things: no Cloudflare token is needed to read the logs.
 // Limits keep a stuck or hostile sender from filling it: 64 KB a report, 30 reports a minute from one plotter.
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" };      // no Authorization: a page elsewhere cannot use the key
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", ...CORS } });
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -36,6 +38,23 @@ export default {
       const { results } = await env.DB.prepare("SELECT id, test, args FROM tasks WHERE state = 'queued' AND (plotter = ? OR plotter = '*') ORDER BY id LIMIT 5").bind(p).all();
       for (const t of results) await env.DB.prepare("UPDATE tasks SET state = 'taken', taken_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").bind(t.id).run();
       return json({ tasks: results });
+    }
+    // reading reports and queuing tests: the key holder only
+    if (url.pathname === "/reports" || (url.pathname === "/tasks" && req.method === "POST") || url.pathname === "/tasklist") {
+      const auth = req.headers.get("Authorization") || "";
+      if (!env.READ_KEY || env.READ_KEY.length < 24 || auth !== "Bearer " + env.READ_KEY) return json({ error: "key" }, 403);
+      if (url.pathname === "/reports") {
+        const p = url.searchParams.get("plotter"), since = +(url.searchParams.get("since") || 0), limit = Math.min(+(url.searchParams.get("limit") || 50), 500);
+        const q = p ? env.DB.prepare("SELECT * FROM reports WHERE plotter = ? AND id > ? ORDER BY id DESC LIMIT ?").bind(p, since, limit)
+                    : env.DB.prepare("SELECT * FROM reports WHERE id > ? ORDER BY id DESC LIMIT ?").bind(since, limit);
+        return json({ reports: (await q.all()).results });
+      }
+      if (url.pathname === "/tasklist") return json({ tasks: (await env.DB.prepare("SELECT * FROM tasks ORDER BY id DESC LIMIT 100").all()).results });
+      let t;
+      try { t = await req.json(); } catch { return json({ error: "not JSON" }, 400); }
+      if (!(t.plotter === "*" || ID.test(t.plotter || "")) || !/^[a-z][a-z0-9-]{0,30}$/.test(t.test || "")) return json({ error: "plotter or test" }, 400);
+      const r = await env.DB.prepare("INSERT INTO tasks (plotter, test, args) VALUES (?, ?, ?)").bind(t.plotter, t.test, String(t.args || "").slice(0, 200)).run();
+      return json({ ok: true, id: r.meta ? r.meta.last_row_id : null });
     }
     if (url.pathname === "/") return new Response("pen plotter logs\n", { headers: CORS });
     return json({ error: "not found" }, 404);
