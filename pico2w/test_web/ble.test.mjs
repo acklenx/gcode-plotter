@@ -132,15 +132,21 @@ await page.addInitScript(() => {
       disconnect() { connected = false; },
     },
   };
+  // in range again: the plotter is heard advertising (Chrome fires advertisementreceived while watchAdvertisements runs)
+  device.watchAdvertisements = async () => { B.watching = true; };
+  device.unwatchAdvertisements = () => { B.watching = false; };
+  B.advertise = () => { if (B.watching && device.onadvertisementreceived) device.onadvertisementreceived({ device }); };
+  if (localStorage.getItem("fake.refuse")) B.refuse = true;
   B.drop = () => { connected = false; for (const f of device._l) f({}); };
   window.__realFetch = window.fetch.bind(window);
   window.__httpApiCalls = 0;
   // no plotter over the network: the page starts in demo mode, like the installed app away from the plotter's Wi-Fi
   window.fetch = (u, o) => { if (String(u).includes("/api/")) { window.__httpApiCalls++; (window.__urls = window.__urls || []).push(String(u)); return Promise.reject(new TypeError("Failed to fetch")); } return window.__realFetch(u, o); };
-  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async o => { B.options = o; localStorage.setItem("fake.allowed", "1"); return device; }, getDevices: async () => (localStorage.getItem("fake.allowed") ? [device] : []) }, configurable: true });
+  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async o => { B.options = o; localStorage.setItem("fake.allowed", "1"); return device; }, ...(localStorage.getItem("fake.nogd") ? {} : { getDevices: async () => (localStorage.getItem("fake.allowed") ? [device] : []) }) }, configurable: true });
 });
 await page.goto(base);
-await until(page, () => document.getElementById("stateText").textContent === "Demo · Ready");
+await until(page, () => document.getElementById("stateText").textContent === "Demo");
+check(await page.evaluate(() => document.getElementById("stateDot").className === "dot err"), "demo mode, no plotter: the pill says Demo with a red dot, not Ready");
 await page.click("#tab-settings");
 check(await page.isVisible("#bleBtn"), "Connect by Bluetooth is offered when the browser supports it");
 await page.click("#bleBtn");
@@ -308,10 +314,35 @@ check(timing.ok && timing.took < 1500, "a command goes out and is answered while
 await page.evaluate(() => localStorage.setItem("fake.oldfw", "1"));
 await page.reload();
 const plotterName = (await (await fetch(base + "/api/settings")).json()).name;
+await until(page, () => window.__ble && window.__ble.connects === 1 && window.__S.status && document.getElementById("stateDot").className === "dot warn" && document.getElementById("stateText").textContent === "Demo", null, 7000);
+check(true, "connected, the plotter's settings not read yet: the pill says Demo with a yellow dot");
 await until(page, n => window.__S.settings && window.__S.settings.name === n && /^ble /.test(window.__S.settingsFrom || ""), plotterName, 16000);      // 8 s unanswered, then the next look
 check(true, "older firmware, first settings fetch lost: the plotter's own settings replace the demo's");
+await until(page, () => document.getElementById("stateDot").className === "dot ok" && document.getElementById("stateText").textContent === "Ready", null, 3000);
+check(true, "settings read: the pill turns green and says Ready");
 await page.evaluate(() => localStorage.removeItem("fake.oldfw"));
-await restoreApp(base);      // put the plotter's app back as it was, for the tests after this one
+// out of range when the app opens, then back: connected the moment it is heard advertising, not at the next try
+await page.evaluate(() => localStorage.setItem("fake.refuse", "1"));
+await page.reload();
+await until(page, () => window.__ble && window.__ble.watching && document.getElementById("stateText").textContent === "Demo", null, 8000);
+const heardMs = await page.evaluate(async () => {
+  await new Promise(r => setTimeout(r, 400));      // between tries
+  window.__ble.refuse = false;
+  const t0 = performance.now();
+  window.__ble.advertise();
+  while (!(window.__ble.connects >= 1 && document.getElementById("stateDot").className !== "dot err") && performance.now() - t0 < 2500) await new Promise(r => setTimeout(r, 20));
+  return performance.now() - t0;
+});
+check(heardMs < 1200, "plotter back in range: connected as soon as it is heard advertising (" + Math.round(heardMs) + " ms, the next try was 3 s away)");
+await page.evaluate(() => localStorage.removeItem("fake.refuse"));
+// a browser that cannot reconnect by itself (Chrome on Android without its two flags): says so, does not fail silently
+await page.evaluate(() => localStorage.setItem("fake.nogd", "1"));
+await page.reload();
+await until(page, () => /two flags/.test(document.getElementById("bannerText").textContent), null, 8000);
+await until(page, () => (localStorage.getItem("pp.diag") || "").includes("does not let a page reconnect by itself"), null, 3000);
+check(true, "no getDevices: the notice and the log say auto-connect needs Chrome's two flags");
+await page.evaluate(() => localStorage.removeItem("fake.nogd"));
+await restoreApp(base);     // put the plotter's app back as it was, for the tests after this one
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? fails + " of " + count + " FAILED" : "all " + count + " Bluetooth-path checks passed");

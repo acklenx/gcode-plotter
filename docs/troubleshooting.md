@@ -37,6 +37,7 @@ as its status checks (every 0.3 s while moving, 0.9 s when idle).
 | The plotter's Wi-Fi disappears when a phone connects by Bluetooth | On purpose: Bluetooth answers faster without it. It comes back 10 seconds after the phone disconnects. To keep it, Settings, Wi-Fi, *Wi-Fi while a phone is connected by Bluetooth*: *Keep it on* |
 | No Wi-Fi at all, not even its own network | *Wi-Fi while a phone is connected by Bluetooth* is set to *Always off*. Connect by Bluetooth or USB and set it back |
 | Buttons are slow over Bluetooth | Settings, About: if the phone refused the fast link or talks every 30 ms or more, move closer or turn off other Bluetooth devices. A long hold-up in the plotter names its cause there |
+| The app never connects by Bluetooth by itself | Chrome on Android keeps this off: open `chrome://flags`, turn on *Experimental Web Platform features* and *Use the new permissions backend for Web Bluetooth*, press *Relaunch*, then connect once with the button. After that it connects as soon as the plotter is on and in range. The app log says when the browser does not allow it |
 | The plotter is not in the Bluetooth list | Firmware from before Bluetooth (flash the current `penplotter-pico2w.uf2`), or too far away. It is listed as `PenPlotter` and its name |
 
 ## The status light

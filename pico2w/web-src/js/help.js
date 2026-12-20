@@ -38,6 +38,8 @@ function helpBody() {
       ["Ctrl+D", "duplicate"], ["Ctrl+G / Ctrl+Shift+G", "group, ungroup"], ["Arrows", "nudge 1 mm (Shift: 5 mm); on Move, jog the pen"],
       ["Delete", "remove the selected layers"], ["Esc", "select nothing"],
     ]),
+    h("h3", {text: "Bluetooth"}),
+    h("p", {text: "Press Connect by Bluetooth once and pick your plotter. To have the app connect by itself every time it opens, Chrome on Android needs two settings that are off by default: open chrome://flags in a new tab, turn on Experimental Web Platform features and Use the new permissions backend for Web Bluetooth, then press Relaunch. Connect once more with the button; after that it connects as soon as the plotter is on and in range."}),
     h("h3", {text: "The light on the plotter"}),
     list([
       ["Steady:", "a phone or computer is connected."],

@@ -46,7 +46,7 @@ if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primar
 await page.waitForSelector("#resumeBtn:not([hidden]):not([disabled])", { timeout: 60000 });
 check(/Fit the .* pen/.test(await page.textContent("#jobMsg")), "pen-change pause in demo mode");
 await page.click("#resumeBtn");
-await until(page, () => document.getElementById("jobBar").hidden && /Ready/.test(document.getElementById("stateText").textContent), null, 120000);
+await until(page, () => document.getElementById("jobBar").hidden && /^(Ready|Demo)$/.test(document.getElementById("stateText").textContent), null, 120000);
 const st = await page.evaluate(() => window.__S.status);
 check(st.job.done === total && st.job.errors === 0, "demo drawing ran to the end: " + st.job.done + "/" + total);
 // settings persist in the browser in demo mode

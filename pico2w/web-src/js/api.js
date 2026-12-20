@@ -326,23 +326,56 @@ export const api = {
   },
   // A plotter picked before is reconnected without asking (where the browser lets a page see the devices it may use again):
   // tried when the app opens without a plotter on Wi-Fi, and again every few seconds while it stays in demo mode.
+  // Chrome on Android (155, 2026-12) keeps getDevices() behind two flags, so there it cannot happen until they are on: until
+  // 2026-12-20 the app gave up without a word, and a phone never reconnected by itself. Now it says why (autoBle, the log and the
+  // demo notice), and where the browser can, it connects the moment the plotter is heard advertising, not at the next try.
+  autoBle: "",      // "" may work, "flags" the browser needs the two flags, "none" no plotter remembered yet
   async autoBluetooth() {
-    if (!api.canBluetooth() || !navigator.bluetooth.getDevices) return false;
+    if (!api.canBluetooth()) return false;
+    if (!navigator.bluetooth.getDevices) {
+      if (api.autoBle !== "flags") diag.log("link", "Bluetooth auto-connect: this browser does not let a page reconnect by itself (Chrome: turn on chrome://flags #enable-experimental-web-platform-features and #enable-web-bluetooth-new-permissions-backend)");
+      api.autoBle = "flags";
+      emit("autoble");
+      return false;
+    }
     let devices;
-    try { devices = (await navigator.bluetooth.getDevices()).filter(d => /^PenPlotter/.test(d.name || "")); } catch (e) { return false; }
-    if (!devices.length) return false;
+    try { devices = (await navigator.bluetooth.getDevices()).filter(d => /^PenPlotter/.test(d.name || "")); } catch (e) { diag.log("link", "Bluetooth auto-connect: getDevices failed: " + e.message); return false; }
+    if (!devices.length) {
+      if (api.autoBle !== "none") diag.log("link", "Bluetooth auto-connect: the browser remembers no plotter yet; connect once with the button");
+      api.autoBle = "none";
+      emit("autoble");
+      return false;
+    }
+    api.autoBle = "";
+    emit("autoble");
     let last = null;
     try { last = localStorage.getItem("pp.bleId"); } catch (e) { /* private mode */ }
     devices.sort((a, b) => (b.id === last) - (a.id === last));
-    for (let round = 0; conn.mode === "demo" && !link; round++) {
-      for (const device of devices) {
-        if (conn.mode !== "demo" || link) return false;
-        const l = new BleLink(device);
-        try { await l.open(); await use(l, "ble", bleLabel(device)); return true; } catch (e) { l.disconnect(); }
-      }
-      await sleep(round < 6 ? 5000 : 15000);
+    diag.log("link", `Bluetooth auto-connect: trying ${devices.map(d => d.name).join(", ")}`);
+    let busy = false;
+    const tryOne = async (device, why) => {
+      if (busy || conn.mode !== "demo" || link) return false;
+      busy = true;
+      const l = new BleLink(device), t0 = performance.now();
+      try { await l.open(); await use(l, "ble", bleLabel(device)); diag.log("link", `Bluetooth auto-connect: connected to ${device.name} (${why}, ${Math.round(performance.now() - t0)} ms)`); return true; }
+      catch (e) { l.disconnect(); return false; }
+      finally { busy = false; }
+    };
+    // heard advertising: it is in range and on, so connect now (a connect to a device out of range can hang for many seconds)
+    let heard = null;
+    const heardIt = new Promise(res => { heard = res; });
+    for (const device of devices) {
+      if (!device.watchAdvertisements) continue;
+      device.onadvertisementreceived = async () => { if (await tryOne(device, "heard it advertising")) heard(true); };
+      device.watchAdvertisements().catch(() => {});
     }
-    return false;
+    const stopWatching = () => { for (const d of devices) { d.onadvertisementreceived = null; if (d.unwatchAdvertisements) try { d.unwatchAdvertisements(); } catch (e) { /* ok */ } } };
+    for (let round = 0; conn.mode === "demo" && !link; round++) {
+      for (const device of devices) if (await tryOne(device, round ? `try ${round + 1}` : "first try")) { stopWatching(); return true; }
+      if (await Promise.race([heardIt, sleep(round < 6 ? 3000 : 15000).then(() => false)])) { stopWatching(); return true; }
+    }
+    stopWatching();
+    return conn.mode === "ble";      // connected while the loop was between tries
   },
   status: () => request("GET", "/api/status"),
   // the web app's files on the plotter (appupdate.js): not counted as commands, so the Move card does not say "Sending"

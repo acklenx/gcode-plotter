@@ -84,9 +84,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cmdstate.err{background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .cmdstate .dot{flex:none}
 .dot.err{background:var(--danger)}
+.dot.warn{background:#eab308;box-shadow:0 0 0 4px rgba(234,179,8,.25)}
 @keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--warn) 25%,transparent)}}
 #chipPen.down{border-color:var(--warn);color:var(--warn)}
-#chipState{min-width:96px}
+#chipState{width:9.6em;cursor:pointer;font-family:inherit;color:inherit;border:1px solid var(--line)}
+#chipState .pilltext{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#chipState.stale{border-color:#d97706;background:color-mix(in srgb,#d97706 12%,var(--card))}
 #posX,#posY{display:inline-block;min-width:4.2ch;text-align:right}
 #chipPen{min-width:76px}
 @media(max-width:520px){.brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#chipPen{display:none}}
@@ -681,5 +684,3 @@ a.prow:hover, a.prow:focus-visible { outline: 2px solid currentColor; }
 .logbox { width: 100%; box-sizing: border-box; font: 11px/1.35 var(--mono); white-space: pre; overflow: auto; resize: vertical; border: 1px solid var(--line, #ccd); border-radius: 8px; padding: 6px 8px; background: var(--bg2, #f6f7fb); color: inherit; }
 
 /* the versions at the top: small, out of the way, amber when something newer is out */
-.ver{font-size:11px;line-height:1;padding:4px 7px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);white-space:nowrap;cursor:pointer}
-.ver.stale{color:var(--ink);border-color:#d97706;background:rgba(217,119,6,.12)}

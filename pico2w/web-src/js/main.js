@@ -5,7 +5,7 @@ import {api, conn, pending} from "./api.js";
 import {S, loadSettings, jobActive, noteStatus, connKey, timingText} from "./app.js";
 import * as diag from "./diag.js";
 import {initCloud, setTimingText} from "./cloud.js";
-import {initVersion} from "./version.js";
+import {initVersion, versionItems, appStale} from "./version.js";
 import {homeXY} from "./geom.js";
 import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
 import {Paper} from "./paper.js";
@@ -133,21 +133,47 @@ on("pending", () => render());
 // as it changes how quickly buttons are answered. Settings, About shows the link as it is now.
 on("linkchange", ({from, to}) => toast(`The phone changed the Bluetooth link: it now talks every ${to} ms (was ${from} ms)${to > from ? ", so buttons answer more slowly" : ""}.`, to > from ? "err" : ""));
 
+// The status pill: a fixed width (nothing beside it shifts) and a dot that is always there. It shows in turn the plotter's name,
+// the app's and the firmware's versions (versionItems) and the state; a change of state is shown at once, then the turns go on.
+// #stateText holds only the state, for screen readers (the turning text is hidden from them) and for the tests.
+let pill = {cls: "", status: "", why: "", i: 0};
+function pillItems() {
+  const name = conn.mode !== "demo" && S.settings && S.settingsFrom === connKey() ? String(S.settings.name || "").replace(/^PenPlotter\s+/i, "") : "";
+  return [...(name ? [{text: name, title: `Plotter ${S.settings.name}${conn.mode === "http" ? ": press to see the others on the network" : ""}`}] : []),
+          ...versionItems(), {text: pill.status, title: pill.why || pill.status, status: true}];
+}
+function showPill() {
+  const items = pillItems(), it = items[pill.i % items.length], chip = $("chipState"), t = $("pillText");
+  if (t.textContent !== it.text) t.textContent = it.text;
+  chip.title = it.title;
+  chip.classList.toggle("stale", !!it.stale);
+}
+function setPill(cls, status, why) {
+  const dot = $("stateDot");
+  if (dot.className !== "dot " + cls) dot.className = "dot " + cls;
+  if ($("stateText").textContent !== status) $("stateText").textContent = status;
+  pill.why = why;
+  if (status !== pill.status || cls !== pill.cls) { pill.status = status; pill.cls = cls; pill.i = pillItems().length - 1; }      // jump to the state
+  showPill();
+}
+setInterval(() => { pill.i = (pill.i + 1) % pillItems().length; showPill(); }, 2500);
+on("version", showPill);
+$("chipState").onclick = () => { if (appStale()) location.reload(); else if (conn.mode === "http") plottersBox(); else $("aboutBtn").click(); };
+
 function render() {
   renderCmd();
-  const st = S.status, dot = $("stateDot");
+  const st = S.status;
   if (!S.online || !st) {
-    dot.className = "dot err";
-    $("stateText").textContent = conn.mode === "none" ? "Connecting" : "Not connected";
+    setPill("err", conn.mode === "none" ? "Connecting" : "Not connected", "No plotter answering");
   } else {
-    const sending = pending.n > 0 && st.state !== "alarm";
-    dot.className = "dot " + (sending ? "busy" : st.state === "idle" ? "ok" : st.state === "alarm" ? "err" : "busy");
-    $("stateText").textContent = (conn.mode === "demo" ? "Demo · " : "") + (sending ? "Sending" : STATE_TEXT[st.state] || st.state);
+    const sending = pending.n > 0 && st.state !== "alarm", word = sending ? "Sending" : STATE_TEXT[st.state] || st.state;
+    // Ready (green) only with a plotter whose own settings have been read. The demo is red, as nothing moves; connected to a
+    // plotter but still holding the demo's settings (not read from it yet) is yellow: it moves, but Home and the limits are not its own.
+    if (conn.mode === "demo") setPill("err", st.state === "idle" && !sending ? "Demo" : word, "Demo mode: no plotter connected, nothing moves");
+    else if (S.settingsFrom !== connKey()) setPill("warn", st.state === "idle" && !sending ? "Demo" : word, "Connected, still reading the plotter's settings: it moves, but uses the demo's settings until then");
+    else setPill(sending ? "busy" : st.state === "idle" ? "ok" : st.state === "alarm" ? "err" : "busy", word, "");
     // shown from home: 0, 0 at home, right and up positive. (G-code and drawings keep the area's own coordinates.)
     const [hx, hy] = S.settings ? homeXY(S.settings) : [0, 0], rel = v => { const t = v.toFixed(1); return t === "-0.0" ? "0.0" : t; };
-    const pn = conn.mode === "http" && S.settings ? S.settings.name : "";      // which plotter this is, beside the title
-    $("plotterChip").hidden = !pn;
-    if ($("plotterName").textContent !== pn) $("plotterName").textContent = pn;
     $("posX").textContent = rel(st.x - hx);
     $("posY").textContent = rel(st.y - hy);
     $("penText").textContent = st.pen ? "Down" : "Up";
@@ -164,7 +190,8 @@ function render() {
     }];
   }
   else if (conn.mode === "demo" && found.length) { text = found.length === 1 ? `Found a plotter: ${found[0].name}, at ${found[0].addr}.` : `Found ${found.length} plotters on this network.`; action = found.length === 1 ? ["Open it", () => openPlotter(found[0])] : ["Choose one", plottersBox]; }
-  else if (conn.mode === "demo") { text = "Demo mode: no plotter connected. Everything works, but nothing moves."; if (api.canBluetooth()) action = ["Connect by Bluetooth", connectBluetooth]; else if (api.canUsb()) action = ["Connect by USB", connectUsb]; }
+  else if (conn.mode === "demo") { text = "Demo mode: no plotter connected. Everything works, but nothing moves." +
+    (api.autoBle === "flags" && api.canBluetooth() ? " To connect by itself next time, Chrome needs two flags on: Help, Bluetooth." : ""); if (api.canBluetooth()) action = ["Connect by Bluetooth", connectBluetooth]; else if (api.canUsb()) action = ["Connect by USB", connectUsb]; }
   else if (!S.online && lost && found.length) { text = found.length === 1 ? `Lost the connection. ${found[0].name} answers at ${found[0].addr}.` : `Lost the connection. ${found.length} plotters answer on this network.`; err = true; action = found.length === 1 ? ["Open it", () => openPlotter(found[0])] : ["Choose one", plottersBox]; }
   else if (!S.online && lost) { text = "Lost the connection to the plotter. Trying again…"; err = true; }
   else if (S.online && st && st.message) text = st.message;
@@ -303,7 +330,6 @@ async function poll() {
 S.paper = new Paper($("paper"), $("paperWrap"));
 window.__S = S;            // handles for the automated tests
 window.__api = api;
-$("plotterChip").onclick = plottersBox;
 watchForPlotters(() => render());
 window.__clear = () => { clearAll(); resetHistory(); };
 window.__replan = replan;

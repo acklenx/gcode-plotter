@@ -12,8 +12,8 @@
 <link rel="icon" href="icons/icon.h-954d3168.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.h-5f95713b.png">
 <link rel="preload" href="fonts/space-grotesk.h-06408904.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.h-9427dba5.css">
-<script type="module" src="app.h-12a183c3.js"></script>
+<link rel="stylesheet" href="app.h-f7e77c7a.css">
+<script type="module" src="app.h-b2ad2bd8.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
@@ -93,11 +93,9 @@
   <div class="brand">
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" class="logo-bg"/><path class="logo-line" d="M8 22c4-10 7 4 10-6s5-6 6-3"/><circle class="logo-dot" cx="24" cy="13" r="2.4"/></svg>
     <h1>Pen Plotter</h1>
-    <button class="ver mono" id="verTag" type="button" title="Versions">app</button>
-    <button class="chip pname" id="plotterChip" type="button" title="Which plotter this is. Press to see the others on the network" hidden><span id="plotterName"></span></button>
   </div>
   <div class="readouts" aria-live="polite">
-    <span class="chip" id="chipState"><span class="dot" id="stateDot"></span><span id="stateText">Connecting</span></span>
+    <button class="chip" id="chipState" type="button"><span class="dot err" id="stateDot"></span><span class="pilltext" id="pillText" aria-hidden="true">Connecting</span><span class="visually-hidden" id="stateText">Connecting</span></button>
     <span class="chip mono" id="chipPos" title="Pen position in millimetres from home: right and up are positive">X <b id="posX">0.0</b> Y <b id="posY">0.0</b></span>
     <span class="chip" id="chipPen"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg><span id="penText">Up</span></span>
   </div>

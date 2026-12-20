@@ -1595,10 +1595,15 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
     check((await fetch("http://localhost:8177/api/who")).headers.get("access-control-allow-origin") === "*" && (await fetch(base + "/api/status")).headers.get("access-control-allow-origin") === null,
       "several plotters: only the who-are-you answer may be read by a page from elsewhere");
     await page.click("#tab-control");
-    await until(page, n => document.getElementById("plotterName").textContent === n && !document.getElementById("plotterChip").hidden, me.name);
-    check(true, "several plotters: the header says which plotter this is: " + me.name);
+    // the status pill shows the name, the versions and the state in turn, in a fixed width
+    const seen = await page.evaluate(n => new Promise(res => { const got = new Set(), w = []; const t0 = performance.now();
+      const iv = setInterval(() => { const el = document.getElementById("pillText"); got.add(el.textContent); w.push(document.getElementById("chipState").offsetWidth);
+        if ((got.has(n) && got.has("Ready") && [...got].some(x => /^app /.test(x))) || performance.now() - t0 > 9000) { clearInterval(iv); res({got: [...got], widths: [...new Set(w)]}); } }, 100); }),
+      me.name.replace(/^PenPlotter\s+/i, ""));
+    check(seen.got.includes(me.name.replace(/^PenPlotter\s+/i, "")) && seen.got.includes("Ready") && seen.got.some(x => /^app \w{3,4}/.test(x)) && seen.widths.length === 1,
+      "the status pill shows in turn the plotter's name, the app version and the state, without changing width: " + JSON.stringify(seen));
     await page.evaluate(() => localStorage.setItem("plotter.plotters", JSON.stringify([{ addr: "localhost:8177", name: "", id: "" }])));
-    await page.click("#plotterChip");
+    await page.click("#chipState");
     await page.waitForSelector('#plotterList a.prow', { timeout: 15000 });
     const rows = await page.evaluate(() => [...document.querySelectorAll("#plotterList .prow")].map(r => ({ text: r.textContent, href: r.getAttribute("href"), here: r.classList.contains("here") })));
     check(rows.length === 2 && rows[0].here && rows[0].text.includes(me.name) && rows[1].text.includes(them.name) && rows[1].href === "http://localhost:8177/", "several plotters: the list shows this one and the other, which opens at its own address: " + JSON.stringify(rows));
