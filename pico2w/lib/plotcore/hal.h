@@ -10,6 +10,9 @@
 #ifndef FW_ID
 #define FW_ID "dev"      // a fingerprint of the firmware's sources, set by the build (tools/fw_id.py); "dev" when built without it
 #endif
+#ifndef UPDATE_BASE
+#define UPDATE_BASE "https://playground.axidesigns.com/penplotter/site/"      // where releases are published (www/ and fw/)
+#endif
 
 struct Hal {
   // motors / pen / switches (used from the motion core)
@@ -41,6 +44,14 @@ struct Hal {
   virtual uint32_t fsTotal() { return 0; }
   // Have the firmware in this file (gzipped) installed at the next restart (PicoOTA on the plotter). false: cannot here.
   virtual bool installFirmware(const char *path) { (void)path; return false; }
+  // The internet, for automatic updates (autoupdate.h). online: on a network that can reach it (the saved home Wi-Fi).
+  virtual bool online() { return false; }
+  virtual std::string updateBase() { return UPDATE_BASE; }
+  // One download at a time: httpOpen answers the HTTP status (or < 0: could not connect) and the length (-1: not given);
+  // httpRead gives what has arrived without waiting: bytes read, 0 = nothing yet, -1 = the end.
+  virtual int httpOpen(const char *url, long &length) { (void)url; length = -1; return -1; }
+  virtual int httpRead(uint8_t *dst, uint32_t n) { (void)dst; (void)n; return -1; }
+  virtual void httpClose() {}
   virtual std::string machineId() { return ""; }     // something only this board has (its chip's serial number): the page uses it to tell plotters apart
   virtual std::string netJson() = 0;                 // {"ap":true,"ssid":"..","ip":".."}
   virtual void restart() = 0;
@@ -80,18 +91,22 @@ struct Settings {
   // Wi-Fi beside Bluetooth (version 6). The two share one radio chip, and a slow web client can hold up the main loop, so
   // by default Wi-Fi is switched off while a phone is connected by Bluetooth and comes back when it goes.
   uint8_t btWifi;                     // BTWIFI_PAUSE, BTWIFI_KEEP or BTWIFI_OFF (no Wi-Fi at all: Bluetooth and USB only)
+  // version 7: look for and install updates by itself (autoupdate.h). Off unless chosen. In what was padding after btWifi.
+  uint8_t autoUpdate;
 };
 enum : uint8_t { BTWIFI_PAUSE = 0, BTWIFI_KEEP = 1, BTWIFI_OFF = 2 };
 
 static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
 static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
 static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
-static const uint16_t SETTINGS_VERSION = 6;
+static const uint16_t SETTINGS_VERSION = 7;
 static const uint16_t SETTINGS_SIZE_V4 = 232;         // the size of versions 3 and 4, which had no backlash
 #define BACKLASH_MAX 3.0f
 static_assert(offsetof(Settings, backlashX) == SETTINGS_SIZE_V4, "what versions 3 and 4 saved must stay where it was");
 static const uint16_t SETTINGS_SIZE_V5 = 240;         // the size of version 5, which had no btWifi
 static_assert(offsetof(Settings, btWifi) == SETTINGS_SIZE_V5, "what version 5 saved must stay where it was");
+static const uint16_t SETTINGS_SIZE_V6 = 244;         // the size of version 6: autoUpdate sits in its padding, so the size did not change
+static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate must stay inside version 6's padding");
 
 #ifndef DEFAULT_INVERT_X
 #define DEFAULT_INVERT_X 0

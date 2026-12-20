@@ -48,7 +48,7 @@ class Store {
 
   // the update, as HTTP-style answers: code and a JSON body
   int list(std::string &json);                                                   // GET /api/web
-  int beginUpdate(const std::string &index, std::string &json);                 // POST /api/web/begin
+  int beginUpdate(const std::string &index, std::string &json, std::vector<File> *need = nullptr);   // POST /api/web/begin (need: the files still to come)
   int put(const std::string &fp, uint32_t off, const std::string &b64, std::string &json);   // POST /api/web/put
   int commit(std::string &json);                                                 // POST /api/web/commit
 

@@ -57,7 +57,9 @@ The guide has the same material as step-by-step pages:
 - **One file to flash.** `penplotter-pico2w.uf2` holds the firmware, the web app, the demo
   drawings. After that, no cable: Settings, About, *Update the app on
   the plotter* sends only the files that changed, and *Update the firmware* sends the new firmware
-  (about 400 KB) for the plotter to install at a restart. Both over Bluetooth or Wi-Fi.
+  (about 470 KB) for the plotter to install at a restart. Both over Bluetooth or Wi-Fi. Or switch on
+  *Update by itself* (Settings, Wi-Fi; off unless chosen): on your home Wi-Fi the plotter looks for a
+  new release about four times a day, never while it is in use, and catches up however many it missed.
 - **No app to install.** Join the plotter's Wi-Fi and open `http://192.168.4.1`, or put it on your
   own network. It also works over a USB cable from Chrome or Edge.
 - **Draw anything.** Sketch with a finger, type words in 28 lettering styles, generate patterns,

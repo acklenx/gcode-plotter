@@ -171,3 +171,19 @@ The app on the plotter can also be updated without the cable: open the app on th
 *Update the firmware*, in the same place, sends the new firmware (about 400 KB, a minute or so over
 Bluetooth); the plotter checks it, restarts, installs it in a few seconds and comes back by itself.
 Settings, drawings and the app stay. If it ever does not come back, flash the `.uf2` with the cable.
+
+Or let it update itself: Settings, Wi-Fi, *Update by itself* (off unless you switch it on). Then:
+
+- On your home Wi-Fi (it needs the internet, so not on its own network), the plotter looks for a new
+  release 3 minutes after it joins and then about every 6 hours.
+- It only looks when nobody has used it for 2 minutes and it is not drawing or moving. If you use it
+  part way through a download, it stops at once and tries again half an hour later.
+- It always compares itself with the newest release, not the one before, so it catches up however many
+  releases it missed. App files come one by one, only those that changed; each is checked before use.
+- A new firmware is fetched whole and checked, then installed once nobody has used the plotter for 10
+  minutes. If the plotter restarts and the new firmware is not running, it says so (Settings, About) and
+  does not try that one again: flash the `.uf2` with the cable.
+- When you open the app on the web and connect, it also installs a newer app on the plotter without
+  asking. A firmware update from the app still asks first, because it restarts the plotter.
+- Settings, About shows what it last did and when it looks next. *Have the plotter look for updates
+  now* runs a look straight away, even with the setting off.

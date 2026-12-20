@@ -18,6 +18,8 @@
 //                           (GP15 -> 330 ohm resistor -> LED -> GND)
 #include <Arduino.h>
 #include <EEPROM.h>
+#include <HTTPClient.h>
+#include <time.h>
 #include <lwip/netif.h>
 #include <lwip/dhcp.h>
 #include <lwip/etharp.h>
@@ -32,6 +34,7 @@
 #include <pico/mutex.h>
 #include "controller.h"
 #include "ble_link.h"
+#include "update_roots.h"
 
 bool core1_separate_stack = true;
 
@@ -47,6 +50,8 @@ static std::string apSsid = "PenPlotter";      // the name of the plotter's own 
 
 static Servo penServo;
 static bool apMode = true;
+static bool staUp = false;      // on the saved (home) Wi-Fi: the only way to the internet, for automatic updates
+static bool clockSet() { return time(nullptr) > 1767225600; }      // after 2026-01-01: set from the internet (HTTPS needs the date)
 
 struct PicoHal : Hal {
   recursive_mutex_t mu;
@@ -139,6 +144,50 @@ struct PicoHal : Hal {
     return j;
   }
   void restart() override { rp2040.reboot(); }
+
+  // Automatic updates: HTTPS with the certificate checked against update_roots.h, so nothing on the way can hand the plotter
+  // a firmware of its own. Opening (the handshake and the answer's headers) takes a second or two and holds up the main loop,
+  // which is why updates only look when nobody is using the plotter. The body is then read as it arrives, without waiting.
+  BearSSL::X509List *roots = nullptr;
+  BearSSL::Session session;                // the next download reuses the handshake: much quicker
+  BearSSL::WiFiClientSecure *tls = nullptr;
+  HTTPClient *http = nullptr;
+  long left = -1;
+  bool online() override { return staUp && WiFi.status() == WL_CONNECTED && clockSet(); }
+  int httpOpen(const char *url, long &len) override {
+    httpClose();
+    len = -1;
+    if (!roots) roots = new BearSSL::X509List(UPDATE_ROOTS);
+    tls = new BearSSL::WiFiClientSecure();
+    tls->setTrustAnchors(roots);
+    tls->setSession(&session);
+    http = new HTTPClient();
+    http->useHTTP10(true);                 // a plain body with its length: no chunks to take apart
+    http->setTimeout(8000);
+    if (!http->begin(*tls, url)) { httpClose(); return -1; }
+    int code = http->GET();
+    if (code <= 0) { httpClose(); return -1; }
+    len = left = http->getSize();
+    return code;
+  }
+  int httpRead(uint8_t *dst, uint32_t n) override {
+    if (!http) return -1;
+    if (left == 0) return -1;
+    WiFiClient *st = http->getStreamPtr();
+    if (!st) return -1;
+    int a = st->available();
+    if (a <= 0) return st->connected() ? 0 : -1;
+    uint32_t k = (uint32_t)a < n ? (uint32_t)a : n;
+    if (left > 0 && (long)k > left) k = (uint32_t)left;
+    int got = st->read(dst, k);
+    if (got > 0 && left > 0) left -= got;
+    return got < 0 ? 0 : got;
+  }
+  void httpClose() override {
+    if (http) { http->end(); delete http; http = nullptr; }
+    if (tls) { tls->stop(); delete tls; tls = nullptr; }
+    left = -1;
+  }
 };
 
 static PicoHal hal;
@@ -333,6 +382,7 @@ static void pollWifi() {
         server.begin();
         ctl.forceLed(Controller::LED_AUTO, now);
         netPhase = NET_STA;
+        if (!clockSet()) NTP.begin("pool.ntp.org", "time.google.com");      // runs in the background; HTTPS (updates) needs the date
       } else if (due) {
         WiFi.disconnect(true);
         ctl.forceLed(Controller::LED_DARK, now);
@@ -456,6 +506,7 @@ void loop() {
   lap("drawing");
   wifiBesideBluetooth();
   pollWifi();
+  staUp = netPhase == NET_STA;
   lap("Wi-Fi");
   updateLed();
   if (netPhase == NET_AP_WINDOW || netPhase == NET_DARK_TO_STA || netPhase == NET_AP || netPhase == NET_STA) server.handleClient();

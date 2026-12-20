@@ -92,7 +92,7 @@ const Field FIELDS[] = {
     FLD(softLimits, F_U8, 0, 1),         FLD(hardLimits, F_U8, 0, 1),
     FLD(idleReleaseS, F_U16, 0, 3600),   FLD(ipLast, F_U8, 0, 254),
     FLD(backlashX, F_FLOAT, 0, BACKLASH_MAX), FLD(backlashY, F_FLOAT, 0, BACKLASH_MAX),
-    FLD(btWifi, F_U8, 0, 2),
+    FLD(btWifi, F_U8, 0, 2),             FLD(autoUpdate, F_U8, 0, 1),
     FLD(name, F_STR, 0, 0),              FLD(ssid, F_STR, 0, 0),
     FLD(pass, F_SECRET, 0, 0),           FLD(apPass, F_SECRET, 0, 0),
 };
@@ -174,6 +174,7 @@ void Controller::begin() {
   }
   ownName();
   web.begin();
+  upd.begin();
   ready = true;
 }
 
@@ -298,7 +299,15 @@ void Controller::feedJob() {
   }
 }
 
-void Controller::frontPoll() { feedJob(); }
+void Controller::frontPoll() {
+  feedJob();
+  uint32_t now = hal.millis();
+  uint32_t quiet = seen_ ? now - seenMs_ : 0xFFFFFFFFu;      // since anything (Wi-Fi, Bluetooth, USB) last asked the plotter anything
+  if (upd.tick(now, cfg.autoUpdate != 0, idle(), quiet)) {
+    restartAtMs = now + 1500;
+    if (!restartAtMs) restartAtMs = 1;
+  }
+}
 
 // Commands that act at once instead of waiting in the queue.
 bool Controller::realtime(const char *line, std::string &reply) {
@@ -646,6 +655,7 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     if (p == "/api/log") { res.body = logJson((uint32_t)strtoul(queryArg(req.query, "since").c_str(), nullptr, 10)); return; }
     if (p == "/api/settings") { res.body = settingsJson(); return; }
     if (p == "/api/web") { res.code = web.list(res.body); return; }
+    if (p == "/api/update") { res.body = upd.json(hal.millis(), cfg.autoUpdate != 0); return; }
     if (p == "/api/fw") {      // which firmware this is (a fingerprint of its sources), and whether it can take one over the air
       res.body = std::string("{\"id\":\"" FW_ID "\",\"version\":\"" PLOTTER_VERSION "\",\"free\":") + std::to_string(hal.fsFree()) + ",\"up\":" + std::to_string(hal.millis() / 1000) + "}";
       return;
@@ -704,6 +714,8 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
   }
   // the web app's files: send the new list, then the files it says are missing (base64, in order), then switch over.
   // Not while drawing: writing flash pauses both cores for a moment.
+  if (p == "/api/update/check") { upd.checkNow(); res.body = "{\"ok\":true}"; return; }
+  if ((p.compare(0, 9, "/api/web/") == 0 || p.compare(0, 8, "/api/fw/") == 0) && upd.busy()) return fail(409, "the plotter is fetching an update itself: try again in a minute");
   if (p.compare(0, 9, "/api/web/") == 0) {
     if (job_ != JOB_NONE) return fail(409, "busy drawing: update the app when it is done");
     if (p == "/api/web/begin") { res.code = web.beginUpdate(req.body, res.body); return; }

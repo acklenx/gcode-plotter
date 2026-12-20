@@ -173,7 +173,7 @@ int Store::list(std::string &json) {
   return 200;
 }
 
-int Store::beginUpdate(const std::string &index, std::string &json) {
+int Store::beginUpdate(const std::string &index, std::string &json, std::vector<File> *needOut) {
   std::vector<File> v;
   if (!parseIndex(index, v) || v.empty()) { json = "{\"error\":\"the list of files could not be read\"}"; return 400; }
   bool hasIndex = false;
@@ -181,12 +181,14 @@ int Store::beginUpdate(const std::string &index, std::string &json) {
   if (!hasIndex) { json = "{\"error\":\"the list has no index.html\"}"; return 400; }
   // what is still to come: each fingerprint once, and only those not stored whole already
   std::vector<std::string> need;
+  if (needOut) needOut->clear();
   uint64_t bytes = 0;
   for (const File &f : v) {
     bool dup = false;
     for (const std::string &n : need) dup |= n == f.fp;
     if (dup || have(f)) continue;
     need.push_back(f.fp);
+    if (needOut) needOut->push_back(f);
     bytes += f.size;
   }
   // room for the new files next to the old ones (the old go only once the new index is in place), and some to spare

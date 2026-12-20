@@ -157,6 +157,38 @@ struct SimHal : Hal {
   }
   std::string installed;      // the firmware file an update asked to install (the simulator only notes it)
   bool installFirmware(const char *p) override { if (fileSize(p) <= 0) return false; installed = p; return true; }
+  // the "internet" for automatic updates: a folder laid out as the published site (www/, fw/), named by SIM_UPDATE_DIR.
+  // Without it the simulator is offline, as a plotter on its own network is.
+  std::string updateDir = getenv("SIM_UPDATE_DIR") ? getenv("SIM_UPDATE_DIR") : "";
+  std::string body;
+  size_t bodyAt = 0;
+  bool bodyOpen = false;
+  bool online() override { return !updateDir.empty(); }
+  std::string updateBase() override { return updateDir.empty() ? Hal::updateBase() : "sim:" + updateDir + "/"; }
+  int httpOpen(const char *url, long &len) override {
+    len = -1;
+    std::string u = url, base = updateBase();
+    if (updateDir.empty() || u.compare(0, base.size(), base) != 0 || u.find("..") != std::string::npos) return -1;
+    FILE *f = fopen((updateDir + "/" + u.substr(base.size())).c_str(), "rb");
+    bodyOpen = true;
+    if (!f) return 404;
+    body.clear();
+    char b[8192];
+    size_t n;
+    while ((n = fread(b, 1, sizeof b, f)) > 0) body.append(b, n);
+    fclose(f);
+    bodyAt = 0;
+    len = (long)body.size();
+    return 200;
+  }
+  int httpRead(uint8_t *d, uint32_t n) override {
+    if (!bodyOpen || bodyAt >= body.size()) return -1;
+    size_t k = std::min<size_t>(std::min<size_t>(n, 4096), body.size() - bodyAt);
+    memcpy(d, body.data() + bodyAt, k);
+    bodyAt += k;
+    return (int)k;
+  }
+  void httpClose() override { bodyOpen = false; }
   uint32_t fsTotal() override { return 3u << 20; }      // as the plotter's 3 MB
   uint32_t fsFree() override {
     uint64_t used = 0;

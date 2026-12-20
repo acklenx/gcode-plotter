@@ -53,7 +53,9 @@ const GROUPS = [
     ["ipLast", "Ask for the address ending in", "", {min: 0, max: 254, step: 1}],
     ["apPass", "Password for the plotter's own network (it has none unless you set one; type none to remove it)", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "leave as it is"}],
     // Wi-Fi and Bluetooth share the plotter's radio, and a slow web page can hold the plotter up: by default Wi-Fi rests while a phone is connected by Bluetooth
-    ["btWifi", "Wi-Fi while a phone is connected by Bluetooth", "select", [["0", "Off, back when it goes (fastest Bluetooth)"], ["1", "Keep it on"], ["2", "Always off: Bluetooth and USB only"]]]],
+    ["btWifi", "Wi-Fi while a phone is connected by Bluetooth", "select", [["0", "Off, back when it goes (fastest Bluetooth)"], ["1", "Keep it on"], ["2", "Always off: Bluetooth and USB only"]]],
+    // the plotter fetches new releases itself (on the home Wi-Fi, four times a day, never while in use); the app also installs app updates without asking
+    ["autoUpdate", "Update by itself (on your home Wi-Fi, a few times a day, never while in use)", "bool"]],
     extra: "wifi"},
 ];
 // a plotter's name as its network host name: "Brave Otter" is penplotter-brave-otter (the firmware does the same)
@@ -235,6 +237,7 @@ export function initSettings({connectUsb, connectBluetooth}) {
   on("linkinfo", linkNote);
   initAppUpdate();
   initFirmwareUpdate();
+  initAutoUpdate();
   $("backupBtn").onclick = () => {
     const st = Object.assign({}, S.settings);
     delete st.net; delete st.version;
@@ -280,7 +283,8 @@ function initAppUpdate() {
       show(`App on the plotter: a newer one is out. ${r.files} file${r.files === 1 ? "" : "s"} to send, ${kb(r.bytes)}` +
            (conn.mode === "ble" ? ` (over Bluetooth, about ${Math.max(5, Math.round(r.bytes / 6000))} s).` : "."));
       row.hidden = false;
-      if (!told) { told = true; toast("A newer app is out for the plotter: Settings, About, Update the app on the plotter"); }
+      if (+(S.settings || {}).autoUpdate === 1) { told = true; setTimeout(() => btn.onclick(), 0); }      // "Update by itself": no need to ask
+      else if (!told) { told = true; toast("A newer app is out for the plotter: Settings, About, Update the app on the plotter"); }
     } else if (r.state === "old-firmware") show("App on the plotter: this firmware cannot take app updates. Flash the new firmware once (it carries the app).");
     else if (r.state === "no-source") show("App on the plotter: the newest copy is not reachable from here (" + r.error + ").");
     else show("");
@@ -316,6 +320,50 @@ function initAppUpdate() {
       btn.disabled = false;
       prog.hidden = true;
     }
+  };
+}
+
+// "Update by itself": what the plotter's own updater last did, and a button to have it look now
+function initAutoUpdate() {
+  const note = $("autoNote"), row = $("autoRow"), btn = $("autoChk");
+  let timer = 0, seen = null;
+  const ago = s => s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago";
+  const inT = s => s < 5400 ? "in " + Math.max(1, Math.round(s / 60)) + " min" : "in " + Math.round(s / 3600) + " h";
+  function text(u) {
+    const parts = [];
+    parts.push(u.on ? "Updates by itself: on." : "Updates by itself: off.");
+    if (u.busy) parts.push(u.state[0].toUpperCase() + u.state.slice(1) + (u.total ? ` (${kb(u.done)} of ${kb(u.total)})` : "") + "…");
+    else if (u.ago >= 0) parts.push(`Last look ${ago(u.ago)}: ${u.result}.`);
+    if (u.waiting) parts.push("A new firmware is ready and installs once the plotter has not been used for 10 minutes.");
+    if (u.on && !u.online) parts.push("It needs your home Wi-Fi to reach the internet (not the plotter's own network).");
+    else if (u.on && !u.busy && u.next >= 0) parts.push(`Next look ${inT(u.next)}, if nobody is using it then.`);
+    return parts.join(" ");
+  }
+  async function look() {
+    clearTimeout(timer);
+    if (conn.mode === "demo") { note.hidden = row.hidden = true; return; }
+    let u;
+    try { u = await api.web("GET", "/api/update"); } catch (e) { note.hidden = row.hidden = true; return; }      // an older firmware
+    note.hidden = row.hidden = false;
+    note.textContent = text(u);
+    btn.disabled = u.busy;
+    if (u.busy) timer = setTimeout(() => look().catch(() => {}), 2000);
+    return u;
+  }
+  on("conn", () => {
+    const key = conn.mode + ":" + conn.label;
+    if (key === seen) return;
+    seen = key;
+    setTimeout(() => look().catch(() => {}), 3000);
+  });
+  on("settings", () => look().catch(() => {}));
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      await api.web("POST", "/api/update/check");
+      note.textContent = "Looking for updates…";
+      timer = setTimeout(() => look().catch(() => {}), 1500);
+    } catch (e) { toast("Could not ask the plotter to look: " + e.message, "err"); btn.disabled = false; }
   };
 }
 

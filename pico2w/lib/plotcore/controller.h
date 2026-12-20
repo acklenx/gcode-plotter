@@ -6,6 +6,7 @@
 #include "hal.h"
 #include "machine.h"
 #include "webstore.h"
+#include "autoupdate.h"
 
 
 struct HttpRequest {
@@ -36,11 +37,12 @@ enum JobState : uint8_t { JOB_NONE, JOB_UPLOADING, JOB_RUNNING, JOB_PAUSING, JOB
 
 class Controller {
  public:
-  Controller(Hal &hal) : hal(hal), machine(hal, cfg), web(hal) {}
+  Controller(Hal &hal) : hal(hal), machine(hal, cfg), web(hal), upd(hal, web) {}
   Hal &hal;
   Settings cfg;
   Machine machine;
   web::Store web;                            // the web app's files, in flash
+  AutoUpdate upd;                            // looks for new releases by itself (setting autoUpdate)
 
   void begin();                              // either core, before the others: loads settings
   volatile bool ready = false;

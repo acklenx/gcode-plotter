@@ -103,6 +103,32 @@ struct TestHal : Hal {
   bool installFirmware(const char *p) override { installed = p; return fileSize(p) > 0; }
   uint32_t fsTotal() override { return fsSize; }
   uint32_t fsFree() override { uint64_t u = 0; for (auto &kv : fs) u += kv.second.size(); return u >= fsSize ? 0 : (uint32_t)(fsSize - u); }
+  // the internet, in memory: url -> bytes. Each read hands over at most piece bytes, and every other read nothing (still on its way)
+  std::map<std::string, std::string> net;
+  bool isOnline = false;
+  std::vector<std::string> opened;
+  std::string body;
+  size_t at = 0, piece = 700;
+  bool open = false, tick = false;
+  bool online() override { return isOnline; }
+  int httpOpen(const char *url, long &len) override {
+    opened.push_back(url);
+    auto i = net.find(url);
+    if (i == net.end()) { len = -1; open = true; body.clear(); return 404; }
+    body = i->second; at = 0; open = true; len = (long)body.size();
+    return 200;
+  }
+  int httpRead(uint8_t *d, uint32_t n) override {
+    if (!open) return -1;
+    tick = !tick;
+    if (tick) return 0;
+    if (at >= body.size()) return -1;
+    size_t k = std::min<size_t>(std::min<size_t>(n, piece), body.size() - at);
+    memcpy(d, body.data() + at, k);
+    at += k;
+    return (int)k;
+  }
+  void httpClose() override { open = false; }
 };
 
 static int fails = 0, checks = 0;
@@ -778,6 +804,7 @@ static void testSettings() {
   p.g("M500");
   Controller again(p.hal);
   again.begin();
+  again.backBegin();
   CHECK(near(again.cfg.stepsPerMmX, 101.5, 1e-6) && near(again.cfg.stepsPerMmY, 99, 1e-6));
 }
 
@@ -1084,9 +1111,203 @@ static void testWebStore() {
   CHECK(r.http("POST", "/api/fw/begin", ifp + " 5000", false).code == 403);
 }
 
+// The plotter looking for updates by itself (autoupdate.h)
+static void testAutoUpdate() {
+  const std::string B = UPDATE_BASE;
+  Rig r;
+  auto fpOf = [](const std::string &d) { return web::fingerprint((const uint8_t *)d.data(), d.size()); };
+  // a release: its files on the "site", and its index
+  auto publish = [&](const std::vector<std::pair<std::string, std::string>> &files) {
+    std::string idx;
+    for (auto &f : files) {
+      std::string fp = fpOf(f.second);
+      r.hal.net[B + "www/f/" + fp] = f.second;
+      idx += fp + " " + std::to_string(f.second.size()) + " 0 " + f.first + "\n";
+    }
+    r.hal.net[B + "www/index.txt"] = idx;
+  };
+  auto page = [&](const char *path) { auto x = r.http("GET", path); return x.code == 200 ? r.hal.fs[x.file] : std::string("(" + std::to_string(x.code) + ")"); };
+  auto upd = [&]() { return r.ctl.upd.json(r.hal.millis(), r.ctl.cfg.autoUpdate != 0); };
+  auto wait = [&](uint32_t ms) { r.hal.us += (uint64_t)ms * 1000; r.ctl.backPoll(); r.ctl.frontPoll(); };
+  // pump the main loop until the updater has settled (state idle or waiting with a firmware)
+  auto settle = [&]() {
+    for (int i = 0; i < 200000; i++) {
+      r.hal.us += 5000;
+      r.ctl.backPoll();
+      r.ctl.frontPoll();
+      std::string j = upd();
+      if (contains(j, "\"state\":\"idle\"") || contains(j, "\"state\":\"firmware waiting\"")) return;
+    }
+    printf("FAIL: the updater never settled\n");
+    fails++;
+  };
+  std::string big(9000, 0);
+  for (size_t i = 0; i < big.size(); i++) big[i] = (char)(i * 7 % 251);
+  publish({{"/index.html", "<p>v1</p>"}, {"/app.h-1.js", "one"}, {"/big.bin", big}});
+  // the firmware on the site is this one
+  r.hal.net[B + "fw/index.txt"] = "0123456789abcdef 5000 " FW_ID "\n";
+
+  // off by default, and nothing happens off
+  CHECK(r.ctl.cfg.autoUpdate == 0);
+  r.hal.isOnline = true;
+  wait(1000);
+  wait(7 * 3600 * 1000);
+  CHECK(r.hal.opened.empty());
+  CHECK(contains(upd(), "\"on\":false") && contains(upd(), "\"online\":true"));
+
+  // switched on: the first look a few minutes after joining the Wi-Fi (here: the plotter is already online, so the next quiet moment)
+  CHECK(r.http("POST", "/api/settings", "autoUpdate=1").code == 200 && r.ctl.cfg.autoUpdate == 1);
+  wait(AutoUpdate::QUIET_MS - 5000);
+  CHECK(r.hal.opened.empty());                                                    // asked something a moment ago: in use
+  wait(10000);
+  settle();
+  EQ(page("/"), "<p>v1</p>");
+  CHECK(r.hal.opened.size() == 5);                                                  // the index, three files, the firmware list
+  CHECK(contains(upd(), "app updated (3 files), firmware up to date"));
+  CHECK(contains(upd(), "\"next\":21600") || contains(upd(), "\"next\":21599"));      // four times a day
+
+  // two releases come out while it is not looking: it goes straight to the newest, fetching only what changed since what it has
+  publish({{"/index.html", "<p>v2</p>"}, {"/app.h-2.js", "two"}, {"/big.bin", big}});
+  publish({{"/index.html", "<p>v3</p>"}, {"/app.h-3.js", "three"}, {"/big.bin", big}});
+  r.hal.opened.clear();
+  wait(AutoUpdate::EVERY_MS / 2);
+  CHECK(r.hal.opened.empty());                                                    // not before it is due
+  wait(AutoUpdate::EVERY_MS / 2 + 1000);
+  settle();
+  EQ(page("/"), "<p>v3</p>");
+  EQ(page("/app.h-3.js"), "three");
+  CHECK(r.http("GET", "/app.h-2.js").code == 404 && r.http("GET", "/app.h-1.js").code == 404);
+  CHECK(r.hal.opened.size() == 4);                                                  // index, index.html, app.h-3.js, firmware list: not big.bin, nothing from v2
+  CHECK(!r.hal.fs.count("/www/f/" + fpOf("two")));
+  // nothing new: nothing fetched beyond the two lists, nothing written
+  r.hal.opened.clear();
+  auto before = r.hal.fs;
+  wait(AutoUpdate::EVERY_MS + 1000);
+  settle();
+  CHECK(r.hal.opened.size() == 2 && r.hal.fs == before);
+
+  // in use: someone asks something every minute, so it never starts
+  std::string big2(20000, 0);
+  for (size_t i = 0; i < big2.size(); i++) big2[i] = (char)(i * 11 % 241);
+  publish({{"/index.html", "<p>v4</p>"}, {"/app.h-4.js", "four"}, {"/big.bin", big}, {"/big2.bin", big2}});
+  r.hal.opened.clear();
+  for (int i = 0; i < 400; i++) { r.http("GET", "/api/status"); wait(60000); }      // well past when it was due
+  CHECK(r.hal.opened.empty());
+  // nor while drawing, however quiet
+  r.http("POST", "/api/job/begin", "x");
+  r.http("POST", "/api/job/append", "G1 X1");
+  r.http("POST", "/api/job/start");
+  r.hal.us += (uint64_t)AutoUpdate::QUIET_MS * 2000;
+  r.ctl.frontPoll();
+  CHECK(r.hal.opened.empty());
+  r.http("POST", "/api/stop");
+  r.run();
+  // and someone arriving part way through stops it; the old app stays whole, and it tries again later
+  r.hal.piece = 100;
+  wait(AutoUpdate::QUIET_MS + 1000);
+  for (int i = 0; i < 40; i++) wait(5);
+  CHECK(contains(upd(), "\"busy\":true"));
+  CHECK(r.http("POST", "/api/web/begin", "x").code == 409);                         // the app's own update waits for it
+  wait(5);
+  CHECK(contains(upd(), "in use") && contains(upd(), "\"busy\":false"));
+  EQ(page("/"), "<p>v3</p>");
+  r.hal.piece = 700;
+  wait(AutoUpdate::RETRY_MS + 1000);
+  settle();
+  EQ(page("/"), "<p>v4</p>");
+
+  // a file that arrives damaged is not used
+  publish({{"/index.html", "<p>v5</p>"}, {"/app.h-5.js", "five"}, {"/big.bin", big}});
+  r.hal.net[B + "www/f/" + fpOf("five")] = "fivf";
+  wait(AutoUpdate::EVERY_MS + 1000);
+  settle();
+  CHECK(contains(upd(), "damaged"));
+  EQ(page("/"), "<p>v4</p>");
+  CHECK(!r.hal.fs.count("/www/f/" + fpOf("five") + ".part"));
+  r.hal.net[B + "www/f/" + fpOf("five")] = "five";
+  wait(AutoUpdate::RETRY_MS + 1000);
+  settle();
+  EQ(page("/"), "<p>v5</p>");
+
+  // a new firmware: fetched whole, checked, then installed only once nobody has used the plotter for ten minutes
+  std::string img(6000, 0);
+  for (size_t i = 0; i < img.size(); i++) img[i] = (char)(i * 31 % 253);
+  r.hal.net[B + "fw/index.txt"] = fpOf(img) + " 6000 newfirmware123\n";
+  r.hal.net[B + "fw/firmware.gz"] = img;
+  r.ctl.restartAtMs = 0;
+  wait(AutoUpdate::EVERY_MS + 1000);
+  settle();
+  CHECK(contains(upd(), "firmware waiting") && contains(upd(), "\"waiting\":\"newfirmw\""));
+  CHECK(r.hal.fs["/fw.gz"] == img && r.hal.installed.empty());
+  r.http("GET", "/api/status");
+  wait(AutoUpdate::INSTALL_QUIET_MS / 2);
+  r.http("GET", "/api/status");
+  wait(AutoUpdate::INSTALL_QUIET_MS / 2 + 1000);
+  CHECK(r.hal.installed.empty() && r.ctl.restartAtMs == 0);                          // someone came by: the clock starts again
+  wait(AutoUpdate::INSTALL_QUIET_MS / 2);
+  CHECK(r.hal.installed == "/fw.gz" && r.ctl.restartAtMs != 0);
+  CHECK(r.hal.fs["/upd.txt"] == "newfirmware123\n");
+  // it restarts, but the new firmware did not take (it is still this one): it says so and does not fetch it again and again
+  Controller again(r.hal);
+  again.begin();
+  again.backBegin();
+  r.hal.opened.clear();
+  for (int i = 0; i < 60000; i++) { r.hal.us += 5000; again.backPoll(); again.frontPoll(); }
+  std::string aj = again.upd.json(r.hal.millis(), true);
+  CHECK(contains(aj, "did not install: it needs the USB cable"));
+  CHECK(r.hal.opened.size() == 2);                                                  // the two lists, not the firmware
+  // a damaged firmware is never installed
+  {
+    Rig q;
+    q.hal.isOnline = true;
+    q.hal.net = r.hal.net;
+    q.hal.net[B + "fw/firmware.gz"] = img.substr(0, 5999) + "x";
+    q.http("POST", "/api/settings", "autoUpdate=1");
+    for (int i = 0; i < 60000; i++) { q.hal.us += 5000; q.ctl.backPoll(); q.ctl.frontPoll(); }
+    std::string qj = q.ctl.upd.json(q.hal.millis(), true);
+    CHECK(contains(qj, "damaged") && q.hal.installed.empty() && !q.hal.fs.count("/fw.gz") && !q.hal.fs.count("/fw.gz.part"));
+    CHECK(q.hal.fs.count("/www/index.txt"));                                        // the app came all the same
+  }
+
+  // "Check now": once, with the setting off and someone right there
+  {
+    Rig q;
+    q.hal.net = r.hal.net;
+    q.hal.net[B + "fw/index.txt"] = "0123456789abcdef 5000 " FW_ID "\n";
+    CHECK(q.http("POST", "/api/update/check").code == 200);
+    q.ctl.frontPoll();
+    CHECK(contains(q.ctl.upd.json(q.hal.millis(), false), "home Wi-Fi"));         // not online: says what it needs
+    q.hal.isOnline = true;
+    CHECK(q.http("POST", "/api/update/check").code == 200);
+    for (int i = 0; i < 20000; i++) { q.hal.us += 5000; q.ctl.backPoll(); q.ctl.frontPoll(); if (i % 100 == 0) q.http("GET", "/api/status"); }
+    CHECK(contains(q.ctl.upd.json(q.hal.millis(), false), "firmware up to date"));
+    EQ(q.hal.fs.count("/www/index.txt") ? "yes" : "no", "yes");
+    CHECK(q.http("POST", "/api/update/check", "", false).code == 403);
+    CHECK(q.http("GET", "/api/update").body.find("\"on\":false") != std::string::npos);
+  }
+
+  // settings saved by version 6 (no autoUpdate; the byte was padding): kept, and updates start off
+  {
+    Settings v6;
+    settingsDefaults(v6);
+    v6.magic = SETTINGS_MAGIC;
+    v6.version = 6;
+    v6.size = SETTINGS_SIZE_V6;
+    v6.penDown = 71;
+    v6.autoUpdate = 0xA5;
+    TestHal h;
+    h.saved = v6;
+    h.haveSaved = true;
+    Controller c(h);
+    c.begin();
+    CHECK(c.cfg.version == SETTINGS_VERSION && c.cfg.penDown == 71 && c.cfg.autoUpdate == 0);
+  }
+}
+
 int main() {
   testLineTag();
   testWebStore();
+  testAutoUpdate();
   testMotion();
   testGcode();
   testBacklash();

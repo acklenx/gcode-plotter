@@ -35,6 +35,15 @@
   gzipped image in checked pieces to `/fw.gz` (`/api/fw/begin`, `/api/fw/put`), then `/api/fw/install`
   has PicoOTA install it: the boot loader in the first 12 KB of flash unpacks it at the restart and
   rewrites only the 4 KB pages that differ.
+- **Updating by itself** (`lib/plotcore/autoupdate.h`, setting `autoUpdate`, settings version 7). On the
+  home Wi-Fi the plotter fetches `www/index.txt` and `fw/index.txt` from `UPDATE_BASE` (the playground
+  site) over HTTPS, with the certificate checked against `src/update_roots.h` and the clock set by NTP.
+  It compares with the newest release, never the one before, so missed releases do not matter. Looks
+  start only when idle and quiet for 2 minutes; any request or drawing stops a download. A firmware that was
+  handed to the boot loader but is not running after the restart is noted in `/upd.txt` and not tried
+  again. `GET /api/update` reports it, `POST /api/update/check` starts a look now. Downloads go through
+  `Hal::httpOpen`/`httpRead`; the simulator reads a folder named by `SIM_UPDATE_DIR` instead
+  (`test_web/autoupdate.test.mjs`).
 
 The page does the thinking. It turns whatever is on the paper into G-code (`js/plan.js`), sends
 it as a job, and then follows the plotter's status reports. The same page talks to the plotter in
