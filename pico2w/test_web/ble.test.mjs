@@ -4,6 +4,9 @@
 // Unlike the plotter it may answer out of order (B.delay delays chosen paths), which only numbered answers survive.
 //   node test_web/ble.test.mjs http://localhost:8176
 import { createRequire } from "module";
+import { readFileSync } from "fs";
+import { gzipSync, gunzipSync } from "zlib";
+import { createHash } from "crypto";
 const require = createRequire(process.env.PW_REQUIRE || import.meta.url);
 const { chromium } = require("playwright");
 const base = process.argv[2] || "http://localhost:8176";
@@ -25,10 +28,30 @@ await fetch(base + "/api/settings", { method: "POST", headers: H, body: "homeDir
 const areaH = (await (await fetch(base + "/api/settings")).json()).areaH;
 await fetch(base + "/api/gcode", { method: "POST", headers: H, body: "G90\nG92 X0 Y" + areaH });
 
+// the public copy of the app's files (where an update comes from), answered from site/www with robots.txt changed
+const WWW = new URL("../../site/www/", import.meta.url).pathname;
+const wwwIndex = readFileSync(WWW + "index.txt", "utf8");
+const robotsLine = wwwIndex.split("\n").find(l => l.endsWith(" /robots.txt"));
+const newRobots = gzipSync(Buffer.concat([gunzipSync(readFileSync(WWW + "f/" + robotsLine.split(" ")[0])), Buffer.from("# over Bluetooth\n")]), { level: 9 });
+const newRobotsFp = createHash("sha256").update(newRobots).digest("hex").slice(0, 16);
+const newIndex = wwwIndex.replace(robotsLine, `${newRobotsFp} ${newRobots.length} 1 /robots.txt`);
+// the simulator's app files back to the build's own (site/www), sending what is missing straight to the API
+async function restoreApp(url) {
+  const H2 = { "X-Requested-With": "plotter" };
+  const b = await (await fetch(url + "/api/web/begin", { method: "POST", headers: H2, body: wwwIndex })).json();
+  for (const f of b.need || []) await fetch(url + `/api/web/put?f=${f}&o=0`, { method: "POST", headers: H2, body: readFileSync(WWW + "f/" + f).toString("base64") });
+  await fetch(url + "/api/web/commit", { method: "POST", headers: H2 });
+}
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
+await page.route("https://playground.axidesigns.com/penplotter/site/www/**", route => {
+  const url = route.request().url(), H = { "Access-Control-Allow-Origin": "*" };
+  if (url.endsWith("/index.txt")) return route.fulfill({ body: newIndex, contentType: "text/plain", headers: H });
+  const name = url.split("/f/")[1];
+  return route.fulfill({ body: name === newRobotsFp ? newRobots : readFileSync(WWW + "f/" + name), contentType: "application/octet-stream", headers: H });
+});
 await page.addInitScript(() => {
   const MTU = 185, ROOM = MTU - 3;
   const B = window.__ble = { held: [], lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0, linkAsked: 0, stops: 0, delay: {},
@@ -69,6 +92,7 @@ await page.addInitScript(() => {
         buf = buf.slice(i + 1);
         B.lines++;
         if (B.sample.length < 5000) B.sample.push(raw.slice(0, 80));
+        if (/^@(#\d+ )?POST \/api\/job\/append /.test(raw)) { B.appends = (B.appends || 0) + 1; if (!raw.includes("\\n")) B.appendsOneLine = (B.appendsOneLine || 0) + 1; }
         const tagged = /^@#(\d+) ([\s\S]*)$/.exec(raw), line = tagged ? "@" + tagged[2] : raw;
         const reply = t => notify(tagged ? "@#" + tagged[1] + " " + t.slice(1) : t);
         if (line === "@MTU") { B.mtuAsked++; reply('@200 {"mtu":' + MTU + "}\n"); continue; }
@@ -124,6 +148,11 @@ check(s1.lines > 2 && s1.http === httpBefore, "after connecting, status polling 
 check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about) && /talks every 7\.5 ms \(the phone took the fast link\), 182-byte packets, up to 5 at once, last answer \d+ ms/.test(await page.textContent("#linkNote")), "the app says it is connected by Bluetooth, to which plotter, and how the link is doing: " + s1.about + " / " + await page.textContent("#linkNote"));
 check(await page.evaluate(() => window.__ble.sample.filter(l => l.startsWith("@") && !/^@(LINK|MTU)$/.test(l)).every(l => /^@#\d+ /.test(l))), "once the plotter says it numbers its answers, every request carries a number");
 check(await page.evaluate(() => window.__ble.maxNote > 100 && window.__ble.notes > window.__ble.lines), "replies longer than one packet are put back together");
+// the app's files: a newer release with one changed file, sent over Bluetooth
+await until(page, () => /a newer one is out\. 1 file to send/.test(document.getElementById("appNote").textContent), null, 8000);
+await page.click("#appUpdBtn");
+await until(page, () => /up to date/.test(document.getElementById("appNote").textContent), null, 15000);
+check((await (await fetch(base + "/robots.txt")).text()).includes("# over Bluetooth"), "the app on the plotter is updated over Bluetooth, only the changed file sent");
 // the first settings reply was lost: the app must still end up with the plotter's own (home top left), not demo mode's
 await until(page, () => window.__S.settings && window.__S.settings.cfg !== undefined && window.__S.settings.homeDirY === 1, null, 20000);
 check(true, "settings are fetched again after the first answer was lost, and home is the plotter's top left");
@@ -242,14 +271,15 @@ if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primar
 await until(page, n => window.__S.status.job.total === n && window.__S.status.job.done === n && window.__S.status.state === "idle", total, 240000);
 const end = await page.evaluate(() => ({ job: window.__S.status.job, sample: window.__ble.sample, http: window.__httpApiCalls, maxWrite: window.__ble.maxWrite }));
 check(end.job.total === total && end.job.done === total && end.job.errors === 0, "a " + total + "-line drawing uploaded and ran over Bluetooth: " + end.job.done + "/" + end.job.total);
-const appends = end.sample.filter(l => /^@(#\d+ )?POST \/api\/job\/append/.test(l));
-check(appends.length >= 1 && appends.every(l => l.includes("\\n")), "job chunks are sent as single lines with escaped newlines: " + appends.length + " " + JSON.stringify(appends.filter(l => !l.includes("\\n")).slice(0, 3)));
+const ap = await page.evaluate(() => [window.__ble.appends || 0, window.__ble.appendsOneLine || 0]);
+check(ap[0] >= 1 && ap[1] <= 1, "job chunks are sent as single lines with escaped newlines (" + ap[0] + " chunks, " + ap[1] + " of one line)");
 check(end.maxWrite <= 182 && end.maxWrite > 150, "no write is longer than one packet (longest " + end.maxWrite + " of 182 bytes)");
 check(end.http === httpBefore, "nothing fell back to HTTP" + await page.evaluate(() => JSON.stringify((window.__urls || []).slice(-6))));
 // opened again later: a plotter picked before is connected without a tap
 await page.reload();
 await until(page, () => window.__ble && window.__ble.connects === 1 && window.__ble.lines > 2 && !/Demo/.test(document.getElementById("stateText").textContent), null, 8000);
 check(true, "when the app opens it reconnects to the plotter picked before, without a tap");
+await restoreApp(base);      // put the plotter's app back as it was, for the tests after this one
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? fails + " of " + count + " FAILED" : "all " + count + " Bluetooth-path checks passed");

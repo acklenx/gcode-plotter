@@ -13,3 +13,5 @@ hardware/src-3mf/
 makerplot/
 hardware/out/
 hardware/
+pico2w/data/
+pico2w/sim/fs/

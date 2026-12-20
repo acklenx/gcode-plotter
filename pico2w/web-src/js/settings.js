@@ -5,6 +5,7 @@ import {api, conn} from "./api.js";
 import {backlashWizard} from "./backlash.js";
 import {speedCal, speedCalSummary, speedCalChart} from "./speedcal.js";
 import {homeXY} from "./geom.js";
+import {checkApp, updateApp, checkFirmware, updateFirmware, kb} from "./appupdate.js";
 
 const CORNERS = {bl: [-1, -1], tl: [-1, 1], br: [1, -1], tr: [1, 1]};
 const cornerOf = st => (st.homeDirY >= 0 ? "t" : "b") + (st.homeDirX >= 0 ? "r" : "l");
@@ -232,6 +233,8 @@ export function initSettings({connectUsb, connectBluetooth}) {
   const linkNote = () => { const t = api.linkInfo(), el = $("linkNote"); el.hidden = !t; if (t) el.textContent = "Bluetooth: " + t; };
   on("status", linkNote);
   on("linkinfo", linkNote);
+  initAppUpdate();
+  initFirmwareUpdate();
   $("backupBtn").onclick = () => {
     const st = Object.assign({}, S.settings);
     delete st.net; delete st.version;
@@ -260,4 +263,125 @@ export function initSettings({connectUsb, connectBluetooth}) {
     const el = $("switchLive"), st = S.status;
     if (el && st) el.textContent = st.endstops ? `X ${st.endstopX ? "pressed" : "open"} · Y ${st.endstopY ? "pressed" : "open"}` : "";
   });
+}
+
+// The app's own files on the plotter: compared once per connection with the newest on the web, and updated file by file
+function initAppUpdate() {
+  let plan = null, told = false, busy = false, seen = null;
+  const note = $("appNote"), row = $("appUpdRow"), btn = $("appUpdBtn"), prog = $("appProg"), fill = $("appFill");
+  const show = text => { note.hidden = !text; note.textContent = text || ""; };
+  async function check() {
+    plan = null;
+    row.hidden = true;
+    const r = await checkApp();
+    if (r.state === "same") show("App on the plotter: up to date.");
+    else if (r.state === "update") {
+      plan = r;
+      show(`App on the plotter: a newer one is out. ${r.files} file${r.files === 1 ? "" : "s"} to send, ${kb(r.bytes)}` +
+           (conn.mode === "ble" ? ` (over Bluetooth, about ${Math.max(5, Math.round(r.bytes / 6000))} s).` : "."));
+      row.hidden = false;
+      if (!told) { told = true; toast("A newer app is out for the plotter: Settings, About, Update the app on the plotter"); }
+    } else if (r.state === "old-firmware") show("App on the plotter: this firmware cannot take app updates. Flash the new firmware once (it carries the app).");
+    else if (r.state === "no-source") show("App on the plotter: the newest copy is not reachable from here (" + r.error + ").");
+    else show("");
+  }
+  on("conn", () => {
+    const key = conn.mode + ":" + conn.label;
+    if (key === seen || busy) return;
+    seen = key;
+    if (conn.mode === "demo") { show(""); row.hidden = true; return; }
+    setTimeout(() => check().catch(() => {}), 1500);      // after the first status and settings
+  });
+  btn.onclick = async () => {
+    if (!plan || busy) return;
+    busy = true;
+    btn.disabled = true;
+    prog.hidden = false;
+    try {
+      const r = await updateApp(plan, (sent, total) => {
+        const pc = total ? Math.round(sent * 100 / total) : 100;
+        fill.style.width = pc + "%";
+        prog.setAttribute("aria-valuenow", pc);
+        show(`Updating the app on the plotter: ${kb(sent)} of ${kb(total)}`);
+      });
+      toast(`The plotter has the new app (${r.files} file${r.files === 1 ? "" : "s"}, ${kb(r.bytes)})`, "ok");
+      emit("appupdated", r);
+      await check();
+      if (conn.mode === "http" && (await confirmBox("Use the new app now?", "This page came from the plotter. Reload it to use the new app.", "Reload"))) location.reload();
+    } catch (e) {
+      toast("Updating the app failed: " + e.message + ". The plotter keeps the app it had.", "err");
+      show("App on the plotter: the update stopped (" + e.message + "). Try again.");
+    } finally {
+      busy = false;
+      btn.disabled = false;
+      prog.hidden = true;
+    }
+  };
+}
+
+// The firmware, over the air: compared once per connection (and again after an update) with the newest on the web
+function initFirmwareUpdate() {
+  let plan = null, told = false, busy = false, seen = null, waitingFor = null;
+  const note = $("fwNote"), row = $("fwUpdRow"), btn = $("fwUpdBtn"), prog = $("fwProg"), fill = $("fwFill");
+  const show = text => { note.hidden = !text; note.textContent = text || ""; };
+  const secs = bytes => Math.max(5, Math.round(bytes / (conn.mode === "ble" ? 6000 : 60000)));
+  async function check() {
+    plan = null;
+    row.hidden = true;
+    const r = await checkFirmware();
+    if (waitingFor && r.from) {
+      if (r.from === waitingFor) { toast("The new firmware is running", "ok"); waitingFor = null; }
+      else if (r.up !== undefined && r.up < 60) { toast("The plotter restarted but still runs its old firmware: try the update again", "err"); waitingFor = null; }
+    }
+    if (r.state === "same") show("Firmware: up to date.");
+    else if (r.state === "update") {
+      plan = r;
+      show(`Firmware: a newer one is out (${kb(r.size)} to send, about ${secs(r.size)} s; the plotter then restarts for a few seconds).`);
+      row.hidden = false;
+      if (!told) { told = true; toast("A newer firmware is out: Settings, About, Update the firmware"); }
+    } else if (r.state === "old-firmware") show("Firmware: this one cannot update itself. Flash the new firmware file once; after that it can.");
+    else show("");
+  }
+  on("conn", () => {
+    const key = conn.mode + ":" + conn.label;
+    if (key === seen || busy || waitingFor) return;
+    seen = key;
+    if (conn.mode === "demo") { show(""); row.hidden = true; return; }
+    setTimeout(() => check().catch(() => {}), 2500);
+  });
+  btn.onclick = async () => {
+    if (!plan || busy) return;
+    if (!(await confirmBox("Update the firmware?", `The plotter gets the new firmware (${kb(plan.size)}), then restarts and installs it, which takes a few seconds. Settings and drawings stay. Do not unplug it meanwhile.`, "Update"))) return;
+    busy = true;
+    btn.disabled = true;
+    prog.hidden = false;
+    try {
+      await updateFirmware(plan, (sent, total) => {
+        const pc = total ? Math.round(sent * 100 / total) : 100;
+        fill.style.width = pc + "%";
+        prog.setAttribute("aria-valuenow", pc);
+        show(`Sending the new firmware: ${kb(sent)} of ${kb(total)}`);
+      });
+      waitingFor = plan.id;
+      seen = null;
+      // look every 5 s until it answers with the new id (a minute and a half at most: the install takes seconds)
+      (async () => {
+        for (let i = 0; i < 18 && waitingFor; i++) {
+          await new Promise(r => setTimeout(r, 5000));
+          if (waitingFor && conn.mode !== "demo") await check().catch(() => {});
+        }
+        if (waitingFor) { waitingFor = null; show("Firmware: the plotter has not come back yet. If it stays away, unplug it and plug it in again."); }
+      })();
+      show("Firmware: installing. The plotter restarts and comes back by itself in a few seconds.");
+      row.hidden = true;
+      toast("The plotter is installing the new firmware and will restart", "ok");
+    } catch (e) {
+      toast("Updating the firmware failed: " + e.message + ". The plotter keeps the firmware it has.", "err");
+      show("Firmware: the update stopped (" + e.message + "). Try again.");
+    } finally {
+      busy = false;
+      btn.disabled = false;
+      prog.hidden = true;
+    }
+  };
 }

@@ -11,6 +11,8 @@ g++ -std=c++17 -O2 -Wno-format-truncation -Ilib/plotcore -pthread $FWDEFAULTS si
 for p in $(pgrep -x plotsim); do kill "$p" 2>/dev/null; done
 sleep 0.3
 mv sim/plotsim.new sim/plotsim
+# its flash file system starts as a freshly flashed plotter's: the web app from data/
+rm -rf sim/fs && mkdir -p sim/fs && cp -r data/www sim/fs/
 SIM_SPEED=${2:-20} nohup sim/plotsim "$PORT" > sim/.log 2>&1 &
 echo $! > sim/.pid
 sleep 0.5

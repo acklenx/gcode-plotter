@@ -24,6 +24,7 @@
 #include <lwip_wrap.h>
 #include <LEAmDNS.h>
 #include <LittleFS.h>
+#include <PicoOTA.h>
 #include <Servo.h>
 #include <WebServer.h>
 #include "names.h"
@@ -91,6 +92,40 @@ struct PicoHal : Hal {
     return (int)len;
   }
   void jobClose() override { if (job) job.close(); }
+  long fileSize(const char *path) override {
+    File f = LittleFS.open(path, "r");
+    if (!f) return -1;
+    long n = f.size();
+    f.close();
+    return n;
+  }
+  bool fileRead(const char *path, uint32_t off, uint8_t *dst, uint32_t n) override {
+    File f = LittleFS.open(path, "r");
+    if (!f) return false;
+    bool ok = f.seek(off) && f.read(dst, n) == n;
+    f.close();
+    return ok;
+  }
+  bool fileWrite(const char *path, const uint8_t *src, uint32_t n, bool append) override {
+    File f = LittleFS.open(path, append ? "a" : "w");
+    if (!f) return false;
+    bool ok = f.write(src, n) == n;
+    f.close();
+    return ok;
+  }
+  bool fileRemove(const char *path) override { return LittleFS.remove(path); }
+  bool fileRename(const char *from, const char *to) override { return LittleFS.rename(from, to); }
+  void fileList(const char *dir, std::vector<std::string> &names) override {
+    Dir d = LittleFS.openDir(dir);
+    while (d.next()) names.push_back(d.fileName().c_str());
+  }
+  bool installFirmware(const char *path) override {
+    picoOTA.begin();
+    if (!picoOTA.addFile(path[0] == '/' ? path + 1 : path)) return false;      // gzipped: the boot loader unpacks it
+    return picoOTA.commit();
+  }
+  uint32_t fsFree() override { FSInfo i; return LittleFS.info(i) ? (uint32_t)(i.totalBytes - i.usedBytes) : 0; }
+  uint32_t fsTotal() override { FSInfo i; return LittleFS.info(i) ? (uint32_t)i.totalBytes : 0; }
   std::string machineId() override { return rp2040.getChipID(); }
   std::string netJson() override {
     IPAddress ip = apMode ? WiFi.softAPIP() : WiFi.localIP();
@@ -162,6 +197,15 @@ static void handleRequest() {
   if (!res.etag.empty()) server.sendHeader("ETag", res.etag.c_str());
   if (res.code == 304) {
     server.send(304, res.contentType.c_str(), "");
+  } else if (!res.file.empty()) {      // a web app file, from flash
+    File f = LittleFS.open(res.file.c_str(), "r");
+    if (!f) { server.send(500, "text/plain", "cannot read the file"); return; }
+    if (res.gzip) {
+      server.sendHeader("Content-Encoding", "gzip");
+      server.sendHeader("Vary", "Accept-Encoding");
+    }
+    server.streamFile(f, res.contentType.c_str(), res.code);
+    f.close();
   } else if (res.data) {
     if (res.gzip) {
       server.sendHeader("Content-Encoding", "gzip");
@@ -360,6 +404,7 @@ void setup() {
   Serial.begin(115200);
   EEPROM.begin(512);
   LittleFS.begin();
+  LittleFS.remove("/fw.gz");      // a firmware update, installed by the boot loader before this started: no longer needed
   ctl.begin();
   delay(400);
   Serial.println("OK PLOTTER READY");

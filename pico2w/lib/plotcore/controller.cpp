@@ -8,7 +8,7 @@
 const HeaderPair SECURITY_HEADERS[] = {
     {"Content-Security-Policy",
      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-     "connect-src 'self' http:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
+     "connect-src 'self' http: https://playground.axidesigns.com; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
      "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
     {"X-Content-Type-Options", "nosniff"},
     {"X-Frame-Options", "DENY"},
@@ -25,6 +25,16 @@ struct Guard {
   explicit Guard(Hal &h) : h(h) { h.lock(); }
   ~Guard() { h.unlock(); }
 };
+
+// Shown when the web app's files are not on the plotter (a firmware flashed without them, or storage wiped). The app on the web
+// can put them back over Bluetooth, from Settings.
+static const char NO_APP_PAGE[] =
+  "<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Pen Plotter</title>"
+  "<body style='font:17px/1.5 system-ui,sans-serif;max-width:34em;margin:2em auto;padding:0 1em'><h1>Pen Plotter</h1>"
+  "<p>The plotter is working, but the app's files are not on it.</p>"
+  "<p>Open the app on the web, connect by Bluetooth, and use <b>Settings, Update the app on the plotter</b>: "
+  "<a href='https://playground.axidesigns.com/penplotter/site/'>playground.axidesigns.com/penplotter/site</a>.</p>"
+  "<p>Or flash the firmware file again (it carries the app).</p></body></html>";
 
 std::string jstr(const char *s) {
   std::string o = "\"";
@@ -163,6 +173,7 @@ void Controller::begin() {
     settingsDefaults(cfg);
   }
   ownName();
+  web.begin();
   ready = true;
 }
 
@@ -597,20 +608,25 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
   if (p.compare(0, 5, "/api/") != 0) {
     if (post) return fail(404, "not found");
     std::string want = p == "/" ? "/index.html" : p;
-    for (int i = 0; i < ASSET_COUNT; i++) {
-      const Asset &a = ASSETS[i];
-      if (want != a.path) continue;
-      res.contentType = a.mime;
-      res.etag = a.etag;
-      bool hashed = strstr(a.path, ".h-") != nullptr;      // content-hashed name: cache forever
+    const web::File *f = web.find(want);
+    if (f) {
+      res.contentType = web::mimeFor(f->path);
+      res.etag = "\"" + f->fp + "\"";
+      bool hashed = f->path.find(".h-") != std::string::npos;      // content-hashed name: cache forever
       res.cacheControl = hashed ? "public, max-age=31536000, immutable" : "no-cache";
       if (!req.ifNoneMatch.empty() && req.ifNoneMatch == res.etag) {
         res.code = 304;
         return;
       }
-      res.data = a.data;
-      res.len = a.len;
-      res.gzip = a.gzip;
+      res.file = web.blobPath(*f);
+      res.len = f->size;
+      res.gzip = f->gz;
+      return;
+    }
+    if (want == "/index.html") {      // the app's files are not on the plotter (or not whole): say where to get them
+      res.contentType = "text/html; charset=utf-8";
+      res.data = (const uint8_t *)NO_APP_PAGE;
+      res.len = strlen(NO_APP_PAGE);
       return;
     }
     res.contentType = "text/plain; charset=utf-8";
@@ -629,6 +645,11 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     }
     if (p == "/api/log") { res.body = logJson((uint32_t)strtoul(queryArg(req.query, "since").c_str(), nullptr, 10)); return; }
     if (p == "/api/settings") { res.body = settingsJson(); return; }
+    if (p == "/api/web") { res.code = web.list(res.body); return; }
+    if (p == "/api/fw") {      // which firmware this is (a fingerprint of its sources), and whether it can take one over the air
+      res.body = std::string("{\"id\":\"" FW_ID "\",\"version\":\"" PLOTTER_VERSION "\",\"free\":") + std::to_string(hal.fsFree()) + ",\"up\":" + std::to_string(hal.millis() / 1000) + "}";
+      return;
+    }
     return fail(404, "not found");
   }
 
@@ -680,6 +701,48 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     res.body = "{\"accepted\":" + std::to_string(accepted) + ",\"free\":" + std::to_string(QLEN - (int)qCount_) +
                ",\"logSeq\":" + std::to_string((uint32_t)logSeq_) + "}";
     return;
+  }
+  // the web app's files: send the new list, then the files it says are missing (base64, in order), then switch over.
+  // Not while drawing: writing flash pauses both cores for a moment.
+  if (p.compare(0, 9, "/api/web/") == 0) {
+    if (job_ != JOB_NONE) return fail(409, "busy drawing: update the app when it is done");
+    if (p == "/api/web/begin") { res.code = web.beginUpdate(req.body, res.body); return; }
+    if (p == "/api/web/put") { res.code = web.put(queryArg(req.query, "f"), (uint32_t)strtoul(queryArg(req.query, "o").c_str(), nullptr, 10), req.body, res.body); return; }
+    if (p == "/api/web/commit") { res.code = web.commit(res.body); return; }
+    return fail(404, "not found");
+  }
+  // a new firmware, over the air: its gzipped image in base64 pieces into /fw.gz, checked against its fingerprint, then installed
+  // by the boot loader at a restart (it copies only the 4 KB pages that differ). Settings and the app's files are kept.
+  if (p.compare(0, 8, "/api/fw/") == 0) {
+    if (job_ != JOB_NONE) return fail(409, "busy drawing: update the firmware when it is done");
+    if (p == "/api/fw/begin") {
+      char fp[24];
+      unsigned long size = 0;
+      if (sscanf(req.body.c_str(), "%20s %lu", fp, &size) != 2 || strlen(fp) != 16 || size < 1024 || size > 1000000) return fail(400, "expected: fingerprint size");
+      hal.fileRemove("/fw.gz");
+      hal.fileRemove("/fw.gz.part");
+      if (size + 32 * 1024 > hal.fsFree()) return fail(507, "not enough room on the plotter");
+      fwFp_ = fp;
+      fwSize_ = (uint32_t)size;
+      res.body = "{\"ok\":true}";
+      return;
+    }
+    if (p == "/api/fw/put") {
+      if (fwFp_.empty()) return fail(409, "no firmware update under way");
+      res.code = web::putPiece(hal, "/fw.gz.part", "/fw.gz", fwFp_, fwSize_, (uint32_t)strtoul(queryArg(req.query, "o").c_str(), nullptr, 10), req.body, res.body);
+      return;
+    }
+    if (p == "/api/fw/install") {
+      if (fwFp_.empty() || hal.fileSize("/fw.gz") != (long)fwSize_) return fail(409, "the new firmware is not all here");
+      if (!idle()) return fail(409, "busy");
+      if (!hal.installFirmware("/fw.gz")) return fail(501, "this plotter cannot install firmware itself");
+      fwFp_.clear();
+      restartAtMs = hal.millis() + 1500;      // after this answer has gone out
+      if (!restartAtMs) restartAtMs = 1;
+      res.body = "{\"ok\":true,\"restarting\":true}";
+      return;
+    }
+    return fail(404, "not found");
   }
   if (p == "/api/job/begin") {
     if (job_ == JOB_UPLOADING) hal.jobClose();

@@ -68,5 +68,8 @@
 ## Starting again
 
 - **Factory settings:** Settings, This device, *Reset*, or send `M502` then `M500`.
-- **Reflash:** hold BOOTSEL while plugging in and copy the `.uf2` again. Settings survive.
+- **Reflash:** hold BOOTSEL while plugging in and copy the `.uf2` again. Settings survive (a drawing
+  stored on the plotter does not).
+- **"The app's files are not on it":** the plotter works but its app files are missing. Reflash the
+  `.uf2`, or open the app on the web, connect by Bluetooth and use Settings, About, *Update the app on the plotter*.
 - **Read the log:** the Console shows everything the plotter says, including why a command was refused.

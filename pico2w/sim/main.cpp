@@ -11,6 +11,8 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
 
 #include <atomic>
 #include <chrono>
@@ -125,6 +127,44 @@ struct SimHal : Hal {
   std::string simId;      // set through /sim/id, to stand in for a different plotter at the same address
   std::string netJson() override { return "{\"ap\":true,\"ssid\":\"PenPlotter\",\"ip\":\"192.168.4.1\",\"sim\":true}"; }
   void restart() override { restarted = true; }
+  // flash files: a folder (sim/fs, filled from data/ by tools/sim.sh, as flashing the firmware does)
+  std::string fsRoot = "sim/fs";
+  std::string at(const char *p) { return fsRoot + p; }
+  long fileSize(const char *p) override { struct stat st; return stat(at(p).c_str(), &st) == 0 && S_ISREG(st.st_mode) ? (long)st.st_size : -1; }
+  bool fileRead(const char *p, uint32_t off, uint8_t *d, uint32_t n) override {
+    FILE *f = fopen(at(p).c_str(), "rb");
+    if (!f) return false;
+    bool ok = fseek(f, off, SEEK_SET) == 0 && fread(d, 1, n, f) == n;
+    fclose(f);
+    return ok;
+  }
+  bool fileWrite(const char *p, const uint8_t *d, uint32_t n, bool append) override {
+    std::string full = at(p);
+    mkdir(full.substr(0, full.rfind('/')).c_str(), 0775);
+    FILE *f = fopen(full.c_str(), append ? "ab" : "wb");
+    if (!f) return false;
+    bool ok = fwrite(d, 1, n, f) == n;
+    fclose(f);
+    return ok;
+  }
+  bool fileRemove(const char *p) override { return ::remove(at(p).c_str()) == 0; }
+  bool fileRename(const char *a, const char *b) override { return ::rename(at(a).c_str(), at(b).c_str()) == 0; }
+  void fileList(const char *dir, std::vector<std::string> &names) override {
+    DIR *d = opendir(at(dir).c_str());
+    if (!d) return;
+    while (dirent *e = readdir(d)) if (e->d_name[0] != '.') names.push_back(e->d_name);
+    closedir(d);
+  }
+  std::string installed;      // the firmware file an update asked to install (the simulator only notes it)
+  bool installFirmware(const char *p) override { if (fileSize(p) <= 0) return false; installed = p; return true; }
+  uint32_t fsTotal() override { return 3u << 20; }      // as the plotter's 3 MB
+  uint32_t fsFree() override {
+    uint64_t used = 0;
+    std::vector<std::string> n;
+    fileList("/www/f", n);
+    for (auto &x : n) used += fileSize(("/www/f/" + x).c_str());
+    return used >= fsTotal() ? 0 : (uint32_t)(fsTotal() - used);
+  }
 };
 
 static SimHal hal;
@@ -215,7 +255,12 @@ static void serve(int fd) {
     ctl.handleHttp(req, res);
   }
   std::string out = "HTTP/1.1 " + std::to_string(res.code) + " " + reason(res.code) + "\r\n";
-  size_t len = res.data ? res.len : res.body.size();
+  std::string fileBytes;
+  if (!res.file.empty()) {
+    fileBytes.resize(res.len);
+    if (res.len && !hal.fileRead(res.file.c_str(), 0, (uint8_t *)&fileBytes[0], res.len)) { res.code = 500; res.body = "cannot read the file"; res.file.clear(); res.gzip = false; }
+  }
+  size_t len = !res.file.empty() ? res.len : res.data ? res.len : res.body.size();
   if (res.code == 304) len = 0;
   out += "Content-Type: " + res.contentType + "\r\nContent-Length: " + std::to_string(len) + "\r\n";
   out += "Cache-Control: " + res.cacheControl + "\r\nConnection: close\r\n";
@@ -227,7 +272,8 @@ static void serve(int fd) {
   if (res.anyOrigin) out += "Access-Control-Allow-Origin: *\r\n";
   out += "\r\n";
   if (req.method != "HEAD" && res.code != 304) {
-    if (res.data) out.append((const char *)res.data, res.len);
+    if (!res.file.empty()) out += fileBytes;
+    else if (res.data) out.append((const char *)res.data, res.len);
     else out += res.body;
   }
   size_t sent = 0;
@@ -242,6 +288,8 @@ static void serve(int fd) {
 int main(int argc, char **argv) {
   int port = argc > 1 ? atoi(argv[1]) : 8176;
   if (getenv("SIM_SPEED")) hal.speed = atof(getenv("SIM_SPEED"));
+  { std::string exe = argv[0]; size_t sl = exe.rfind('/'); hal.fsRoot = (sl == std::string::npos ? std::string(".") : exe.substr(0, sl)) + "/fs"; }      // next to the program
+  if (getenv("SIM_FS")) hal.fsRoot = getenv("SIM_FS");
   signal(SIGPIPE, SIG_IGN);
   ctl.begin();
   hal.cfg = &ctl.cfg;

@@ -56,7 +56,9 @@ The guide has the same material as step-by-step pages:
 ## What you get
 
 - **One file to flash.** `penplotter-pico2w.uf2` holds the firmware, the web app, the demo
-  drawings and a copy of the source code.
+  drawings and a copy of the source code. After that, no cable: Settings, About, *Update the app on
+  the plotter* sends only the files that changed, and *Update the firmware* sends the new firmware
+  (about 400 KB) for the plotter to install at a restart. Both over Bluetooth or Wi-Fi.
 - **No app to install.** Join the plotter's Wi-Fi and open `http://192.168.4.1`, or put it on your
   own network. It also works over a USB cable from Chrome or Edge.
 - **Draw anything.** Sketch with a finger, type words in 28 lettering styles, generate patterns,
@@ -415,7 +417,7 @@ keep it under 1 MB. `tools/build_web.py` makes it from the files git tracks.
 
 | Path | What |
 |---|---|
-| `penplotter-pico2w.uf2` | The firmware, with the web app inside. This is the file to flash |
+| `penplotter-pico2w.uf2` | The firmware and the web app's files (for the plotter's flash storage), in one file. This is the file to flash |
 | `pico2w/lib/plotcore/` | The firmware's behaviour, in portable C++: motion, G-code machine, job controller, web API |
 | `pico2w/src/main.cpp` | The Pico-specific layer: pins, servo, flash, Wi-Fi, HTTP, USB |
 | `pico2w/sim/` | PC simulator: the same core with simulated motors, served over real HTTP |

@@ -13,6 +13,7 @@ let total = 0;
 for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
   // bypassCSP only so the scanner itself can be injected; the app is unchanged
   const ctx = await browser.newContext({ viewport: vp, bypassCSP: true });
+  await ctx.route("https://playground.axidesigns.com/**", r => r.abort());
   const page = await ctx.newPage();
   await page.goto(base);
   await page.waitForTimeout(900);

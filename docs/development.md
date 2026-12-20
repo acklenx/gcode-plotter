@@ -21,8 +21,20 @@
 - **`pico2w/sim/`** builds the same core for a PC with simulated motors and switches, and serves
   it over real HTTP, so the web app can be developed and tested with no hardware.
 - **`pico2w/web-src/`** is the web app: plain JavaScript modules, no framework, bundled by esbuild.
-  `tools/build_web.py` writes `site/` and also packs it, compressed, into
-  `lib/plotcore/assets.cpp` for the firmware.
+  `tools/build_web.py` writes `site/` and also the same files compressed, each named by its
+  fingerprint (the first 16 hex digits of its SHA-256), with an `index.txt`: into `data/www/` for the
+  plotter's 3 MB flash file system, and into `site/www/`, where the app updates a plotter from.
+  `make firmware` builds the firmware and the file system image and joins them into one `.uf2`
+  (`tools/make_uf2.py`). The plotter serves the app from that file system (`lib/plotcore/webstore.h`);
+  an update sends the new index, then only the missing files in base64 pieces, each checked against its
+  fingerprint, then switches over in one step (`/api/web`, `/api/web/begin`, `/api/web/put`,
+  `/api/web/commit`). Without the files the plotter shows a short page that says where to get them.
+- **Firmware over the air.** `make firmware` also writes `site/fw/firmware.gz` and `site/fw/index.txt`
+  (`<fingerprint> <size> <id>`, `tools/publish_fw.py`). The id is a fingerprint of the firmware's
+  sources (`tools/fw_id.py`, compiled in as `FW_ID`, reported by `GET /api/fw`). An update sends the
+  gzipped image in checked pieces to `/fw.gz` (`/api/fw/begin`, `/api/fw/put`), then `/api/fw/install`
+  has PicoOTA install it: the boot loader in the first 12 KB of flash unpacks it at the restart and
+  rewrites only the 4 KB pages that differ.
 
 The page does the thinking. It turns whatever is on the paper into G-code (`js/plan.js`), sends
 it as a job, and then follows the plotter's status reports. The same page talks to the plotter in

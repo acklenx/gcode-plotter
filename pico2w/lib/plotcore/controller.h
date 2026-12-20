@@ -5,17 +5,8 @@
 #include "names.h"
 #include "hal.h"
 #include "machine.h"
+#include "webstore.h"
 
-struct Asset {
-  const char *path;
-  const char *mime;
-  const uint8_t *data;
-  uint32_t len;
-  bool gzip;
-  const char *etag;
-};
-extern const Asset ASSETS[];
-extern const int ASSET_COUNT;
 
 struct HttpRequest {
   std::string method, path, query, body;
@@ -26,7 +17,8 @@ struct HttpResponse {
   int code = 200;
   std::string contentType = "application/json";
   std::string body;                 // used when data == nullptr
-  const uint8_t *data = nullptr;    // static asset
+  const uint8_t *data = nullptr;    // bytes in the firmware (the page shown when the app's files are missing)
+  std::string file;                 // or a file in flash to send (a web app file), of len bytes
   uint32_t len = 0;
   bool gzip = false;
   std::string etag;
@@ -44,10 +36,11 @@ enum JobState : uint8_t { JOB_NONE, JOB_UPLOADING, JOB_RUNNING, JOB_PAUSING, JOB
 
 class Controller {
  public:
-  Controller(Hal &hal) : hal(hal), machine(hal, cfg) {}
+  Controller(Hal &hal) : hal(hal), machine(hal, cfg), web(hal) {}
   Hal &hal;
   Settings cfg;
   Machine machine;
+  web::Store web;                            // the web app's files, in flash
 
   void begin();                              // either core, before the others: loads settings
   volatile bool ready = false;
@@ -132,6 +125,10 @@ class Controller {
   std::string serialApi(const std::string &line);
   void serialLineQueued(const std::string &line);
   bool idle();
+
+  // a firmware update being received
+  std::string fwFp_;
+  uint32_t fwSize_ = 0;
 
   // http
   std::string statusJson();

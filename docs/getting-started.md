@@ -164,3 +164,10 @@ On Linux from a terminal, with the drive mounted:
     cp penplotter-pico2w.uf2 /run/media/$USER/RP2350/ && sync
 
 To update later, do the same again. Your settings are kept.
+
+The app on the plotter can also be updated without the cable: open the app on the web
+(`https://playground.axidesigns.com/penplotter/site/`), connect by Bluetooth, and use Settings, About,
+*Update the app on the plotter*. Only the files that changed are sent; a cut-off update changes nothing.
+*Update the firmware*, in the same place, sends the new firmware (about 400 KB, a minute or so over
+Bluetooth); the plotter checks it, restarts, installs it in a few seconds and comes back by itself.
+Settings, drawings and the app stay. If it ever does not come back, flash the `.uf2` with the cable.

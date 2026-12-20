@@ -336,6 +336,8 @@ export const api = {
     return false;
   },
   status: () => request("GET", "/api/status"),
+  // the web app's files on the plotter (appupdate.js): not counted as commands, so the Move card does not say "Sending"
+  web: (method, path, body) => requestNow(method, path, body),
   log: since => request("GET", "/api/log?since=" + since),
   settings: () => request("GET", "/api/settings"),
   saveSettings: obj => request("POST", "/api/settings", Object.entries(obj).map(([k, v]) => k + "=" + v).join("\n")),

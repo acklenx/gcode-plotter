@@ -8,7 +8,7 @@ FWDEFAULTS = $(shell grep -oE -- "-DDEFAULT_[A-Z_]+=[-0-9.f]+" platformio.ini)
 
 all: test firmware
 
-web:            ## bundle web-src/ into ../site and lib/plotcore/assets.cpp
+web:            ## bundle web-src/ into ../site (and site/www) and data/www (the flash storage image)
 	python3 tools/build_web.py
 
 demos:          ## regenerate the demo drawings
@@ -27,11 +27,14 @@ webtest: sim    ## browser tests, accessibility scan and Lighthouse against the 
 	node test_web/app.test.mjs $(URL) /tmp
 	node test_web/serial.test.mjs $(URL)
 	node test_web/ble.test.mjs $(URL)
+	node test_web/appupdate.test.mjs $(URL)
 	node test_web/a11y.mjs $(URL)
 	tools/lighthouse.sh $(URL)/
 
-firmware: web   ## build the Pico firmware and copy it to ../penplotter-pico2w.uf2
+firmware: web   ## build the firmware + the app's files (flash storage) into one ../penplotter-pico2w.uf2
 	$(PIO) run
-	cp .pio/build/pico2w/firmware.uf2 ../penplotter-pico2w.uf2
+	$(PIO) run -t buildfs
+	python3 tools/make_uf2.py .pio/build/pico2w/firmware.uf2 .pio/build/pico2w/littlefs.bin .pio/build/pico2w/firmware.elf ../penplotter-pico2w.uf2
+	python3 tools/publish_fw.py .pio/build/pico2w/firmware.bin
 
 .PHONY: all web demos sim test webtest firmware

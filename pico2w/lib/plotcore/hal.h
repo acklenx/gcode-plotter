@@ -4,8 +4,12 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string>
+#include <vector>
 
 #define PLOTTER_VERSION "2.0.0"
+#ifndef FW_ID
+#define FW_ID "dev"      // a fingerprint of the firmware's sources, set by the build (tools/fw_id.py); "dev" when built without it
+#endif
 
 struct Hal {
   // motors / pen / switches (used from the motion core)
@@ -26,6 +30,17 @@ struct Hal {
   virtual int jobReadLine(char *dst, size_t n) = 0;  // length, or -1 at end of file
   virtual void jobClose() = 0;
   // misc
+  // Files in flash (LittleFS on the plotter, a folder in the simulator); paths start with "/". The web app lives here (webstore.h).
+  virtual long fileSize(const char *path) { (void)path; return -1; }                       // -1: no such file
+  virtual bool fileRead(const char *path, uint32_t off, uint8_t *dst, uint32_t n) { (void)path; (void)off; (void)dst; (void)n; return false; }
+  virtual bool fileWrite(const char *path, const uint8_t *src, uint32_t n, bool append) { (void)path; (void)src; (void)n; (void)append; return false; }
+  virtual bool fileRemove(const char *path) { (void)path; return false; }
+  virtual bool fileRename(const char *from, const char *to) { (void)from; (void)to; return false; }      // replaces "to" if it is there
+  virtual void fileList(const char *dir, std::vector<std::string> &names) { (void)dir; (void)names; }  // the names in dir
+  virtual uint32_t fsFree() { return 0; }
+  virtual uint32_t fsTotal() { return 0; }
+  // Have the firmware in this file (gzipped) installed at the next restart (PicoOTA on the plotter). false: cannot here.
+  virtual bool installFirmware(const char *path) { (void)path; return false; }
   virtual std::string machineId() { return ""; }     // something only this board has (its chip's serial number): the page uses it to tell plotters apart
   virtual std::string netJson() = 0;                 // {"ap":true,"ssid":"..","ip":".."}
   virtual void restart() = 0;

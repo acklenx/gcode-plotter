@@ -76,6 +76,33 @@ struct TestHal : Hal {
   void jobClose() override {}
   std::string netJson() override { return "{\"ap\":true}"; }
   void restart() override { restarted = true; }
+  // flash files, in memory
+  std::map<std::string, std::string> fs;
+  uint32_t fsSize = 3u << 20;
+  long fileSize(const char *p) override { auto i = fs.find(p); return i == fs.end() ? -1 : (long)i->second.size(); }
+  bool fileRead(const char *p, uint32_t off, uint8_t *d, uint32_t n) override {
+    auto i = fs.find(p);
+    if (i == fs.end() || off + n > i->second.size()) return false;
+    memcpy(d, i->second.data() + off, n);
+    return true;
+  }
+  bool fileWrite(const char *p, const uint8_t *d, uint32_t n, bool append) override {
+    if (n > fsFree()) return false;
+    std::string &f = fs[p];
+    if (!append) f.clear();
+    f.append((const char *)d, n);
+    return true;
+  }
+  bool fileRemove(const char *p) override { return fs.erase(p) > 0; }
+  bool fileRename(const char *a, const char *b) override { auto i = fs.find(a); if (i == fs.end()) return false; std::string v = i->second; fs.erase(i); fs[b] = v; return true; }
+  void fileList(const char *dir, std::vector<std::string> &names) override {
+    std::string pre = std::string(dir) + "/";
+    for (auto &kv : fs) if (kv.first.compare(0, pre.size(), pre) == 0 && kv.first.find('/', pre.size()) == std::string::npos) names.push_back(kv.first.substr(pre.size()));
+  }
+  std::string installed;
+  bool installFirmware(const char *p) override { installed = p; return fileSize(p) > 0; }
+  uint32_t fsTotal() override { return fsSize; }
+  uint32_t fsFree() override { uint64_t u = 0; for (auto &kv : fs) u += kv.second.size(); return u >= fsSize ? 0 : (uint32_t)(fsSize - u); }
 };
 
 static int fails = 0, checks = 0;
@@ -84,6 +111,19 @@ static int fails = 0, checks = 0;
 static bool near(double a, double b, double rel) { return fabs(a - b) <= rel * fabs(b) + 1e-9; }
 static bool starts(const std::string &s, const char *p) { return s.compare(0, strlen(p), p) == 0; }
 static bool contains(const std::string &s, const char *p) { return s.find(p) != std::string::npos; }
+
+static std::string b64(const std::string &in) {
+  static const char *T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string o;
+  size_t i = 0;
+  for (; i + 2 < in.size(); i += 3) {
+    uint32_t v = (uint8_t)in[i] << 16 | (uint8_t)in[i + 1] << 8 | (uint8_t)in[i + 2];
+    o += T[v >> 18]; o += T[v >> 12 & 63]; o += T[v >> 6 & 63]; o += T[v & 63];
+  }
+  if (i + 1 == in.size()) { uint32_t v = (uint8_t)in[i] << 16; o += T[v >> 18]; o += T[v >> 12 & 63]; o += "=="; }
+  else if (i + 2 == in.size()) { uint32_t v = (uint8_t)in[i] << 16 | (uint8_t)in[i + 1] << 8; o += T[v >> 18]; o += T[v >> 12 & 63]; o += T[v >> 6 & 63]; o += '='; }
+  return o;
+}
 
 struct Rig {
   TestHal hal;
@@ -876,15 +916,25 @@ static void testHttpSecurity() {
   CHECK(r.http("DELETE", "/api/status").code == 405);
   CHECK(r.http("GET", "/api/nope").code == 404);
   CHECK(r.http("GET", "/../secret").code == 404);
-  // static files: gzip, etag, 304
+  // no app files on the plotter yet: a page that says where to get them
+  auto none = r.http("GET", "/");
+  CHECK(none.code == 200 && none.data && !none.gzip && starts(none.contentType, "text/html") && strstr((const char *)none.data, "app's files are not on it"));
+  CHECK(r.http("GET", "/app.js").code == 404);
+  // install one (as an update would), then: from flash, gzip flag, etag, 304
+  {
+    std::string html = "<!DOCTYPE html><title>t</title>", fp = web::fingerprint((const uint8_t *)html.data(), html.size());
+    CHECK(r.http("POST", "/api/web/begin", fp + " " + std::to_string(html.size()) + " 1 /index.html\n").code == 200);
+    CHECK(r.http("POST", ("/api/web/put?f=" + fp + "&o=0").c_str(), b64(html)).code == 200);
+    CHECK(r.http("POST", "/api/web/commit").code == 200);
+  }
   auto page = r.http("GET", "/");
-  CHECK(page.code == 200 && page.data && page.gzip && starts(page.contentType, "text/html") && !page.etag.empty());
+  CHECK(page.code == 200 && !page.file.empty() && page.gzip && starts(page.contentType, "text/html") && !page.etag.empty());
   q.host = "192.168.4.1";
   q.path = "/";
   q.ifNoneMatch = page.etag;
   res = HttpResponse();
   r.ctl.handleHttp(q, res);
-  CHECK(res.code == 304 && res.data == nullptr);
+  CHECK(res.code == 304 && res.data == nullptr && res.file.empty());
   bool csp = false;
   for (int i = 0; i < SECURITY_HEADER_COUNT; i++)
     if (!strcmp(SECURITY_HEADERS[i].name, "Content-Security-Policy"))
@@ -929,8 +979,114 @@ static void testLineTag() {
   CHECK(!linetag::isStop("@POST /api/job/append M112") && !linetag::isStop("@POST /api/pause"));
 }
 
+// The web app's files in flash, and updating them file by file (webstore.h)
+static void testWebStore() {
+  // SHA-256 against the standard's own examples
+  CHECK(web::fingerprint((const uint8_t *)"abc", 3) == "ba7816bf8f01cfea");
+  CHECK(web::fingerprint((const uint8_t *)"", 0) == "e3b0c44298fc1c14");
+  std::string longer(1000, 'a');
+  { web::Sha256 h; h.add((const uint8_t *)longer.data(), 1000); uint8_t d[32]; h.finish(d); CHECK(d[0] == 0x41 && d[1] == 0xed && d[31] == 0xa3); }      // 1000 x 'a'
+  std::string out;
+  CHECK(web::base64Decode(b64("hello, plotter!"), out) && out == "hello, plotter!");
+  CHECK(web::base64Decode(b64(std::string("\0\xff\x10", 3)), out) && out == std::string("\0\xff\x10", 3));
+  CHECK(!web::base64Decode("ab$c", out));
+  std::vector<web::File> v;
+  CHECK(!web::parseIndex("nothex0000000000 3 1 /a.js\n", v));
+  CHECK(!web::parseIndex("0123456789abcdef 3 1 /../x\n", v));
+  CHECK(web::parseIndex("0123456789abcdef 3 1 /a.js\n\n", v) && v.size() == 1 && v[0].gz && v[0].size == 3);
+
+  Rig r;
+  auto file = [](const std::string &data) { return std::make_pair(web::fingerprint((const uint8_t *)data.data(), data.size()), data); };
+  auto line = [](const std::pair<std::string, std::string> &f, const char *path) { return f.first + " " + std::to_string(f.second.size()) + " 1 " + path + "\n"; };
+  std::string big(7000, 'x');
+  for (size_t i = 0; i < big.size(); i++) big[i] = (char)(i * 7 % 251);
+  auto idx = file("<!DOCTYPE html>one"), js = file(big), css = file("body{}");
+  // the list must be readable and have the page
+  CHECK(r.http("POST", "/api/web/begin", "rubbish").code == 400);
+  CHECK(r.http("POST", "/api/web/begin", line(css, "/app.css")).code == 400);
+  auto b = r.http("POST", "/api/web/begin", line(idx, "/index.html") + line(js, "/app.h-1.js") + line(css, "/app.css") + line(css, "/copy.css"));
+  CHECK(b.code == 200 && b.body.find(idx.first) != std::string::npos && b.body.find(js.first) != std::string::npos);
+  CHECK(b.body.find(css.first) == b.body.rfind(css.first));      // the same bytes under two names: asked for once
+  // pieces in order, each checked; a file not in the update is refused
+  CHECK(r.http("POST", "/api/web/put?f=0123456789abcdef&o=0", b64("x")).code == 409);
+  CHECK(r.http("POST", ("/api/web/put?f=" + js.first + "&o=0").c_str(), b64(big.substr(0, 3000))).code == 200);
+  CHECK(r.http("POST", ("/api/web/put?f=" + js.first + "&o=6000").c_str(), b64(big.substr(6000))).code == 409);      // a gap
+  CHECK(r.http("POST", ("/api/web/put?f=" + js.first + "&o=3000").c_str(), b64(big.substr(3000, 3000))).code == 200);
+  // not switched over until everything is there; the old (no app) page still served meanwhile
+  CHECK(r.http("POST", "/api/web/commit").code == 409);
+  CHECK(r.http("GET", "/").data != nullptr);
+  CHECK(r.http("POST", ("/api/web/put?f=" + js.first + "&o=6000").c_str(), b64(big.substr(6000))).body.find("\"done\":true") != std::string::npos);
+  // a damaged file is thrown away and must be sent again
+  std::string bad = idx.second; bad[3] ^= 1;
+  CHECK(r.http("POST", ("/api/web/put?f=" + idx.first + "&o=0").c_str(), b64(bad)).code == 422);
+  CHECK(r.hal.fileSize(("/www/f/" + idx.first + ".part").c_str()) < 0 && r.hal.fileSize(("/www/f/" + idx.first).c_str()) < 0);
+  CHECK(r.http("POST", ("/api/web/put?f=" + idx.first + "&o=0").c_str(), b64(idx.second)).code == 200);
+  CHECK(r.http("POST", ("/api/web/put?f=" + css.first + "&o=0").c_str(), b64(css.second)).code == 200);
+  auto c = r.http("POST", "/api/web/commit");
+  CHECK(c.code == 200 && c.body.find("\"files\":4") != std::string::npos);
+  auto pg = r.http("GET", "/app.h-1.js");
+  CHECK(pg.code == 200 && pg.file == "/www/f/" + js.first && pg.len == big.size() && starts(pg.contentType, "text/javascript") && pg.cacheControl.find("immutable") != std::string::npos);
+  CHECK(r.http("GET", "/copy.css").file == r.http("GET", "/app.css").file);
+  auto list = r.http("GET", "/api/web");
+  CHECK(list.code == 200 && list.body.find("[\"/app.css\",\"" + css.first + "\",6]") != std::string::npos && list.body.find("\"free\":") != std::string::npos);
+  // the next update sends only what changed, and afterwards what nothing uses is gone
+  auto js2 = file("console.log(2)");
+  b = r.http("POST", "/api/web/begin", line(idx, "/index.html") + line(js2, "/app.h-2.js") + line(css, "/app.css"));
+  CHECK(b.code == 200 && b.body.find(js2.first) != std::string::npos && b.body.find(idx.first) == std::string::npos && b.body.find(css.first) == std::string::npos);
+  CHECK(r.http("POST", ("/api/web/put?f=" + js2.first + "&o=0").c_str(), b64(js2.second)).code == 200);
+  c = r.http("POST", "/api/web/commit");
+  CHECK(c.code == 200 && c.body.find("\"removed\":1") != std::string::npos);
+  CHECK(r.hal.fileSize(("/www/f/" + js.first).c_str()) < 0 && r.http("GET", "/app.h-1.js").code == 404 && r.http("GET", "/app.h-2.js").code == 200);
+  // after a restart it serves the same, and an unfinished update is picked up where it was
+  b = r.http("POST", "/api/web/begin", line(idx, "/index.html") + line(js, "/app.h-1.js"));
+  r.ctl.begin();
+  CHECK(r.http("GET", "/app.h-2.js").code == 200);
+  CHECK(r.http("POST", ("/api/web/put?f=" + js.first + "&o=0").c_str(), b64(big)).code == 200);
+  CHECK(r.http("POST", "/api/web/commit").code == 200 && r.http("GET", "/app.h-1.js").code == 200);
+  // not enough room: refused before anything is written
+  r.hal.fsSize = r.hal.fsTotal() - r.hal.fsFree() + 70000;
+  std::string huge(20000, 'h');
+  auto hf = file(huge);
+  CHECK(r.http("POST", "/api/web/begin", line(idx, "/index.html") + line(hf, "/big.bin")).code == 507);
+  r.hal.fsSize = 3u << 20;
+  // not while drawing
+  r.http("POST", "/api/job/begin", "x");
+  r.http("POST", "/api/job/append", "G1 X1");
+  r.http("POST", "/api/job/start");
+  CHECK(r.http("POST", "/api/web/begin", line(idx, "/index.html")).code == 409);
+  r.http("POST", "/api/stop");
+  r.run();
+  // and only with the custom header (no cross-site writes)
+  CHECK(r.http("POST", "/api/web/commit", "", false).code == 403);
+
+  // the firmware, over the air: which one it is, then the gzipped image in checked pieces, then install at a restart
+  auto info = r.http("GET", "/api/fw");
+  CHECK(info.code == 200 && info.body.find("\"id\":\"" FW_ID "\"") != std::string::npos && info.body.find("\"up\":") != std::string::npos);
+  std::string img(5000, 0);
+  for (size_t i = 0; i < img.size(); i++) img[i] = (char)(i * 13 % 256);
+  std::string ifp = web::fingerprint((const uint8_t *)img.data(), img.size());
+  CHECK(r.http("POST", "/api/fw/put?o=0", b64(img)).code == 409);                  // nothing begun
+  CHECK(r.http("POST", "/api/fw/begin", "nonsense").code == 400);
+  CHECK(r.http("POST", "/api/fw/begin", ifp + " 5000").code == 200);
+  CHECK(r.http("POST", "/api/fw/install").code == 409);                            // not all here
+  CHECK(r.http("POST", "/api/fw/put?o=0", b64(img.substr(0, 3000))).code == 200);
+  CHECK(r.http("POST", "/api/fw/put?o=3000", b64(img.substr(3000))).body.find("\"done\":true") != std::string::npos);
+  CHECK(r.hal.fileSize("/fw.gz") == 5000 && r.hal.fileSize("/fw.gz.part") < 0);
+  r.ctl.restartAtMs = 0;
+  auto ins = r.http("POST", "/api/fw/install");
+  CHECK(ins.code == 200 && r.hal.installed == "/fw.gz" && r.ctl.restartAtMs != 0);
+  // a damaged image is refused and never installed
+  r.hal.installed.clear();
+  CHECK(r.http("POST", "/api/fw/begin", ifp + " 5000").code == 200);
+  std::string dam = img; dam[100] ^= 4;
+  CHECK(r.http("POST", "/api/fw/put?o=0", b64(dam)).code == 422 && r.hal.fileSize("/fw.gz") < 0);
+  CHECK(r.http("POST", "/api/fw/install").code == 409 && r.hal.installed.empty());
+  CHECK(r.http("POST", "/api/fw/begin", ifp + " 5000", false).code == 403);
+}
+
 int main() {
   testLineTag();
+  testWebStore();
   testMotion();
   testGcode();
   testBacklash();

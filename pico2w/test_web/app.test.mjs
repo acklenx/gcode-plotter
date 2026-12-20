@@ -58,6 +58,7 @@ await post("/sim/reset");
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await ctx.route("https://playground.axidesigns.com/**", r => r.abort());
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
@@ -1076,6 +1077,7 @@ const linkUrl = await page.evaluate(() => location.href);
 const lq = new URLSearchParams(linkUrl.split("#")[1] || "");
 check(lq.get("t") === "create" && lq.get("g") === "right" && lq.get("tool") === "spiro" && lq.get("hl") === "i~toolRandom", "the address follows what is clicked: " + (linkUrl.split("#")[1] || ""));
 const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await ctx2.route("https://playground.axidesigns.com/**", r => r.abort());
 const pg2 = await ctx2.newPage();
 await pg2.goto(linkUrl);
 await until(pg2, () => document.getElementById("stateText").textContent === "Ready");
@@ -1135,6 +1137,7 @@ await until(page, () => document.getElementById("stateText").textContent === "Re
 
 // ---------- phone ----------
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await phone.route("https://playground.axidesigns.com/**", r => r.abort());
 const pp = await phone.newPage();
 pp.on("pageerror", e => errors.push("phone: " + e));
 await pp.goto(base);

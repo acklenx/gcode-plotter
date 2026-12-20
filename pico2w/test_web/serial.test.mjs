@@ -23,7 +23,9 @@ await fetch(base + "/api/settings/reset", { method: "POST", headers: H });
 await fetch(base + "/api/gcode", { method: "POST", headers: H, body: "G90\nG92 X0 Y0" });
 
 const browser = await chromium.launch();
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+const sctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+await sctx.route("https://playground.axidesigns.com/**", r => r.abort());      // no live update source in this test
+const page = await sctx.newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
 await page.addInitScript(() => {
