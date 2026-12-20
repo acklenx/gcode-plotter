@@ -10,6 +10,17 @@
 #ifndef FW_ID
 #define FW_ID "dev"      // a fingerprint of the firmware's sources, set by the build (tools/fw_id.py); "dev" when built without it
 #endif
+// What a release must match to be installed (release.h). BOARD: the board the firmware is built for. FLASH_LAYOUT: where firmware,
+// file system and settings sit; changed only with a release that has to be flashed by cable. API_LEVEL: raise it when the
+// app needs something new from the firmware (a release's app says which level it needs).
+#ifndef BOARD_NAME
+#define BOARD_NAME "pico2w"
+#endif
+#define FLASH_LAYOUT 1
+#define API_LEVEL 1
+#ifndef DEFAULT_HW_REV
+#define DEFAULT_HW_REV 1      // the machine as built (docs/hardware.md)
+#endif
 #ifndef UPDATE_BASE
 #define UPDATE_BASE "https://playground.axidesigns.com/penplotter/site/"      // where releases are published (www/ and fw/)
 #endif
@@ -93,6 +104,7 @@ struct Settings {
   uint8_t btWifi;                     // BTWIFI_PAUSE, BTWIFI_KEEP or BTWIFI_OFF (no Wi-Fi at all: Bluetooth and USB only)
   // version 7: look for and install updates by itself (autoupdate.h). Off unless chosen. In what was padding after btWifi.
   uint8_t autoUpdate;
+  uint8_t hwRev;                      // which hardware this plotter is (docs/hardware.md): updates install only if they list it as working
 };
 enum : uint8_t { BTWIFI_PAUSE = 0, BTWIFI_KEEP = 1, BTWIFI_OFF = 2 };
 
@@ -106,7 +118,7 @@ static_assert(offsetof(Settings, backlashX) == SETTINGS_SIZE_V4, "what versions 
 static const uint16_t SETTINGS_SIZE_V5 = 240;         // the size of version 5, which had no btWifi
 static_assert(offsetof(Settings, btWifi) == SETTINGS_SIZE_V5, "what version 5 saved must stay where it was");
 static const uint16_t SETTINGS_SIZE_V6 = 244;         // the size of version 6: autoUpdate sits in its padding, so the size did not change
-static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate must stay inside version 6's padding");
+static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate and hwRev must stay inside version 6's padding");
 
 #ifndef DEFAULT_INVERT_X
 #define DEFAULT_INVERT_X 0

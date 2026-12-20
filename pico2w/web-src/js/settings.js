@@ -55,7 +55,9 @@ const GROUPS = [
     // Wi-Fi and Bluetooth share the plotter's radio, and a slow web page can hold the plotter up: by default Wi-Fi rests while a phone is connected by Bluetooth
     ["btWifi", "Wi-Fi while a phone is connected by Bluetooth", "select", [["0", "Off, back when it goes (fastest Bluetooth)"], ["1", "Keep it on"], ["2", "Always off: Bluetooth and USB only"]]],
     // the plotter fetches new releases itself (on the home Wi-Fi, four times a day, never while in use); the app also installs app updates without asking
-    ["autoUpdate", "Update by itself (on your home Wi-Fi, a few times a day, never while in use)", "bool"]],
+    ["autoUpdate", "Update by itself (on your home Wi-Fi, a few times a day, never while in use)", "bool"],
+    // which hardware this is (docs/hardware.md): a release installs by itself only on the revisions it lists as working
+    ["hwRev", "Hardware revision (1: as built; updates check it)", "", {min: 1, max: 255, step: 1}]],
     extra: "wifi"},
 ];
 // a plotter's name as its network host name: "Brave Otter" is penplotter-brave-otter (the firmware does the same)
@@ -285,7 +287,8 @@ function initAppUpdate() {
       row.hidden = false;
       if (+(S.settings || {}).autoUpdate === 1) { told = true; setTimeout(() => btn.onclick(), 0); }      // "Update by itself": no need to ask
       else if (!told) { told = true; toast("A newer app is out for the plotter: Settings, About, Update the app on the plotter"); }
-    } else if (r.state === "old-firmware") show("App on the plotter: this firmware cannot take app updates. Flash the new firmware once (it carries the app).");
+    } else if (r.state === "needs-firmware") show(`App on the plotter: a newer one is out, but it needs a newer firmware first (API level ${r.need}; this one is ${r.have}).`);
+    else if (r.state === "old-firmware") show("App on the plotter: this firmware cannot take app updates. Flash the new firmware once (it carries the app).");
     else if (r.state === "no-source") show("App on the plotter: the newest copy is not reachable from here (" + r.error + ").");
     else show("");
   }
@@ -370,7 +373,16 @@ function initAutoUpdate() {
 // The firmware, over the air: compared once per connection (and again after an update) with the newest on the web
 function initFirmwareUpdate() {
   let plan = null, told = false, busy = false, seen = null, waitingFor = null;
-  const note = $("fwNote"), row = $("fwUpdRow"), btn = $("fwUpdBtn"), prog = $("fwProg"), fill = $("fwFill");
+  const note = $("fwNote"), row = $("fwUpdRow"), btn = $("fwUpdBtn"), prog = $("fwProg"), fill = $("fwFill"), relNote = $("relNote");
+  // what the newest release says it runs on, in words, and which of them this plotter is
+  function showRelease(r) {
+    if (!r.rel) { relNote.hidden = true; return; }
+    const g = (title, x) => x.note ? h("p", {}, h("b", {text: title + (x.revs.length ? ` (revision ${x.revs.join(", ")})` : "") + ": "}), x.note) : null;
+    relNote.replaceChildren(h("p", {}, h("b", {text: "Newest release"}), ` is for the ${r.rel.board} board. This plotter is hardware revision ${r.hw}: ` +
+                                ({works: "it installs by itself.", manual: "it needs setting up by hand.", no: "not supported.", board: "a different board.", layout: "needs the USB cable."})[r.fit]),
+                            g("Works on", r.rel.works), g("Works after setting up by hand", r.rel.manual), g("Does not work on", r.rel.no));
+    relNote.hidden = false;
+  }
   const show = text => { note.hidden = !text; note.textContent = text || ""; };
   const secs = bytes => Math.max(5, Math.round(bytes / (conn.mode === "ble" ? 6000 : 60000)));
   async function check() {
@@ -381,7 +393,13 @@ function initFirmwareUpdate() {
       if (r.from === waitingFor) { toast("The new firmware is running", "ok"); waitingFor = null; }
       else if (r.up !== undefined && r.up < 60) { toast("The plotter restarted but still runs its old firmware: try the update again", "err"); waitingFor = null; }
     }
+    showRelease(r);
     if (r.state === "same") show("Firmware: up to date.");
+    else if (r.state === "manual") {
+      plan = r;
+      show(`Firmware: a newer one is out, but on this plotter it needs setting up by hand, so it is never installed by itself: ${r.why}`);
+      row.hidden = false;
+    } else if (r.state === "not-for") show(`Firmware: the newest one is not for this plotter (${r.why}).`);
     else if (r.state === "update") {
       plan = r;
       show(`Firmware: a newer one is out (${kb(r.size)} to send, about ${secs(r.size)} s; the plotter then restarts for a few seconds).`);
@@ -399,7 +417,8 @@ function initFirmwareUpdate() {
   });
   btn.onclick = async () => {
     if (!plan || busy) return;
-    if (!(await confirmBox("Update the firmware?", `The plotter gets the new firmware (${kb(plan.size)}), then restarts and installs it, which takes a few seconds. Settings and drawings stay. Do not unplug it meanwhile.`, "Update"))) return;
+    const setup = plan.fit === "manual" ? ` On this plotter it then needs setting up by hand: ${plan.why}` : "";
+    if (!(await confirmBox("Update the firmware?", `The plotter gets the new firmware (${kb(plan.size)}), then restarts and installs it, which takes a few seconds. Settings and drawings stay. Do not unplug it meanwhile.${setup}`, "Update"))) return;
     busy = true;
     btn.disabled = true;
     prog.hidden = false;

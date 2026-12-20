@@ -17,6 +17,49 @@ function parse(text) {
   return out;
 }
 
+// What a release says about itself (site/fw/index.txt; the same rules as lib/plotcore/release.h): the firmware's line, then
+// board, flash layout, API level, the API level its app needs, and the hardware revisions it works on by itself, after setting
+// up by hand, or not at all, each with words for people.
+export function parseRelease(text) {
+  const lines = String(text).split("\n").map(l => l.trim());
+  const m = /^([0-9a-f]{16}) (\d+) (\S+)/.exec(lines[0] || "");
+  if (!m) return null;
+  const rel = {fp: m[1], size: +m[2], id: m[3], board: "", layout: -1, api: -1, appneeds: -1,
+               works: {revs: [], note: ""}, manual: {revs: [], note: ""}, no: {revs: [], note: ""}};
+  for (const l of lines.slice(1)) {
+    if (!l || l[0] === "#") continue;
+    const sp = l.indexOf(" "), key = sp < 0 ? l : l.slice(0, sp), rest = sp < 0 ? "" : l.slice(sp + 1).trim();
+    if (key === "board") rel.board = rest;
+    else if (key === "layout" || key === "api" || key === "appneeds") rel[key] = parseInt(rest, 10);
+    else if (key === "works" || key === "manual" || key === "no") {
+      const bar = rest.indexOf("|"), revs = (bar < 0 ? rest : rest.slice(0, bar)).trim();
+      rel[key] = {revs: revs === "-" ? [] : revs.split(/[ ,]+/).map(Number).filter(n => n > 0 && n < 256), note: bar < 0 ? "" : rest.slice(bar + 1).trim()};
+    }
+  }
+  return rel;
+}
+// {fit: works | manual | no | board | layout, why} for a plotter that reports {board, layout, hw} (GET /api/fw)
+export function releaseFit(rel, have) {
+  const board = have.board || "pico2w", layout = have.layout ?? 1, hw = have.hw ?? 1;
+  if (rel.board !== board) return {fit: "board", why: `it is for ${rel.board || "an unnamed board"}, not this plotter's ${board}`};
+  if (rel.layout !== layout) return {fit: "layout", why: "it changes how the plotter's flash is laid out: flash it with the USB cable"};
+  if (rel.no.revs.includes(hw)) return {fit: "no", why: rel.no.note};
+  if (rel.works.revs.includes(hw)) return {fit: "works", why: rel.works.note};
+  if (rel.manual.revs.includes(hw)) return {fit: "manual", why: rel.manual.note};
+  return {fit: "no", why: "it does not list hardware revision " + hw};
+}
+async function fetchRelease() {
+  const r = await fetch(fwSource() + "index.txt", {cache: "no-store"});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const rel = parseRelease(await r.text());
+  if (!rel) throw new Error("unreadable release description");
+  return rel;
+}
+// what the plotter's firmware is: GET /api/fw (firmware from before API levels counts as level 1, the first)
+async function firmwareInfo() {
+  try { const f = await api.web("GET", "/api/fw"); return {api: 1, ...f}; } catch (e) { return {api: 1}; }
+}
+
 // What an update would do: {state: "same" | "update" | "old-firmware" | "unreachable", files, bytes, plan}
 export async function checkApp() {
   if (conn.mode === "demo" || !conn.mode) return {state: "none"};
@@ -28,6 +71,11 @@ export async function checkApp() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     want = parse(await r.text());
     if (!want.length) throw new Error("empty list");
+  } catch (e) { return {state: "no-source", error: e.message}; }
+  // the release's app may need a newer firmware than the plotter has: then it waits for that firmware
+  try {
+    const rel = await fetchRelease(), fw = await firmwareInfo();
+    if (rel.appneeds > fw.api) return {state: "needs-firmware", need: rel.appneeds, have: fw.api};
   } catch (e) { return {state: "no-source", error: e.message}; }
   const now = new Map(have.files.map(([path, fp, size]) => [path, {path, fp, size}]));
   const stored = new Set(have.files.map(f => f[1]));
@@ -92,16 +140,12 @@ export async function checkFirmware() {
   if (conn.mode === "demo" || !conn.mode) return {state: "none"};
   let have;
   try { have = await api.web("GET", "/api/fw"); } catch (e) { return {state: e.code === 404 ? "old-firmware" : "unreachable", error: e.message}; }
-  let line;
-  try {
-    const r = await fetch(fwSource() + "index.txt", {cache: "no-store"});
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    line = (await r.text()).trim();
-  } catch (e) { return {state: "no-source", error: e.message, id: have.id}; }
-  const m = /^([0-9a-f]{16}) (\d+) (\S+)$/.exec(line);
-  if (!m) return {state: "no-source", error: "unreadable list", id: have.id};
-  const plan = {fp: m[1], size: +m[2], id: m[3], from: have.id, free: have.free, up: have.up};
-  return {state: have.id === plan.id ? "same" : "update", ...plan};
+  let rel;
+  try { rel = await fetchRelease(); } catch (e) { return {state: "no-source", error: e.message, id: have.id}; }
+  const {fit, why} = releaseFit(rel, have);
+  const plan = {fp: rel.fp, size: rel.size, id: rel.id, from: have.id, free: have.free, up: have.up, rel, fit, why, hw: have.hw ?? 1};
+  if (have.id === plan.id) return {state: "same", ...plan};
+  return {state: fit === "works" ? "update" : fit === "manual" ? "manual" : "not-for", ...plan};
 }
 
 export async function updateFirmware(plan, onProgress = () => {}) {

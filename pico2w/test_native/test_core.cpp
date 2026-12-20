@@ -1111,6 +1111,30 @@ static void testWebStore() {
   CHECK(r.http("POST", "/api/fw/begin", ifp + " 5000", false).code == 403);
 }
 
+// a release's description (release.h): its firmware line, then what it is for. Later lines replace earlier ones with the same key.
+static std::string relText(const std::string &first, const std::string &extra = "") {
+  return first + "\nboard pico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | step/dir drivers\n" + extra;
+}
+
+static void testRelease() {
+  Release r;
+  CHECK(!parseRelease("", r) && !parseRelease("nonsense", r));
+  CHECK(parseRelease(relText("0123456789abcdef 5000 abc", "manual 2, 3 | change the pins\nno 4 | belt drive\n# a comment\n"), r));
+  CHECK(r.fp == "0123456789abcdef" && r.size == 5000 && r.id == "abc" && r.board == "pico2w" && r.layout == 1 && r.api == 1 && r.appNeeds == 1);
+  CHECK(r.works.revs.size() == 1 && r.works.revs[0] == 1 && r.manual.revs.size() == 2 && r.manual.revs[1] == 3 && r.manual.note == "change the pins");
+  std::string why;
+  CHECK(releaseFit(r, "pico2w", 1, 1, why) == FIT_AUTO && why == "the machine as built");
+  CHECK(releaseFit(r, "pico2w", 1, 3, why) == FIT_MANUAL && why == "change the pins");
+  CHECK(releaseFit(r, "pico2w", 1, 4, why) == FIT_NO && why == "belt drive");
+  CHECK(releaseFit(r, "pico2w", 1, 9, why) == FIT_NO && contains(why, "does not list hardware revision 9"));   // not named: not installed
+  CHECK(releaseFit(r, "picow", 1, 1, why) == FIT_BOARD && contains(why, "for pico2w"));
+  CHECK(releaseFit(r, "pico2w", 2, 1, why) == FIT_LAYOUT && contains(why, "USB cable"));
+  // a description with nothing but the firmware line (as the first releases had) is for nobody
+  CHECK(parseRelease("0123456789abcdef 5000 abc\n", r) && releaseFit(r, "pico2w", 1, 1, why) == FIT_BOARD);
+  // "no" wins over "works" when a revision is in both
+  CHECK(parseRelease(relText("0123456789abcdef 5000 abc", "no 1 | withdrawn\n"), r) && releaseFit(r, "pico2w", 1, 1, why) == FIT_NO);
+}
+
 // The plotter looking for updates by itself (autoupdate.h)
 static void testAutoUpdate() {
   const std::string B = UPDATE_BASE;
@@ -1145,7 +1169,7 @@ static void testAutoUpdate() {
   for (size_t i = 0; i < big.size(); i++) big[i] = (char)(i * 7 % 251);
   publish({{"/index.html", "<p>v1</p>"}, {"/app.h-1.js", "one"}, {"/big.bin", big}});
   // the firmware on the site is this one
-  r.hal.net[B + "fw/index.txt"] = "0123456789abcdef 5000 " FW_ID "\n";
+  r.hal.net[B + "fw/index.txt"] = relText("0123456789abcdef 5000 " FW_ID);
 
   // off by default, and nothing happens off
   CHECK(r.ctl.cfg.autoUpdate == 0);
@@ -1232,7 +1256,41 @@ static void testAutoUpdate() {
   // a new firmware: fetched whole, checked, then installed only once nobody has used the plotter for ten minutes
   std::string img(6000, 0);
   for (size_t i = 0; i < img.size(); i++) img[i] = (char)(i * 31 % 253);
-  r.hal.net[B + "fw/index.txt"] = fpOf(img) + " 6000 newfirmware123\n";
+  // first one that is not for this plotter in each of the ways a release can say so: reported, never fetched or installed
+  auto notFor = [&](const std::string &extra, const char *says) {
+    r.hal.net[B + "fw/index.txt"] = relText(fpOf(img) + " 6000 newfirmware123", extra);
+    r.hal.net[B + "fw/firmware.gz"] = img;
+    r.hal.opened.clear();
+    wait(AutoUpdate::EVERY_MS + 1000);
+    settle();
+    bool fetched = false;
+    for (auto &o : r.hal.opened) fetched |= contains(o, "firmware.gz");
+    CHECK(!fetched && r.hal.installed.empty() && !r.hal.fs.count("/fw.gz"));
+    if (!contains(upd(), says)) printf("  (%s) %s\n", says, upd().c_str());
+    CHECK(contains(upd(), says));
+  };
+  notFor("works - | nothing\nmanual 1 | set Steps per mm to 80 for the belt kit\n", "needs setting up by hand on this plotter, so it was not installed: set Steps per mm to 80");
+  CHECK(contains(upd(), "\"fit\":\"manual\""));
+  notFor("works 2 | rev 2\nno 1 | the old motors are not driven by it\n", "not for this plotter: the old motors are not driven by it");
+  notFor("works 2 | rev 2 only\n", "does not list hardware revision 1");
+  notFor("board picow\n", "it is for picow, not this plotter's pico2w");
+  notFor("layout 2\n", "flash it with the USB cable");
+  // a release whose app needs a newer firmware than this: the app is left alone (and its firmware still comes if it is for this plotter)
+  publish({{"/index.html", "<p>v6 needs api 2</p>"}, {"/app.h-6.js", "six"}, {"/big.bin", big}});
+  notFor("appneeds 2\nlayout 2\n", "app left as it is (the new one needs a newer firmware)");
+  EQ(page("/"), "<p>v5</p>");
+  publish({{"/index.html", "<p>v5</p>"}, {"/app.h-5.js", "five"}, {"/big.bin", big}});
+  // the hardware revision is a setting: a plotter set to 2 takes a release for 2 only
+  CHECK(contains(r.http("POST", "/api/settings", "hwRev=0").body, "\"rejected\":\"hwRev\"") && r.ctl.cfg.hwRev == 1);
+  r.run();
+  CHECK(r.http("POST", "/api/settings", "hwRev=2").code == 200 && r.ctl.cfg.hwRev == 2);
+  r.run();
+  CHECK(contains(r.http("GET", "/api/fw").body, "\"board\":\"pico2w\",\"layout\":1,\"api\":1,\"hw\":2"));
+  notFor("", "does not list hardware revision 2");
+  r.run();
+  CHECK(r.http("POST", "/api/settings", "hwRev=1").code == 200);
+  r.run();
+  r.hal.net[B + "fw/index.txt"] = relText(fpOf(img) + " 6000 newfirmware123");
   r.hal.net[B + "fw/firmware.gz"] = img;
   r.ctl.restartAtMs = 0;
   wait(AutoUpdate::EVERY_MS + 1000);
@@ -1273,7 +1331,7 @@ static void testAutoUpdate() {
   {
     Rig q;
     q.hal.net = r.hal.net;
-    q.hal.net[B + "fw/index.txt"] = "0123456789abcdef 5000 " FW_ID "\n";
+    q.hal.net[B + "fw/index.txt"] = relText("0123456789abcdef 5000 " FW_ID);
     CHECK(q.http("POST", "/api/update/check").code == 200);
     q.ctl.frontPoll();
     CHECK(contains(q.ctl.upd.json(q.hal.millis(), false), "home Wi-Fi"));         // not online: says what it needs
@@ -1295,18 +1353,20 @@ static void testAutoUpdate() {
     v6.size = SETTINGS_SIZE_V6;
     v6.penDown = 71;
     v6.autoUpdate = 0xA5;
+    v6.hwRev = 0;
     TestHal h;
     h.saved = v6;
     h.haveSaved = true;
     Controller c(h);
     c.begin();
-    CHECK(c.cfg.version == SETTINGS_VERSION && c.cfg.penDown == 71 && c.cfg.autoUpdate == 0);
+    CHECK(c.cfg.version == SETTINGS_VERSION && c.cfg.penDown == 71 && c.cfg.autoUpdate == 0 && c.cfg.hwRev == 1);
   }
 }
 
 int main() {
   testLineTag();
   testWebStore();
+  testRelease();
   testAutoUpdate();
   testMotion();
   testGcode();

@@ -122,25 +122,42 @@ void AutoUpdate::nextFile(uint32_t now) {
   int code = store_.commit(j);
   if (code != 200) return finish(now, "could not switch to the new app: " + j, false);
   appFiles_ = (uint32_t)need_.size();
-  if (!startFetch("fw/index.txt", "", "", 0)) return finish(now, result_, false);
-  st_ = FW_INDEX;
+  appNote_ = "app updated (" + std::to_string(appFiles_) + (appFiles_ == 1 ? " file)" : " files)");
+  firmwareStep(now);
 }
 
-void AutoUpdate::fwIndexDone(uint32_t now) {
-  char fp[24] = "", id[40] = "";
-  unsigned long size = 0;
-  std::string app = appFiles_ ? "app updated (" + std::to_string(appFiles_) + (appFiles_ == 1 ? " file)" : " files)") : "app up to date";
-  if (sscanf(text_.c_str(), "%20s %lu %36s", fp, &size, id) != 3 || strlen(fp) != 16 || size < 1024 || size > 1000000)
-    return finish(now, app + "; the firmware list could not be read", false);
-  if (std::string(id) == FW_ID) {
+// the release's own description, read first: is it for this plotter, and may its app be fetched?
+void AutoUpdate::releaseDone(uint32_t now, int hwRev) {
+  Release r;
+  if (!parseRelease(text_, r) || r.size < 1024 || r.size > 1000000) return finish(now, "the release's description could not be read", false);
+  rel_ = r;
+  haveRel_ = true;
+  fit_ = releaseFit(r, BOARD_NAME, FLASH_LAYOUT, hwRev, fitWhy_);
+  appNote_ = "app up to date";
+  if (r.appNeeds > API_LEVEL || r.appNeeds < 0) {      // its app would not work with this firmware: leave the app as it is
+    appNote_ = "app left as it is (the new one needs a newer firmware)";
+    return firmwareStep(now);
+  }
+  if (!startFetch("www/index.txt", "", "", 0)) return finish(now, result_, false);
+  st_ = WEB_INDEX;
+}
+
+void AutoUpdate::firmwareStep(uint32_t now) {
+  const std::string &app = appNote_;
+  const std::string id = rel_.id;
+  if (id == FW_ID) {
     if (!triedId_.empty()) { hal_.fileRemove(TRIED); triedId_.clear(); }
     return finish(now, app + ", firmware up to date", true);
   }
-  if (std::string(id) == triedId_)      // handed over once already and it is not running: do not go round again
-    return finish(now, app + "; firmware " + std::string(id).substr(0, 8) + " did not install: it needs the USB cable", true);
-  fwFp_ = fp;
+  if (fit_ == FIT_MANUAL)
+    return finish(now, app + "; a new firmware is out that needs setting up by hand on this plotter, so it was not installed: " + fitWhy_, true);
+  if (fit_ != FIT_AUTO)
+    return finish(now, app + "; the new firmware is not for this plotter: " + fitWhy_, true);
+  if (id == triedId_)      // handed over once already and it is not running: do not go round again
+    return finish(now, app + "; firmware " + id.substr(0, 8) + " did not install: it needs the USB cable", true);
+  fwFp_ = rel_.fp;
   fwId_ = id;
-  fwSize_ = (uint32_t)size;
+  fwSize_ = (uint32_t)rel_.size;
   if (hal_.fileSize("/fw.gz") == (long)fwSize_) {      // fetched by an earlier look, waiting for a quiet moment: still good?
     web::Sha256 s;
     uint8_t chunk[1024];
@@ -163,7 +180,7 @@ void AutoUpdate::fwIndexDone(uint32_t now) {
   st_ = FW_FILE;
 }
 
-bool AutoUpdate::tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs) {
+bool AutoUpdate::tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs, int hwRev) {
   bool online = hal_.online();
   if (online && !wasOnline_ && !armed_) { nextAt_ = now + FIRST_MS; armed_ = true; }
   wasOnline_ = online;
@@ -179,8 +196,9 @@ bool AutoUpdate::tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs) {
     manual_ = false;
     appFiles_ = 0;
     doneBytes_ = totalBytes_ = 0;
-    if (!startFetch("www/index.txt", "", "", 0)) { finish(now, result_, false); return false; }
-    st_ = WEB_INDEX;
+    appNote_.clear();
+    if (!startFetch("fw/index.txt", "", "", 0)) { finish(now, result_, false); return false; }
+    st_ = FW_INDEX;
     return false;
   }
 
@@ -208,11 +226,7 @@ bool AutoUpdate::tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs) {
     case WEB_INDEX: {
       std::vector<web::File> v;
       if (!web::parseIndex(text_, v) || v.empty()) { finish(now, "the list of app files could not be read", false); return false; }
-      if (sameFiles(v, store_.files())) {
-        if (!startFetch("fw/index.txt", "", "", 0)) { finish(now, result_, false); return false; }
-        st_ = FW_INDEX;
-        return false;
-      }
+      if (sameFiles(v, store_.files())) { firmwareStep(now); return false; }
       std::string j;
       int code = store_.beginUpdate(text_, j, &need_);
       if (code != 200) { finish(now, "could not start the app update: " + j, false); return false; }
@@ -231,7 +245,7 @@ bool AutoUpdate::tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs) {
       return false;
     }
     case FW_INDEX:
-      fwIndexDone(now);
+      releaseDone(now, hwRev);
       return false;
     case FW_FILE:
       hal_.fileRemove("/fw.gz");
@@ -249,12 +263,13 @@ bool AutoUpdate::tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs) {
 }
 
 std::string AutoUpdate::json(uint32_t now, bool enabled) const {
-  static const char *NAMES[] = {"idle", "checking the app", "fetching the app", "checking the firmware", "fetching the firmware", "firmware waiting"};
+  static const char *NAMES[] = {"idle", "checking the app", "fetching the app", "reading the release", "fetching the firmware", "firmware waiting"};
   std::string j = std::string("{\"on\":") + (enabled ? "true" : "false") + ",\"online\":" + (hal_.online() ? "true" : "false") +
                   ",\"state\":\"" + NAMES[st_] + "\",\"busy\":" + (busy() ? "true" : "false") + ",\"result\":" + jesc(result_) +
                   ",\"ago\":" + (checked_ ? std::to_string((now - lastAt_) / 1000) : "-1") +
                   ",\"next\":" + (enabled && armed_ ? std::to_string((int32_t)(nextAt_ - now) > 0 ? (nextAt_ - now) / 1000 : 0) : "-1") +
                   ",\"done\":" + std::to_string(doneBytes_) + ",\"total\":" + std::to_string(totalBytes_) +
-                  ",\"waiting\":" + (st_ == WAIT_INSTALL ? jesc(fwId_.substr(0, 8)) : "null") + ",\"base\":" + jesc(hal_.updateBase()) + "}";
+                  ",\"waiting\":" + (st_ == WAIT_INSTALL ? jesc(fwId_.substr(0, 8)) : "null") + ",\"base\":" + jesc(hal_.updateBase()) +
+                  ",\"fit\":" + (haveRel_ ? jesc(fitName(fit_)) : "null") + ",\"why\":" + jesc(haveRel_ ? fitWhy_ : "") + "}";
   return j;
 }

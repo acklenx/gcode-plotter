@@ -44,6 +44,10 @@
   again. `GET /api/update` reports it, `POST /api/update/check` starts a look now. Downloads go through
   `Hal::httpOpen`/`httpRead`; the simulator reads a folder named by `SIM_UPDATE_DIR` instead
   (`test_web/autoupdate.test.mjs`).
+- **Which hardware a release is for** (`lib/plotcore/release.h`, `js/appupdate.js` `releaseFit`, setting
+  `hwRev`). `fw/index.txt` carries board, flash layout, API level, `appneeds` and the `works` / `manual` / `no`
+  revision lists, written by hand in `pico2w/release.txt` and added by `tools/publish_fw.py`. Read first, before
+  anything is fetched; see [hardware revisions](hardware.md).
 
 The page does the thinking. It turns whatever is on the paper into G-code (`js/plan.js`), sends
 it as a job, and then follows the plotter's status reports. The same page talks to the plotter in

@@ -52,6 +52,8 @@ await page.route("https://playground.axidesigns.com/penplotter/site/www/**", rou
   const name = url.split("/f/")[1];
   return route.fulfill({ body: name === newRobotsFp ? newRobots : readFileSync(WWW + "f/" + name), contentType: "application/octet-stream", headers: H });
 });
+await page.route("https://playground.axidesigns.com/penplotter/site/fw/**", route => route.fulfill({      // the same firmware as the simulator's ("dev")
+  body: "0123456789abcdef 5000 dev\nboard pico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | RP2040 boards\n", contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" } }));
 await page.addInitScript(() => {
   const MTU = 185, ROOM = MTU - 3;
   const B = window.__ble = { held: [], lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0, linkAsked: 0, stops: 0, delay: {},

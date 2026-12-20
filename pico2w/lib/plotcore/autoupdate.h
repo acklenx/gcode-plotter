@@ -1,6 +1,10 @@
 // Automatic updates (setting autoUpdate, off unless chosen): the plotter itself looks at the published app and firmware
 // (the playground site, UPDATE_BASE) a few times a day and brings itself up to date.
 //
+// Releases say which hardware they are for (release.h): the plotter reads that first, and installs a firmware by itself only if
+// the release lists its board, flash layout and hardware revision as working; "manual" ones are only reported (the app offers
+// them, with what to set up), the rest never. The app's files are fetched only if this firmware speaks the API the app needs.
+//
 // It always compares itself with the newest whole release, never with the one before it, so missing any number of releases
 // does not matter:
 //   app       www/index.txt lists every file of the newest app by fingerprint; only the files the plotter lacks are fetched,
@@ -18,6 +22,7 @@
 #include <vector>
 #include "hal.h"
 #include "webstore.h"
+#include "release.h"
 
 class AutoUpdate {
  public:
@@ -32,7 +37,7 @@ class AutoUpdate {
   void begin();      // after the file system and the store are up
   // Called from the main loop. enabled: the setting. idle: not drawing or moving. quietMs: since the last request of any kind.
   // Returns true when a new firmware has been handed to the boot loader: the caller restarts the plotter.
-  bool tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs);
+  bool tick(uint32_t now, bool enabled, bool idle, uint32_t quietMs, int hwRev = DEFAULT_HW_REV);
   void checkNow() { manual_ = true; }                     // "Check now": once, even if the setting is off, even while in use
   bool busy() const { return st_ != IDLE && st_ != WAIT_INSTALL; }   // downloading: manual updates wait
   std::string json(uint32_t now, bool enabled) const;    // GET /api/update
@@ -55,6 +60,11 @@ class AutoUpdate {
   uint32_t appFiles_ = 0;
   std::string fwFp_, fwId_;
   uint32_t fwSize_ = 0;
+  Release rel_;                       // what the newest release says about itself (release.h)
+  Fit fit_ = FIT_NO;
+  std::string fitWhy_;
+  bool haveRel_ = false;
+  std::string appNote_;               // what happened to the app this look
   // the download under way
   bool open_ = false;
   std::string url_, intoFile_, text_, wantFp_;
@@ -69,5 +79,6 @@ class AutoUpdate {
   void stopFetch();
   void finish(uint32_t now, const std::string &result, bool ok);
   void nextFile(uint32_t now);
-  void fwIndexDone(uint32_t now);
+  void releaseDone(uint32_t now, int hwRev);
+  void firmwareStep(uint32_t now);
 };

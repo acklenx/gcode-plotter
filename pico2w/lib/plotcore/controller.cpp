@@ -93,6 +93,7 @@ const Field FIELDS[] = {
     FLD(idleReleaseS, F_U16, 0, 3600),   FLD(ipLast, F_U8, 0, 254),
     FLD(backlashX, F_FLOAT, 0, BACKLASH_MAX), FLD(backlashY, F_FLOAT, 0, BACKLASH_MAX),
     FLD(btWifi, F_U8, 0, 2),             FLD(autoUpdate, F_U8, 0, 1),
+    FLD(hwRev, F_U8, 1, 255),
     FLD(name, F_STR, 0, 0),              FLD(ssid, F_STR, 0, 0),
     FLD(pass, F_SECRET, 0, 0),           FLD(apPass, F_SECRET, 0, 0),
 };
@@ -303,7 +304,7 @@ void Controller::frontPoll() {
   feedJob();
   uint32_t now = hal.millis();
   uint32_t quiet = seen_ ? now - seenMs_ : 0xFFFFFFFFu;      // since anything (Wi-Fi, Bluetooth, USB) last asked the plotter anything
-  if (upd.tick(now, cfg.autoUpdate != 0, idle(), quiet)) {
+  if (upd.tick(now, cfg.autoUpdate != 0, idle(), quiet, cfg.hwRev)) {
     restartAtMs = now + 1500;
     if (!restartAtMs) restartAtMs = 1;
   }
@@ -657,7 +658,8 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     if (p == "/api/web") { res.code = web.list(res.body); return; }
     if (p == "/api/update") { res.body = upd.json(hal.millis(), cfg.autoUpdate != 0); return; }
     if (p == "/api/fw") {      // which firmware this is (a fingerprint of its sources), and whether it can take one over the air
-      res.body = std::string("{\"id\":\"" FW_ID "\",\"version\":\"" PLOTTER_VERSION "\",\"free\":") + std::to_string(hal.fsFree()) + ",\"up\":" + std::to_string(hal.millis() / 1000) + "}";
+      res.body = std::string("{\"id\":\"" FW_ID "\",\"version\":\"" PLOTTER_VERSION "\",\"board\":\"" BOARD_NAME "\",\"layout\":") + std::to_string(FLASH_LAYOUT) +
+                 ",\"api\":" + std::to_string(API_LEVEL) + ",\"hw\":" + std::to_string(cfg.hwRev) + ",\"free\":" + std::to_string(hal.fsFree()) + ",\"up\":" + std::to_string(hal.millis() / 1000) + "}";
       return;
     }
     return fail(404, "not found");

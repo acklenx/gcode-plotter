@@ -185,5 +185,8 @@ Or let it update itself: Settings, Wi-Fi, *Update by itself* (off unless you swi
   does not try that one again: flash the `.uf2` with the cable.
 - When you open the app on the web and connect, it also installs a newer app on the plotter without
   asking. A firmware update from the app still asks first, because it restarts the plotter.
+- It only installs releases that list your plotter's hardware as working (Settings, Wi-Fi, Hardware
+  revision; 1 unless you change it). One that needs setting up by hand is only offered, with what to do;
+  one that does not support your hardware is never offered. See [hardware revisions](hardware.md).
 - Settings, About shows what it last did and when it looks next. *Have the plotter look for updates
   now* runs a look straight away, even with the setting off.
