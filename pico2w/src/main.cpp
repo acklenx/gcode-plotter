@@ -1,9 +1,9 @@
 // Pen plotter firmware for a Raspberry Pi Pico 2 W / 2 WH.
 //
 // All behaviour lives in lib/plotcore (also built into the PC simulator and its
-// tests). This file is only the hardware: pins, servo, flash, Wi-Fi, HTTP, USB.
+// tests). This file is only the hardware: pins, servo, flash, Wi-Fi, HTTP, USB, Bluetooth.
 //
-//   Core 0: USB serial, Wi-Fi, web server.      Core 1: motors and pen.
+//   Core 0: USB serial, Bluetooth, Wi-Fi, web server.      Core 1: motors and pen.
 //
 // Pins:  X motor       IN1..IN4 = GP21, GP20, GP19, GP18
 //        Right Y motor IN1..IN4 = GP13, GP12, GP11, GP10
@@ -30,6 +30,7 @@
 #include <WiFi.h>
 #include <pico/mutex.h>
 #include "controller.h"
+#include "ble_link.h"
 
 bool core1_separate_stack = true;
 
@@ -109,6 +110,7 @@ static PicoHal hal;
 static Controller ctl(hal);
 static WebServer server(80);
 static String serialBuffer;
+static blelink::Link ble;      // the same "@..." requests as USB, from a phone over Bluetooth
 
 // ---------------- core 1: motion ----------------
 void setup1() {
@@ -329,6 +331,7 @@ void setup() {
   delay(400);
   Serial.println("OK PLOTTER READY");
   startWifi();
+  ble.begin(apName(ctl.cfg.name));      // listed under the same name as its own Wi-Fi
   server.collectHeaders("Origin", "X-Requested-With", "If-None-Match");
   server.onNotFound(handleRequest);
   server.begin();
@@ -364,6 +367,7 @@ void loop() {
   }
   std::string reply;
   while (ctl.popSerialReply(reply)) Serial.println(reply.c_str());
+  ble.poll([](const std::string &line) { return ctl.serialLine(line.c_str()); });
   ctl.frontPoll();
   pollWifi();
   updateLed();

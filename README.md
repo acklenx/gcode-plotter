@@ -289,13 +289,21 @@ the router choose. It first joins normally to learn the network, then takes the 
 if nothing answers a ping there and the network is an ordinary /24. Keep that address out of the
 router's DHCP pool, or reserve it, so nothing else is given it later.
 
-Three ways to reach the plotter:
+Four ways to reach the plotter:
 
 | How | Address | Good for |
 |---|---|---|
 | Its own Wi-Fi, `PenPlotter` | `http://192.168.4.1` | First use, anywhere without a router |
 | Your Wi-Fi | Its name with `.local`, or the fixed address | Everyday use while staying online |
 | USB cable | the [hosted copy](#hosted-copy-and-offline-use), *Connect by USB* | No Wi-Fi at all (Chrome or Edge) |
+| Bluetooth | the [hosted copy](#hosted-copy-and-offline-use), *Connect by Bluetooth* | A phone that stays on its own Wi-Fi or mobile data (Chrome or Edge; not iPhone or iPad) |
+
+Bluetooth is always on. The plotter is listed under the same name as its own network (`PenPlotter Brave Otter`).
+Open the hosted copy (it must be the `https` one: the page the plotter serves itself cannot use Bluetooth), tap
+*Connect by Bluetooth* on the notice bar or under Settings, and pick the plotter. Everything then works as over Wi-Fi;
+sending a drawing is slower, and drawing is not. If the plotter goes out of range or restarts, the app reconnects by
+itself for about a minute, then drops to demo mode with the button to connect again. Anyone within range can connect,
+as with the plotter's own network when it has no password.
 
 ## Status light
 

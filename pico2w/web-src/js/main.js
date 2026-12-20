@@ -139,7 +139,7 @@ function render() {
     }];
   }
   else if (conn.mode === "demo" && found.length) { text = found.length === 1 ? `Found a plotter: ${found[0].name}, at ${found[0].addr}.` : `Found ${found.length} plotters on this network.`; action = found.length === 1 ? ["Open it", () => openPlotter(found[0])] : ["Choose one", plottersBox]; }
-  else if (conn.mode === "demo") { text = "Demo mode: no plotter connected. Everything works, but nothing moves."; if (api.canUsb()) action = ["Connect by USB", connectUsb]; }
+  else if (conn.mode === "demo") { text = "Demo mode: no plotter connected. Everything works, but nothing moves."; if (api.canBluetooth()) action = ["Connect by Bluetooth", connectBluetooth]; else if (api.canUsb()) action = ["Connect by USB", connectUsb]; }
   else if (!S.online && lost && found.length) { text = found.length === 1 ? `Lost the connection. ${found[0].name} answers at ${found[0].addr}.` : `Lost the connection. ${found.length} plotters answer on this network.`; err = true; action = found.length === 1 ? ["Open it", () => openPlotter(found[0])] : ["Choose one", plottersBox]; }
   else if (!S.online && lost) { text = "Lost the connection to the plotter. Trying again…"; err = true; }
   else if (S.online && st && st.message) text = st.message;
@@ -212,6 +212,14 @@ async function connectUsb() {
   } catch (e) { if (e.name !== "NotFoundError") toast("USB: " + e.message, "err"); }
 }
 
+async function connectBluetooth() {
+  try {
+    await api.connectBluetooth();
+    await loadSettings();
+    toast("Connected over Bluetooth", "ok");
+  } catch (e) { if (e.name !== "NotFoundError") toast("Bluetooth: " + e.message, "err"); }      // NotFoundError: the list was closed
+}
+
 // ---------- status loop ----------
 // Every plotter has the same address, and one phone may go from one to another with this page still open. So each status report says which
 // plotter it comes from (id) and carries a mark that changes whenever a setting does (cfg). If either is not what the settings we hold came
@@ -240,7 +248,7 @@ async function poll() {
     lost = false;
   } catch (e) {
     if (++fails >= 3) {
-      if (!lost) findPlotters().then(render);      // the moment it is lost, not at the next look round: it may simply be at another address now
+      if (!lost && conn.mode === "http") findPlotters().then(render);      // the moment it is lost, not at the next look round: it may simply be at another address now
       S.online = false; lost = true;
     }
   }
@@ -262,7 +270,7 @@ initDraw();
 initCreate();
 initConsole();
 initLibrary();
-initSettings({applyTheme, connectUsb});
+initSettings({applyTheme, connectUsb, connectBluetooth});
 initFollow();
 initLayers();
 initDock();

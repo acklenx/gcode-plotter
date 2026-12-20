@@ -13,7 +13,9 @@
 | It will not join your Wi-Fi (dark, SOS three times) | Wrong name or password, or a 5 GHz-only network: the Pico uses 2.4 GHz. It returns to its own network so you can correct it |
 | Phone and plotter are on different networks or VLANs | The phone's network must be allowed to reach the plotter's. A plotter's `.local` name (such as `penplotter-brave-otter.local`) does not cross networks without an mDNS reflector: use the numeric address |
 | The fixed `.200` address is not taken | The plotter only takes it if nothing else answers there and the network is an ordinary /24. Otherwise it keeps the address the router gave it. Reserve the address on the router |
-| I want internet and the plotter at once | Put the plotter on your Wi-Fi (Settings, Wi-Fi), or use a USB cable with the [hosted copy](https://acklenx.github.io/gcode-plotter/site/) |
+| I want internet and the plotter at once | Use Bluetooth or a USB cable with the [hosted copy](https://acklenx.github.io/gcode-plotter/site/), or put the plotter on your Wi-Fi (Settings, Wi-Fi) |
+| No *Connect by Bluetooth* button | It needs Chrome or Edge (Android, ChromeOS, Windows, macOS) and the `https` hosted copy, not the page at 192.168.4.1. iPhone and iPad browsers have no Bluetooth for web pages. On Android, Bluetooth and Location must be on |
+| The plotter is not in the Bluetooth list | Firmware from before Bluetooth (flash the current `penplotter-pico2w.uf2`), or too far away. It is listed as `PenPlotter` and its name |
 
 ## The status light
 

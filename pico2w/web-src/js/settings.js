@@ -152,7 +152,7 @@ async function save(group) {
   } catch (e) { toast(e.message, "err"); return null; }
 }
 
-export function initSettings({connectUsb}) {
+export function initSettings({connectUsb, connectBluetooth}) {
   const form = $("settingsForm");
   for (const g of GROUPS) {
     const body = h("div", {class: "formgrid"}, ...g.fields.map(fieldEl));
@@ -222,6 +222,8 @@ export function initSettings({connectUsb}) {
 
   $("usbBtn").hidden = !api.canUsb();
   $("usbBtn").onclick = connectUsb;
+  $("bleBtn").hidden = !api.canBluetooth();
+  $("bleBtn").onclick = connectBluetooth;
   $("backupBtn").onclick = () => {
     const st = Object.assign({}, S.settings);
     delete st.net; delete st.version;

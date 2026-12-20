@@ -1,0 +1,140 @@
+// The app's Bluetooth (Web Bluetooth) path, with a pretend plotter bridged to the simulator. The pretend one behaves like
+// src/ble_link.h: it takes writes no longer than one packet (MTU - 3), answers "@MTU" itself, passes "@..." lines on,
+// and sends each reply back in packet-sized notifications.
+//   node test_web/ble.test.mjs http://localhost:8176
+import { createRequire } from "module";
+const require = createRequire(process.env.PW_REQUIRE || import.meta.url);
+const { chromium } = require("playwright");
+const base = process.argv[2] || "http://localhost:8176";
+let fails = 0, count = 0;
+const check = (ok, what) => { count++; if (!ok) { fails++; console.log("FAIL " + what); } };
+async function until(pg, fn, arg, ms = 30000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await pg.evaluate(fn, arg)) return;
+    if (Date.now() > end) throw new Error("timed out waiting for: " + fn);
+    await new Promise(r => setTimeout(r, 80));
+  }
+}
+const H = { "X-Requested-With": "plotter" };
+await fetch(base + "/api/stop", { method: "POST", headers: H });
+await new Promise(r => setTimeout(r, 300));
+await fetch(base + "/api/settings/reset", { method: "POST", headers: H });
+await fetch(base + "/api/gcode", { method: "POST", headers: H, body: "G90\nG92 X0 Y0" });
+
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+const errors = [];
+page.on("pageerror", e => errors.push(String(e)));
+await page.addInitScript(() => {
+  const MTU = 185, ROOM = MTU - 3;
+  const B = window.__ble = { lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0 };
+  const SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+  const listeners = {};
+  let notifying = false, connected = false, buf = "";
+  const tx = {
+    addEventListener(t, f) { (listeners[t] = listeners[t] || []).push(f); },
+    async startNotifications() { notifying = true; },
+  };
+  const notify = text => {
+    const bytes = new TextEncoder().encode(text);
+    for (let i = 0; i < bytes.length; i += ROOM) {
+      const part = bytes.slice(i, i + ROOM);
+      B.notes++; B.maxNote = Math.max(B.maxNote, part.length);
+      const ev = { target: { value: new DataView(part.buffer) } };
+      setTimeout(() => { if (connected && notifying) for (const f of listeners.characteristicvaluechanged || []) f(ev); }, 2);
+    }
+  };
+  const rx = {
+    async writeValueWithResponse(data) {
+      if (!connected) throw new Error("GATT Server is disconnected.");
+      B.maxWrite = Math.max(B.maxWrite, data.byteLength);
+      if (data.byteLength > ROOM) throw new Error("write longer than one packet: " + data.byteLength);
+      buf += new TextDecoder().decode(data);
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        B.lines++;
+        if (B.sample.length < 400) B.sample.push(line.slice(0, 80));
+        if (line === "@MTU") { B.mtuAsked++; notify('@200 {"mtu":' + MTU + "}\n"); continue; }
+        const m = /^@(\S+) (\S+)(?: ([\s\S]*))?$/.exec(line);
+        if (!m) { notify("ERR only @ requests over Bluetooth\n"); continue; }
+        const body = (m[3] || "").replace(/\\(.)/g, (_, ch) => (ch === "n" ? "\n" : ch));
+        window.__realFetch(m[2], { method: m[1], headers: { "X-Requested-With": "plotter" }, body: m[1] === "POST" ? body : undefined, cache: "no-store" })
+          .then(async r => notify("@" + r.status + " " + (await r.text()) + "\n"));
+      }
+    },
+  };
+  const device = {
+    name: "PenPlotter Brave Otter",
+    _l: [],
+    addEventListener(t, f) { if (t === "gattserverdisconnected") this._l.push(f); },
+    gatt: {
+      get connected() { return connected; },
+      async connect() {
+        if (B.refuse) throw new Error("out of range");
+        connected = true; notifying = false; B.connects++;
+        for (const k in listeners) delete listeners[k];
+        return { getPrimaryService: async u => { if (u !== SVC) throw new Error("no such service"); return { getCharacteristic: async c => (c.endsWith("0002-b5a3-f393-e0a9-e50e24dcca9e") ? rx : tx) }; } };
+      },
+      disconnect() { connected = false; },
+    },
+  };
+  B.drop = () => { connected = false; for (const f of device._l) f({}); };
+  window.__realFetch = window.fetch.bind(window);
+  window.__httpApiCalls = 0;
+  window.fetch = (u, o) => { if (String(u).includes("/api/")) { window.__httpApiCalls++; (window.__urls = window.__urls || []).push(String(u)); } return window.__realFetch(u, o); };
+  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async o => { B.options = o; return device; } }, configurable: true });
+});
+await page.goto(base);
+await until(page, () => document.getElementById("stateText").textContent === "Ready");
+await page.click("#tab-settings");
+check(await page.isVisible("#bleBtn"), "Connect by Bluetooth is offered when the browser supports it");
+await page.click("#bleBtn");
+await until(page, () => window.__ble.connects === 1 && /Bluetooth/.test(document.getElementById("aboutNote").textContent));
+const opts = await page.evaluate(() => window.__ble.options);
+check(opts.filters.some(f => f.namePrefix === "PenPlotter") && opts.optionalServices.includes("6e400001-b5a3-f393-e0a9-e50e24dcca9e"), "asks for plotters by name, with the plotter service");
+check(await page.evaluate(() => window.__ble.mtuAsked) === 1, "asks the plotter how long a packet may be");
+await page.waitForTimeout(1500);
+const httpBefore = await page.evaluate(() => window.__httpApiCalls);
+await page.waitForTimeout(1500);
+const s1 = await page.evaluate(() => ({ lines: window.__ble.lines, http: window.__httpApiCalls, about: document.getElementById("aboutNote").textContent }));
+check(s1.lines > 2 && s1.http === httpBefore, "after connecting, status polling goes over Bluetooth only (" + s1.lines + " lines, no HTTP)");
+check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about), "the app says it is connected by Bluetooth, and to which plotter: " + s1.about);
+check(await page.evaluate(() => window.__ble.maxNote > 100 && window.__ble.notes > window.__ble.lines), "replies longer than one packet are put back together");
+// jog
+await page.click("#tab-control");
+await page.click('#stepSeg [data-step="5"]');
+await page.click('[aria-label^="Move right"]');
+await until(page, () => document.getElementById("posX").textContent.trim() === "5.0");
+check(true, "jogging works over Bluetooth");
+// the plotter goes out of range for a moment, then comes back by itself
+await page.evaluate(() => { window.__ble.refuse = true; window.__ble.drop(); });
+await page.waitForTimeout(2500);
+await page.evaluate(() => { window.__ble.refuse = false; });
+await until(page, () => window.__ble.connects >= 2, null, 9000);
+const linesAt = await page.evaluate(() => window.__ble.lines);
+await until(page, n => window.__ble.lines > n + 2, linesAt, 9000);
+check(await page.evaluate(() => /Bluetooth/.test(document.getElementById("aboutNote").textContent)), "after a drop it reconnects without being asked and polling carries on");
+// a multi-line job
+await page.click("#tab-library");
+await page.waitForSelector("#demos .tile");
+await page.locator("#demos .tile button.open", { hasText: "Five rings" }).click();
+await until(page, () => window.__S.doc && window.__S.doc.name === "Five rings");
+for (const sw of await page.$$("#layers .layerbody .switch input")) if (await sw.isChecked()) await sw.evaluate(e => e.click());
+await page.waitForTimeout(300);
+const total = await page.evaluate(() => window.__S.plan.lines.length);
+await page.click("#startBtn");
+if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primary");
+await until(page, n => window.__S.status.job.total === n && window.__S.status.job.done === n && window.__S.status.state === "idle", total, 240000);
+const end = await page.evaluate(() => ({ job: window.__S.status.job, sample: window.__ble.sample, http: window.__httpApiCalls, maxWrite: window.__ble.maxWrite }));
+check(end.job.total === total && end.job.done === total && end.job.errors === 0, "a " + total + "-line drawing uploaded and ran over Bluetooth: " + end.job.done + "/" + end.job.total);
+const appends = end.sample.filter(l => l.startsWith("@POST /api/job/append"));
+check(appends.length >= 1 && appends.every(l => l.includes("\\n")), "job chunks are sent as single lines with escaped newlines");
+check(end.maxWrite <= 182 && end.maxWrite > 150, "no write is longer than one packet (longest " + end.maxWrite + " of 182 bytes)");
+check(end.http === httpBefore, "nothing fell back to HTTP" + await page.evaluate(() => JSON.stringify((window.__urls || []).slice(-6))));
+check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
+await browser.close();
+console.log(fails ? fails + " of " + count + " FAILED" : "all " + count + " Bluetooth-path checks passed");
+process.exit(fails ? 1 : 0);

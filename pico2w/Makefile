@@ -26,6 +26,7 @@ webtest: sim    ## browser tests, accessibility scan and Lighthouse against the 
 	node test_web/fonts.test.mjs
 	node test_web/app.test.mjs $(URL) /tmp
 	node test_web/serial.test.mjs $(URL)
+	node test_web/ble.test.mjs $(URL)
 	node test_web/a11y.mjs $(URL)
 	tools/lighthouse.sh $(URL)/
 
