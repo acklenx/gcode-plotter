@@ -2,8 +2,9 @@
 import {initLink, link} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
 import {$, h, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
 import {api, conn, pending} from "./api.js";
-import {S, loadSettings, jobActive, noteStatus, connKey} from "./app.js";
+import {S, loadSettings, jobActive, noteStatus, connKey, timingText} from "./app.js";
 import * as diag from "./diag.js";
+import {initCloud, setTimingText} from "./cloud.js";
 import {homeXY} from "./geom.js";
 import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
 import {Paper} from "./paper.js";
@@ -313,6 +314,8 @@ initConsole();
 initLibrary();
 initSettings({applyTheme, connectUsb, connectBluetooth});
 initFollow();
+initCloud();
+setTimingText(timingText);
 initLayers();
 initDock();
 initLink();

@@ -21,6 +21,9 @@
 #ifndef DEFAULT_HW_REV
 #define DEFAULT_HW_REV 1      // the machine as built (docs/hardware.md)
 #endif
+#ifndef CLOUD_BASE
+#define CLOUD_BASE "https://penplotter-logs.cloudflare-com-cc6.workers.dev/"      // the logs Worker (pico2w/cloud)
+#endif
 #ifndef UPDATE_BASE
 #define UPDATE_BASE "https://playground.axidesigns.com/penplotter/site/"      // where releases are published (www/ and fw/)
 #endif
@@ -63,6 +66,11 @@ struct Hal {
   virtual int httpOpen(const char *url, long &length) { (void)url; length = -1; return -1; }
   virtual int httpRead(uint8_t *dst, uint32_t n) { (void)dst; (void)n; return -1; }
   virtual void httpClose() {}
+  // A short POST (the cloud log): the answer's status (or < 0: could not connect) and body. Blocks for a second or two.
+  virtual int httpPost(const char *url, const std::string &body, std::string &reply) { (void)url; (void)body; reply.clear(); return -1; }
+  virtual std::string cloudBase() { return CLOUD_BASE; }
+  virtual uint32_t freeHeap() { return 0; }          // bytes of RAM free (self test)
+  virtual bool bluetoothUp() { return false; }       // the Bluetooth stack started (self test)
   virtual std::string machineId() { return ""; }     // something only this board has (its chip's serial number): the page uses it to tell plotters apart
   virtual std::string netJson() = 0;                 // {"ap":true,"ssid":"..","ip":".."}
   virtual void restart() = 0;
@@ -105,20 +113,22 @@ struct Settings {
   // version 7: look for and install updates by itself (autoupdate.h). Off unless chosen. In what was padding after btWifi.
   uint8_t autoUpdate;
   uint8_t hwRev;                      // which hardware this plotter is (docs/hardware.md): updates install only if they list it as working
+  // version 8: send its log and self test to the cloud log (pico2w/cloud) and run the tests queued there. In the last padding byte.
+  uint8_t cloudLog;
 };
 enum : uint8_t { BTWIFI_PAUSE = 0, BTWIFI_KEEP = 1, BTWIFI_OFF = 2 };
 
 static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
 static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
 static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
-static const uint16_t SETTINGS_VERSION = 7;
+static const uint16_t SETTINGS_VERSION = 8;
 static const uint16_t SETTINGS_SIZE_V4 = 232;         // the size of versions 3 and 4, which had no backlash
 #define BACKLASH_MAX 3.0f
 static_assert(offsetof(Settings, backlashX) == SETTINGS_SIZE_V4, "what versions 3 and 4 saved must stay where it was");
 static const uint16_t SETTINGS_SIZE_V5 = 240;         // the size of version 5, which had no btWifi
 static_assert(offsetof(Settings, btWifi) == SETTINGS_SIZE_V5, "what version 5 saved must stay where it was");
 static const uint16_t SETTINGS_SIZE_V6 = 244;         // the size of version 6: autoUpdate sits in its padding, so the size did not change
-static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate and hwRev must stay inside version 6's padding");
+static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate, hwRev and cloudLog must stay inside version 6's padding");
 
 #ifndef DEFAULT_INVERT_X
 #define DEFAULT_INVERT_X 0

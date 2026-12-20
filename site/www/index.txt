@@ -1,5 +1,5 @@
 3de6675083c25c5a 10783 1 /app.h-26d23c26.css
-80cf7748fc077553 98729 1 /app.h-7e36a5a0.js
+954c1cd05b25f13c 100179 1 /app.h-e53841a8.js
 1bf6cc5e4abff2cb 2664 1 /demos/butterfly.svg
 b003e07cfc323c20 916 1 /demos/circuit-board.svg
 e93b1d0ab4cc1e6b 1024 1 /demos/city-at-night.svg
@@ -36,7 +36,7 @@ afbfd123d62bae33 6670 1 /demos/spirograph.svg
 e2a7be62a7d6915d 52362 0 /icons/icon-512.h-e2a7be62.png
 79d94c3c5e982379 38230 0 /icons/icon-maskable.h-79d94c3c.png
 9f58a8ec626fe374 292 1 /icons/icon.h-954d3168.svg
-1cd066e043c8570b 12349 1 /index.html
+72e2f95cb20c22b0 12378 1 /index.html
 11a1408fb1ce45ec 875 1 /letters/LICENSES.h-7676f441.txt
 e096742c12fc063e 2953 1 /letters/arcade.h-363a6c3c.json
 2a21f9fedeb70643 43087 1 /letters/brush.h-f4083e63.json
@@ -67,5 +67,5 @@ c5eccec6c7ba7e19 3411 1 /letters/timesi.h-92a85974.json
 ebfb08d2202f54d2 4686 1 /letters/timesrb.h-b5809fa1.json
 40e45b1b3cefa968 296 1 /manifest.webmanifest
 fd6e17f8e10f6101 43 1 /robots.txt
-882e4220791208c2 981 1 /sw.js
+67bd200067af9d59 980 1 /sw.js
 aee02dd80ccd7dca 3927 1 /wiring.h-ec51271b.svg

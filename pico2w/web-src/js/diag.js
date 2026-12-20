@@ -5,6 +5,7 @@ const KEY = "pp.diag", MAX = 400;
 let lines = [];
 try { lines = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { lines = []; }
 let header = () => [];
+let total = lines.length;      // lines logged since this page opened, plus those kept from before: numbers for after()
 let saveTimer = 0;
 
 const pad = (n, w = 2) => String(n).padStart(w, "0");
@@ -14,6 +15,7 @@ function stamp(d = new Date()) {
 
 export function log(kind, text) {
   lines.push(`${stamp()}  ${kind.padEnd(7)} ${String(text).replace(/\s+/g, " ").trim()}`);
+  total++;
   if (lines.length > MAX) lines.splice(0, lines.length - MAX);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) { /* full or off */ } }, 300);
@@ -26,3 +28,9 @@ export function text() {
   return ["Pen plotter log, copied " + stamp(), ...head, "", ...(lines.length ? lines : ["(nothing logged yet)"])].join("\n");
 }
 export const count = () => lines.length;
+// the lines logged after the one stamped `stamp` (each line starts with its time), and the stamp to ask from next time
+export function after(stamp) {
+  const out = stamp ? lines.filter(l => l.slice(0, 23) > stamp) : lines.slice();
+  return {lines: out, next: out.length ? out[out.length - 1].slice(0, 23) : stamp};
+}
+export const totalCount = () => total;

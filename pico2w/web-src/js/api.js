@@ -99,7 +99,7 @@ class LineLink {
   }
   async request(method, path, body) {
     const esc = (body || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n");
-    const low = method === "GET" && (path === "/api/status" || path.startsWith("/api/log"));
+    const low = method === "GET" && (path === "/api/status" || path.startsWith("/api/log") || path.startsWith("/api/devlog"));      // behind any command
     const line = await this.ask(`@${method} ${path}${esc ? " " + esc : ""}`, 8000, urgent(method, path, body) ? "urgent" : low ? "low" : "normal");
     const sp = line.indexOf(" ");
     let json = null;

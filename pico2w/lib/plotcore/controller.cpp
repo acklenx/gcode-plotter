@@ -8,7 +8,7 @@
 const HeaderPair SECURITY_HEADERS[] = {
     {"Content-Security-Policy",
      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-     "connect-src 'self' http: https://playground.axidesigns.com; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
+     "connect-src 'self' http: https://playground.axidesigns.com https://penplotter-logs.cloudflare-com-cc6.workers.dev; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
      "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
     {"X-Content-Type-Options", "nosniff"},
     {"X-Frame-Options", "DENY"},
@@ -205,8 +205,9 @@ void Controller::backPoll() {
     bool err = reply.compare(0, 3, "ERR") == 0;
     if (c.src != SRC_JOB || err) {      // a drawing's thousands of lines are summed up instead (frontPoll)
       static const char *FROM[] = {"app", "USB", "drawing", "plotter"};
-      uint32_t t1 = hal.millis();
-      dlog.add("%s %s -> %.40s (waited %s, ran %s)", FROM[c.src & 3], c.line, reply.c_str(), secs(t0 - c.at).c_str(), secs(t1 - t0).c_str());
+      uint32_t t1 = hal.millis(), w = t0 - c.at, r = t1 - t0;      // plain numbers: no allocation on the motor core
+      dlog.add("%s %s -> %.40s (waited %lu.%02lu s, ran %lu.%02lu s)", FROM[c.src & 3], c.line, reply.c_str(), (unsigned long)(w / 1000), (unsigned long)(w % 1000 / 10),
+               (unsigned long)(r / 1000), (unsigned long)(r % 1000 / 10));
     }
     if (c.src != SRC_JOB || err) addLog(c.src, c.line, reply);
     if (c.src == SRC_USB) pushReply(reply);

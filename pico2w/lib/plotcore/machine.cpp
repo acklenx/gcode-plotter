@@ -37,18 +37,25 @@ void settingsDefaults(Settings &s) {
   s.btWifi = BTWIFI_PAUSE;
   s.autoUpdate = 0;
   s.hwRev = DEFAULT_HW_REV;
+  s.cloudLog = 1;
 }
 
 // Version 3 had no ipLast; it sits in what was the unused last byte, so the size did not change.
 // Version 4 had no backlash: the two values are added after everything else, and start at none.
 // Version 5 had no btWifi: added after everything else, at its default (Wi-Fi paused while Bluetooth is connected).
 // Version 6 had no autoUpdate or hwRev: they sit in what was padding (whatever the flash held); updates start off, and the
-// plotter counts as the machine as built.
+// plotter counts as the machine as built. Version 7 had no cloudLog (the last padding byte): on.
 void settingsUpgrade(Settings &s) {
   if (s.magic != SETTINGS_MAGIC) return;
+  if (s.size == SETTINGS_SIZE_V6 && s.version == 7) {      // version 7 had no cloudLog: on (the byte was padding)
+    s.cloudLog = 1;
+    s.version = SETTINGS_VERSION;
+    return;
+  }
   if (s.size == SETTINGS_SIZE_V6 && s.version == 6) {
     s.autoUpdate = 0;
     s.hwRev = DEFAULT_HW_REV;
+    s.cloudLog = 1;
     s.version = SETTINGS_VERSION;
     return;
   }
@@ -56,6 +63,7 @@ void settingsUpgrade(Settings &s) {
     s.btWifi = BTWIFI_PAUSE;
     s.autoUpdate = 0;
     s.hwRev = DEFAULT_HW_REV;
+    s.cloudLog = 1;
     s.size = sizeof(Settings);
     s.version = SETTINGS_VERSION;
     return;
@@ -70,6 +78,7 @@ void settingsUpgrade(Settings &s) {
     s.btWifi = BTWIFI_PAUSE;
     s.autoUpdate = 0;
     s.hwRev = DEFAULT_HW_REV;
+    s.cloudLog = 1;
     s.size = sizeof(Settings);
     s.version = SETTINGS_VERSION;
   }
@@ -78,7 +87,7 @@ void settingsUpgrade(Settings &s) {
 bool settingsValid(const Settings &s) {
   return s.magic == SETTINGS_MAGIC && s.version == SETTINGS_VERSION && s.size == sizeof(Settings) &&
          s.stepsPerMmX >= 1 && s.stepsPerMmY >= 1 && s.maxSpeed > 0 &&
-         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1;
+         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1;
 }
 
 // ---------- helpers ----------

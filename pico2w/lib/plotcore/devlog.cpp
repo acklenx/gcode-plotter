@@ -1,5 +1,6 @@
 #include "devlog.h"
 #include <stdio.h>
+#include <string.h>
 
 void DevLog::add(const char *fmt, ...) {
   char buf[WIDTH];
@@ -8,18 +9,17 @@ void DevLog::add(const char *fmt, ...) {
   vsnprintf(buf, sizeof(buf), fmt, ap);
   va_end(ap);
   uint32_t now = hal_.millis();
-  hal_.lock();
-  uint32_t n = seq_ + 1;
+  uint32_t n = seq_.fetch_add(1) + 1;      // this line's number: no lock, no waiting
   int i = (int)((n - 1) % LINES);
-  snprintf(text_[i], WIDTH, "%s", buf);
   ms_[i] = now;
-  seq_ = n;
-  hal_.unlock();
+  memcpy(text_[i], buf, WIDTH);
+  uint32_t d = done_.load();
+  while (d < n && !done_.compare_exchange_weak(d, n)) {}
 }
 
-static void jesc(std::string &o, const char *s) {
+static void jesc(std::string &o, const char *s, int max) {      // max: a line caught half written may have lost its end
   o += '"';
-  for (; *s; s++) {
+  for (int k = 0; k < max && *s; s++, k++) {
     if (*s == '"' || *s == '\\') { o += '\\'; o += *s; }
     else if ((unsigned char)*s < 0x20) o += ' ';
     else o += *s;
@@ -29,8 +29,7 @@ static void jesc(std::string &o, const char *s) {
 
 std::string DevLog::json(uint32_t since) {
   std::string o;
-  hal_.lock();
-  uint32_t last = seq_;
+  uint32_t last = done_.load();
   uint32_t first = last > (uint32_t)LINES ? last - LINES + 1 : 1;
   if (since + 1 > first) first = since + 1;
   o.reserve(64 + (last >= first ? (last - first + 1) * 80 : 0));
@@ -39,10 +38,9 @@ std::string DevLog::json(uint32_t since) {
     int i = (int)((n - 1) % LINES);
     if (n != first) o += ',';
     o += "[" + std::to_string(n) + "," + std::to_string(ms_[i]) + ",";
-    jesc(o, text_[i]);
+    jesc(o, text_[i], WIDTH - 1);
     o += "]";
   }
-  hal_.unlock();
   o += "]}";
   return o;
 }
