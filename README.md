@@ -305,6 +305,18 @@ sending a drawing is slower, and drawing is not. If the plotter goes out of rang
 itself for about a minute, then drops to demo mode with the button to connect again. Anyone within range can connect,
 as with the plotter's own network when it has no password.
 
+While a phone is connected by Bluetooth the plotter switches its Wi-Fi off (3 seconds after the phone connects) and
+brings it back, its own network first as at power-up, 10 seconds after the phone goes. Wi-Fi and Bluetooth share the
+plotter's radio, and a web page that is slow to send or fetch can hold the plotter up for seconds, which Bluetooth then
+waits out too. Settings, Wi-Fi, *Wi-Fi while a phone is connected by Bluetooth* changes that: *Keep it on*, or
+*Always off* (Bluetooth and USB only; with Always off, the only way back to Wi-Fi is that setting, over Bluetooth or USB).
+
+Settings, About says how the Bluetooth link is doing: how often the phone and the plotter talk (the plotter asks for
+every 7.5 to 15 ms and says whether the phone agreed), how many packets went out at once, the last round trip, and
+the longest the plotter was held up lately and by what. The phone may change the link later (to save power, or for
+another device); the app says so when it does. Stop, Pause and an M112 typed in the console do not wait behind other
+requests, and the plotter stops the motors the moment a Stop arrives, even if it is busy.
+
 ## Status light
 
 The Pico's own LED shows what the plotter is doing. For a light you can see from across the

@@ -126,6 +126,9 @@ function renderCmd() {
   el.replaceChildren(h("span", {class: "dot " + cls, "aria-hidden": "true"}), h("span", {text}));
 }
 on("pending", () => render());
+// The phone may change how often it talks to the plotter at any time (to save power, or when another device needs the radio): say so,
+// as it changes how quickly buttons are answered. Settings, About shows the link as it is now.
+on("linkchange", ({from, to}) => toast(`The phone changed the Bluetooth link: it now talks every ${to} ms (was ${from} ms)${to > from ? ", so buttons answer more slowly" : ""}.`, to > from ? "err" : ""));
 
 function render() {
   renderCmd();

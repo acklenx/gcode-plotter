@@ -1,6 +1,7 @@
 // The app's Bluetooth (Web Bluetooth) path, with a pretend plotter bridged to the simulator. The pretend one behaves like
-// src/ble_link.h: it takes writes no longer than one packet (MTU - 3), answers "@MTU" itself, passes "@..." lines on,
-// and sends each reply back in packet-sized notifications.
+// src/ble_link.h: it takes writes no longer than one packet (MTU - 3), answers "@LINK" (and the older "@MTU") itself, passes
+// "@..." lines on, gives a numbered request ("@#12 ...") its number back, and sends each reply in packet-sized notifications.
+// Unlike the plotter it may answer out of order (B.delay delays chosen paths), which only numbered answers survive.
 //   node test_web/ble.test.mjs http://localhost:8176
 import { createRequire } from "module";
 const require = createRequire(process.env.PW_REQUIRE || import.meta.url);
@@ -30,7 +31,8 @@ const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
 await page.addInitScript(() => {
   const MTU = 185, ROOM = MTU - 3;
-  const B = window.__ble = { held: [], lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0 };
+  const B = window.__ble = { held: [], lines: 0, sample: [], maxWrite: 0, notes: 0, maxNote: 0, connects: 0, options: null, mtuAsked: 0, linkAsked: 0, stops: 0, delay: {},
+    link: { interval: 7.5, asked: "accepted", burst: 3, burstMax: 5, changes: 0, changedAgo: 0, pause: 0, pauseWhat: "" } };
   const SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
   const listeners = {};
   let notifying = false, connected = false, buf = "";
@@ -53,23 +55,33 @@ await page.addInitScript(() => {
     async writeValueWithResponse(data, quick) {
       if (!quick) B.slow = (B.slow || 0) + 1;
       if (!connected) throw new Error("GATT Server is disconnected.");
+      // like Chrome: one write at a time on a characteristic, each taking a moment
+      if (B.writing) { B.overlaps = (B.overlaps || 0) + 1; throw new Error("GATT operation already in progress."); }
+      B.writing = true;
+      await new Promise(f => setTimeout(f, 3));
+      B.writing = false;
       B.maxWrite = Math.max(B.maxWrite, data.byteLength);
       if (data.byteLength > ROOM) throw new Error("write longer than one packet: " + data.byteLength);
       buf += new TextDecoder().decode(data);
       let i;
       while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i);
+        const raw = buf.slice(0, i);
         buf = buf.slice(i + 1);
         B.lines++;
-        if (B.sample.length < 400) B.sample.push(line.slice(0, 80));
-        if (line === "@MTU") { B.mtuAsked++; notify('@200 {"mtu":' + MTU + "}\n"); continue; }
+        if (B.sample.length < 400) B.sample.push(raw.slice(0, 80));
+        const tagged = /^@#(\d+) ([\s\S]*)$/.exec(raw), line = tagged ? "@" + tagged[2] : raw;
+        const reply = t => notify(tagged ? "@#" + tagged[1] + " " + t.slice(1) : t);
+        if (line === "@MTU") { B.mtuAsked++; reply('@200 {"mtu":' + MTU + "}\n"); continue; }
+        if (line === "@LINK") { B.linkAsked++; reply("@200 " + JSON.stringify({ mtu: MTU, ids: 1, phy: 1, full: 0, stops: B.stops, ...B.link }) + "\n"); continue; }
+        if (line === "@POST /api/stop") B.stops++;
         const m = /^@(\S+) (\S+)(?: ([\s\S]*))?$/.exec(line);
         if (!m) { notify("ERR only @ requests over Bluetooth\n"); continue; }
+        const wait = B.delay[m[2]] || 0;
         const body = (m[3] || "").replace(/\\(.)/g, (_, ch) => (ch === "n" ? "\n" : ch));
         if (B.hold) { B.held.push(line); }
         if (line.startsWith("@GET /api/settings") && !B.lostSettings) { B.lostSettings = true; continue; }      // first one never answered
         window.__realFetch(m[2], { method: m[1], headers: { "X-Requested-With": "plotter" }, body: m[1] === "POST" ? body : undefined, cache: "no-store" })
-          .then(async r => { const t = "@" + r.status + " " + (await r.text()) + "\n"; while (B.hold) await new Promise(f => setTimeout(f, 20)); notify(t); });
+          .then(async r => { const t = "@" + r.status + " " + (await r.text()) + "\n"; if (wait) await new Promise(f => setTimeout(f, wait)); while (B.hold) await new Promise(f => setTimeout(f, 20)); reply(t); });
       }
     },
   };
@@ -103,13 +115,14 @@ await page.click("#bleBtn");
 await until(page, () => window.__ble.connects === 1 && /Bluetooth/.test(document.getElementById("aboutNote").textContent));
 const opts = await page.evaluate(() => window.__ble.options);
 check(opts.filters.some(f => f.namePrefix === "PenPlotter") && opts.optionalServices.includes("6e400001-b5a3-f393-e0a9-e50e24dcca9e"), "asks for plotters by name, with the plotter service");
-check(await page.evaluate(() => window.__ble.mtuAsked) === 1, "asks the plotter how long a packet may be");
+check(await page.evaluate(() => window.__ble.linkAsked >= 1 && window.__ble.mtuAsked === 0), "asks the plotter how long a packet may be, and how the link is doing (@LINK)");
 await page.waitForTimeout(1500);
 const httpBefore = await page.evaluate(() => window.__httpApiCalls);
 await page.waitForTimeout(1500);
 const s1 = await page.evaluate(() => ({ lines: window.__ble.lines, http: window.__httpApiCalls, about: document.getElementById("aboutNote").textContent }));
 check(s1.lines > 2 && s1.http === httpBefore, "after connecting, status polling goes over Bluetooth only (" + s1.lines + " lines, no HTTP)");
-check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about) && /182-byte packets, last answer \d+ ms/.test(await page.textContent("#linkNote")), "the app says it is connected by Bluetooth, and to which plotter: " + s1.about);
+check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about) && /talks every 7\.5 ms \(the phone took the fast link\), 182-byte packets, up to 5 at once, last answer \d+ ms/.test(await page.textContent("#linkNote")), "the app says it is connected by Bluetooth, to which plotter, and how the link is doing: " + s1.about + " / " + await page.textContent("#linkNote"));
+check(await page.evaluate(() => window.__ble.sample.filter(l => l.startsWith("@") && !/^@(LINK|MTU)$/.test(l)).every(l => /^@#\d+ /.test(l))), "once the plotter says it numbers its answers, every request carries a number");
 check(await page.evaluate(() => window.__ble.maxNote > 100 && window.__ble.notes > window.__ble.lines), "replies longer than one packet are put back together");
 // the first settings reply was lost: the app must still end up with the plotter's own (home top left), not demo mode's
 await until(page, () => window.__S.settings && window.__S.settings.cfg !== undefined && window.__S.settings.homeDirY === 1, null, 20000);
@@ -134,8 +147,46 @@ const order = await page.evaluate(async () => {
   await new Promise(f => setTimeout(f, 200));
   return window.__ble.sample.slice(n0 - 1, n0 + 6);
 });
-const iCmd = order.findIndex(l => l.startsWith("@POST /api/gcode"));
-check(iCmd >= 0 && iCmd <= 2, "a command goes ahead of queued status checks: " + order.map(l => l.slice(0, 22)).join(" | "));
+const iCmd = order.findIndex(l => /^@(#\d+ )?POST \/api\/gcode/.test(l));
+check(iCmd >= 0 && iCmd <= 2, "a command goes ahead of queued status checks: " + order.map(l => l.slice(0, 26)).join(" | "));
+// Stop does not wait: with a command still unanswered (its answer delayed 1.5 s), Stop goes out at once and its answer, which
+// comes back first, is matched to it by number, and the command's later answer to the command
+{
+  const r = await page.evaluate(async () => {
+    const B = window.__ble, n0 = B.sample.length, s0 = B.stops;
+    B.delay = { "/api/gcode": 1500 };
+    const t0 = performance.now();
+    const g = window.__api.gcode("G4 P0").then(j => ({ j, t: performance.now() - t0 }), e => ({ e: String(e) }));
+    await new Promise(f => setTimeout(f, 100));
+    const st = await window.__api.stop().then(j => ({ j, t: performance.now() - t0 }), e => ({ e: String(e) }));
+    const stoppedEarly = B.stops > s0;
+    const gr = await g;
+    B.delay = {};
+    return { st, gr, stoppedEarly, lines: B.sample.slice(n0, n0 + 4) };
+  });
+  check(r.stoppedEarly && r.st.j && r.st.j.ok === true && r.st.t < 1000, "Stop goes out while a command is still unanswered and is answered first (" + Math.round(r.st.t || -1) + " ms): " + r.lines.join(" | "));
+  check(r.gr.j && "accepted" in r.gr.j && r.gr.t >= 1500, "the command's own answer, which came later, went to the command: " + JSON.stringify(r.gr));
+}
+// Stop while a long command is still being written: it waits for that line to finish (two writes at once are refused, and
+// two lines must not mix), then goes out
+{
+  const r = await page.evaluate(async () => {
+    const B = window.__ble, o0 = B.overlaps || 0;
+    const g = window.__api.gcode(Array(150).fill("G4 P0").join("\n")).then(j => j, e => ({ e: String(e) }));
+    await new Promise(f => setTimeout(f, 5));
+    const st = await window.__api.stop().then(j => j, e => ({ e: String(e) }));
+    const gr = await g;
+    return { st, gr, overlaps: (B.overlaps || 0) - o0 };
+  });
+  check(r.overlaps === 0 && r.st.ok === true && !r.gr.e, "Stop during a long write waits for that line, no write overlaps another: " + JSON.stringify(r));
+}
+// the phone changes the link later: the app notices within a poll or two, says so, and the About line follows
+await page.evaluate(() => Object.assign(window.__ble.link, { interval: 45, changes: 1, changedAgo: 1 }));
+await until(page, () => [...document.querySelectorAll("#toasts .toast")].some(t => /now talks every 45 ms \(was 7\.5 ms\), so buttons answer more slowly/.test(t.textContent)), null, 11000);
+check(/talks every 45 ms .*the phone changed it once, last 1 s ago/.test(await page.textContent("#linkNote")), "when the phone slows the link the app says so, and the About line shows it: " + await page.textContent("#linkNote"));
+await page.evaluate(() => Object.assign(window.__ble.link, { interval: 7.5, changes: 2, pause: 4800, pauseWhat: "web page" }));
+await until(page, () => /longest hold-up in the plotter 4800 ms \(web page\)/.test(document.getElementById("linkNote").textContent), null, 11000);
+check(true, "a long hold-up in the plotter is shown with its cause");
 // "is my last command done?": Sending while the command is on its way, then Moving, then Done
 await page.click("#tab-control");
 await until(page, () => /^Done/.test(document.getElementById("cmdState").textContent));
@@ -177,7 +228,7 @@ if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primar
 await until(page, n => window.__S.status.job.total === n && window.__S.status.job.done === n && window.__S.status.state === "idle", total, 240000);
 const end = await page.evaluate(() => ({ job: window.__S.status.job, sample: window.__ble.sample, http: window.__httpApiCalls, maxWrite: window.__ble.maxWrite }));
 check(end.job.total === total && end.job.done === total && end.job.errors === 0, "a " + total + "-line drawing uploaded and ran over Bluetooth: " + end.job.done + "/" + end.job.total);
-const appends = end.sample.filter(l => l.startsWith("@POST /api/job/append"));
+const appends = end.sample.filter(l => /^@(#\d+ )?POST \/api\/job\/append/.test(l));
 check(appends.length >= 1 && appends.every(l => l.includes("\\n")), "job chunks are sent as single lines with escaped newlines");
 check(end.maxWrite <= 182 && end.maxWrite > 150, "no write is longer than one packet (longest " + end.maxWrite + " of 182 bytes)");
 check(end.http === httpBefore, "nothing fell back to HTTP" + await page.evaluate(() => JSON.stringify((window.__urls || []).slice(-6))));

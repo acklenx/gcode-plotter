@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "controller.h"
+#include "linetag.h"
 
 struct TestHal : Hal {
   uint64_t us = 4294000000ull;                 // start near 32-bit wrap on purpose
@@ -614,6 +615,32 @@ static void testHomingAndLimits() {
     Controller c4(h2);
     c4.begin();
     CHECK(c4.cfg.ipLast == 150 && c4.cfg.penDown == 77 && std::string(c4.cfg.ssid) == "homewifi" && c4.cfg.version == SETTINGS_VERSION && c4.cfg.backlashX == 0);
+    CHECK(c4.cfg.btWifi == BTWIFI_PAUSE);
+    {  // version 5 (240 bytes, before btWifi): nothing lost, Wi-Fi paused while Bluetooth is connected
+      Settings v5 = old;
+      v5.version = 5;
+      v5.size = SETTINGS_SIZE_V5;
+      v5.backlashX = 0.25f;
+      v5.btWifi = 0xFF;                    // what the unwritten flash after it holds
+      TestHal h5;
+      h5.saved = v5;
+      h5.haveSaved = true;
+      Controller c5(h5);
+      c5.begin();
+      CHECK(c5.cfg.version == SETTINGS_VERSION && c5.cfg.size == sizeof(Settings) && c5.cfg.penDown == 77 && c5.cfg.backlashX == 0.25f && c5.cfg.ipLast == 150);
+      CHECK(c5.cfg.btWifi == BTWIFI_PAUSE);
+      HttpRequest q;
+      q.method = "POST";
+      q.path = "/api/settings";
+      q.body = "btWifi=2";
+      q.requestedWith = "plotter";
+      HttpResponse rs;
+      c5.handleHttp(q, rs);
+      CHECK(rs.code == 200 && c5.cfg.btWifi == BTWIFI_OFF);
+      q.body = "btWifi=3";
+      c5.handleHttp(q, rs);
+      CHECK(rs.code != 200 && c5.cfg.btWifi == BTWIFI_OFF);
+    }
     old.version = 2;                       // anything older still falls back to the factory values
     h2.saved = old;
     Controller c3(h2);
@@ -885,7 +912,25 @@ static void testHttpSecurity() {
   CHECK(r.http("POST", "/api/settings/reset").code == 200 && near(r.ctl.cfg.areaW, 80, 1e-6) && !strcmp(r.ctl.cfg.ssid, "HomeNet"));
 }
 
+// numbered requests on the Bluetooth link, and the stop that acts before the main loop sees it
+static void testLineTag() {
+  std::string id, rest;
+  CHECK(linetag::split("@#12 GET /api/status", id, rest) && id == "12" && rest == "@GET /api/status");
+  CHECK(!linetag::split("@GET /api/status", id, rest) && id.empty() && rest == "@GET /api/status");
+  CHECK(!linetag::split("@#x GET /", id, rest) && rest == "@#x GET /");
+  CHECK(!linetag::split("@#12", id, rest) && rest == "@#12");
+  CHECK(linetag::tag("12", "@200 {\"ok\":true}") == "@#12 200 {\"ok\":true}");
+  CHECK(linetag::tag("", "@200 {}") == "@200 {}");
+  CHECK(linetag::tag("7", "ERR x") == "ERR x");
+  CHECK(linetag::isStop("@POST /api/stop") && linetag::isStop("@#41 POST /api/stop") && linetag::isStop("@POST /api/stop\r"));
+  CHECK(linetag::isStop("@POST /api/gcode M112") && linetag::isStop("@#3 POST /api/gcode m112") && linetag::isStop("@POST /api/gcode M112\\nG0 X1"));
+  CHECK(!linetag::isStop("@POST /api/stopx") && !linetag::isStop("@GET /api/stop") && !linetag::isStop("@POST /api/gcode M1120"));
+  CHECK(!linetag::isStop("@POST /api/gcode G0 X1\\nM112") && !linetag::isStop("POST /api/stop") && !linetag::isStop("@#4POST /api/stop") && !linetag::isStop(""));
+  CHECK(!linetag::isStop("@POST /api/job/append M112") && !linetag::isStop("@POST /api/pause"));
+}
+
 int main() {
+  testLineTag();
   testMotion();
   testGcode();
   testBacklash();

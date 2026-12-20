@@ -62,15 +62,21 @@ struct Settings {
   uint8_t ipLast;                     // on the saved Wi-Fi, ask for the address ending in this number (0 = whatever the router gives)
   // backlash (version 5): the slack in each axis' drive, in mm. When an axis turns round, the motor takes this up before the pen is counted as moving.
   float backlashX, backlashY;
+  // Wi-Fi beside Bluetooth (version 6). The two share one radio chip, and a slow web client can hold up the main loop, so
+  // by default Wi-Fi is switched off while a phone is connected by Bluetooth and comes back when it goes.
+  uint8_t btWifi;                     // BTWIFI_PAUSE, BTWIFI_KEEP or BTWIFI_OFF (no Wi-Fi at all: Bluetooth and USB only)
 };
+enum : uint8_t { BTWIFI_PAUSE = 0, BTWIFI_KEEP = 1, BTWIFI_OFF = 2 };
 
 static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
 static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
 static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
-static const uint16_t SETTINGS_VERSION = 5;
+static const uint16_t SETTINGS_VERSION = 6;
 static const uint16_t SETTINGS_SIZE_V4 = 232;         // the size of versions 3 and 4, which had no backlash
 #define BACKLASH_MAX 3.0f
 static_assert(offsetof(Settings, backlashX) == SETTINGS_SIZE_V4, "what versions 3 and 4 saved must stay where it was");
+static const uint16_t SETTINGS_SIZE_V5 = 240;         // the size of version 5, which had no btWifi
+static_assert(offsetof(Settings, btWifi) == SETTINGS_SIZE_V5, "what version 5 saved must stay where it was");
 
 #ifndef DEFAULT_INVERT_X
 #define DEFAULT_INVERT_X 0

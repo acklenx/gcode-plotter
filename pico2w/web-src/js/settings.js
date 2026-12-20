@@ -50,7 +50,9 @@ const GROUPS = [
     ["ssid", "Join this network", "text", {maxlength: 32, autocomplete: "off"}],
     ["pass", "Its password", "password", {maxlength: 64, autocomplete: "new-password"}],
     ["ipLast", "Ask for the address ending in", "", {min: 0, max: 254, step: 1}],
-    ["apPass", "Password for the plotter's own network (it has none unless you set one; type none to remove it)", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "leave as it is"}]],
+    ["apPass", "Password for the plotter's own network (it has none unless you set one; type none to remove it)", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "leave as it is"}],
+    // Wi-Fi and Bluetooth share the plotter's radio, and a slow web page can hold the plotter up: by default Wi-Fi rests while a phone is connected by Bluetooth
+    ["btWifi", "Wi-Fi while a phone is connected by Bluetooth", "select", [["0", "Off, back when it goes (fastest Bluetooth)"], ["1", "Keep it on"], ["2", "Always off: Bluetooth and USB only"]]]],
     extra: "wifi"},
 ];
 // a plotter's name as its network host name: "Brave Otter" is penplotter-brave-otter (the firmware does the same)
@@ -133,6 +135,9 @@ async function save(group) {
     else if (kind === "password") { if (input.value) out[key] = input.value; }
     else if (input.value !== "" || kind === "text") out[key] = input.value;
   }
+  // Wi-Fi always off, chosen from a page that reaches the plotter over Wi-Fi: the page loses it the moment this is saved
+  if (out.btWifi === "2" && String(S.settings.btWifi) !== "2" && conn.mode === "http" &&
+      !(await confirmBox("Switch Wi-Fi off?", "The plotter's Wi-Fi goes off as soon as this is saved, and this page loses it. After that only Bluetooth (the https copy of the app) or a USB cable reach it, and that is also the only way to turn Wi-Fi back on.", "Switch it off", "danger"))) return;
   try {
     const r = await api.saveSettings(out);
     S.settings = r;
@@ -224,7 +229,9 @@ export function initSettings({connectUsb, connectBluetooth}) {
   $("usbBtn").onclick = connectUsb;
   $("bleBtn").hidden = !api.canBluetooth();
   $("bleBtn").onclick = connectBluetooth;
-  on("status", () => { const t = api.linkInfo(), el = $("linkNote"); el.hidden = !t; if (t) el.textContent = "Bluetooth: " + t; });
+  const linkNote = () => { const t = api.linkInfo(), el = $("linkNote"); el.hidden = !t; if (t) el.textContent = "Bluetooth: " + t; };
+  on("status", linkNote);
+  on("linkinfo", linkNote);
   $("backupBtn").onclick = () => {
     const st = Object.assign({}, S.settings);
     delete st.net; delete st.version;

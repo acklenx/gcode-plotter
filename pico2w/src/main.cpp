@@ -178,7 +178,8 @@ static void handleRequest() {
 // so there is always a way in, even when the saved Wi-Fi is wrong, unknown or out of range.
 // If a device joins in that time it stays its own network. If nobody does and a Wi-Fi network
 // has been saved, it joins that; if that fails within 15 seconds it comes back as its own network.
-enum NetPhase : uint8_t { NET_AP_WINDOW, NET_DARK_TO_STA, NET_JOINING, NET_FAIL_DARK, NET_FAILED, NET_DARK_TO_AP, NET_AP, NET_STA };
+// NET_PAUSED: Wi-Fi switched off while a phone is connected by Bluetooth (setting btWifi); NET_OFF: no Wi-Fi at all.
+enum NetPhase : uint8_t { NET_AP_WINDOW, NET_DARK_TO_STA, NET_JOINING, NET_FAIL_DARK, NET_FAILED, NET_DARK_TO_AP, NET_AP, NET_STA, NET_PAUSED, NET_OFF };
 static NetPhase netPhase = NET_AP_WINDOW;
 static uint32_t netDeadline = 0;
 static uint8_t apStations = 0;
@@ -318,8 +319,40 @@ static void pollWifi() {
       apStations = WiFi.softAPgetStationNum();
       break;
     case NET_STA:
+    case NET_PAUSED:
+    case NET_OFF:
       break;
   }
+}
+
+// ---- Wi-Fi beside Bluetooth ------------------------------------------------------------------
+// The radio chip carries both, and a slow web client can hold up the main loop for seconds (the web server waits up to 5 s
+// for a request or to send an answer), which Bluetooth then waits out too. So, by default, Wi-Fi goes off 3 seconds after a
+// phone connects by Bluetooth and comes back (its own network first, as at power-up) 10 seconds after it goes.
+static void wifiStop(NetPhase to) {
+  server.stop();
+  if (netPhase == NET_STA) MDNS.end();
+  WiFi.end();
+  apMode = false;
+  apStations = 0;
+  ctl.forceLed(Controller::LED_AUTO, millis());
+  netPhase = to;
+}
+static void wifiBesideBluetooth() {
+  static bool was = false;
+  static uint32_t since = 0;
+  uint32_t now = millis();
+  bool bt = ble.connected();
+  if (bt != was) { was = bt; since = now; }
+  uint8_t mode = ctl.cfg.btWifi;
+  if (mode == BTWIFI_OFF) {
+    if (netPhase != NET_OFF) wifiStop(NET_OFF);
+    return;
+  }
+  bool pause = mode == BTWIFI_PAUSE && bt && now - since > 3000;
+  bool back = netPhase == NET_OFF || (netPhase == NET_PAUSED && (mode != BTWIFI_PAUSE || (!bt && now - since > 10000)));
+  if (pause && netPhase != NET_PAUSED) wifiStop(NET_PAUSED);
+  else if (back) { startWifi(); server.begin(); }
 }
 
 void setup() {
@@ -330,8 +363,9 @@ void setup() {
   ctl.begin();
   delay(400);
   Serial.println("OK PLOTTER READY");
-  startWifi();
-  ble.begin(apName(ctl.cfg.name));      // listed under the same name as its own Wi-Fi
+  if (ctl.cfg.btWifi == BTWIFI_OFF) netPhase = NET_OFF;      // Bluetooth and USB only
+  else startWifi();
+  ble.begin(apName(ctl.cfg.name), &ctl.machine.abortReq);      // listed under the same name as its own Wi-Fi; Stop acts at once
   server.collectHeaders("Origin", "X-Requested-With", "If-None-Match");
   server.onNotFound(handleRequest);
   server.begin();
@@ -345,7 +379,7 @@ void setup() {
 static void updateLed() {
   static bool lit = false;
   uint32_t now = millis();
-  bool on = ctl.ledOn(now, apMode && apStations > 0, apMode);
+  bool on = ctl.ledOn(now, (apMode && apStations > 0) || ble.connected(), apMode);      // a phone on Bluetooth counts as someone here
   if (on == lit) return;
   lit = on;
   digitalWrite(LED_BUILTIN, on ? HIGH : LOW);
@@ -353,6 +387,7 @@ static void updateLed() {
 }
 
 void loop() {
+  uint32_t t = millis();
   while (Serial.available()) {
     char c = Serial.read();
     if (c == '\n' || c == '\r') {
@@ -367,11 +402,20 @@ void loop() {
   }
   std::string reply;
   while (ctl.popSerialReply(reply)) Serial.println(reply.c_str());
+  // each part is timed: the longest of the last half minute, and which part it was, is shown over Bluetooth ("@LINK")
+  auto lap = [&](const char *what) { uint32_t n = millis(); ble.note(what, n - t); t = n; };
+  lap("USB");
   ble.poll([](const std::string &line) { return ctl.serialLine(line.c_str()); });
+  lap("Bluetooth requests");
   ctl.frontPoll();
+  lap("drawing");
+  wifiBesideBluetooth();
   pollWifi();
+  lap("Wi-Fi");
   updateLed();
   if (netPhase == NET_AP_WINDOW || netPhase == NET_DARK_TO_STA || netPhase == NET_AP || netPhase == NET_STA) server.handleClient();
+  lap("web page");
   if (netPhase == NET_STA) MDNS.update();
+  lap("Wi-Fi name");
   if (ctl.restartAtMs && millis() > ctl.restartAtMs) hal.restart();
 }

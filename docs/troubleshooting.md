@@ -15,6 +15,9 @@
 | The fixed `.200` address is not taken | The plotter only takes it if nothing else answers there and the network is an ordinary /24. Otherwise it keeps the address the router gave it. Reserve the address on the router |
 | I want internet and the plotter at once | Use Bluetooth or a USB cable with the [hosted copy](https://acklenx.github.io/gcode-plotter/site/), or put the plotter on your Wi-Fi (Settings, Wi-Fi) |
 | No *Connect by Bluetooth* button | It needs Chrome or Edge (Android, ChromeOS, Windows, macOS) and the `https` hosted copy, not the page at 192.168.4.1. iPhone and iPad browsers have no Bluetooth for web pages. On Android, Bluetooth and Location must be on |
+| The plotter's Wi-Fi disappears when a phone connects by Bluetooth | On purpose: Bluetooth answers faster without it. It comes back 10 seconds after the phone disconnects. To keep it, Settings, Wi-Fi, *Wi-Fi while a phone is connected by Bluetooth*: *Keep it on* |
+| No Wi-Fi at all, not even its own network | *Wi-Fi while a phone is connected by Bluetooth* is set to *Always off*. Connect by Bluetooth or USB and set it back |
+| Buttons are slow over Bluetooth | Settings, About: if the phone refused the fast link or talks every 30 ms or more, move closer or turn off other Bluetooth devices. A long hold-up in the plotter names its cause there |
 | The plotter is not in the Bluetooth list | Firmware from before Bluetooth (flash the current `penplotter-pico2w.uf2`), or too far away. It is listed as `PenPlotter` and its name |
 
 ## The status light

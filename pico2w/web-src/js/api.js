@@ -26,29 +26,42 @@ async function httpRequest(method, path, body) {
 
 // Both cable and radio carry the same text lines: "@METHOD path body" out (newlines in the body escaped),
 // "@code json" back. Anything else coming back (G-code replies, start-up text) is ignored.
+// Requests that must not wait: they go out at once, ahead of anything queued and, when the plotter numbers its answers, even
+// while another request is still on its way. (Over Bluetooth the plotter also acts on Stop and M112 the moment they arrive.)
+export const urgent = (method, path, body) => method === "POST" && (path === "/api/stop" || path === "/api/pause" || path === "/api/resume" ||
+  (path === "/api/gcode" && /^\s*M112(?![0-9])/i.test(body || "")));
+
 class LineLink {
-  constructor(name) { this.name = name; this.waiters = []; this.queue = []; this.busy = false; this.buf = ""; this.ms = 0; }
+  constructor(name) { this.name = name; this.waiters = []; this.queue = []; this.busy = false; this.buf = ""; this.ms = 0; this.ids = false; this.seq = 0; }
   feed(text) {
     this.buf += text;
     let i;
     while ((i = this.buf.indexOf("\n")) >= 0) {
       const line = this.buf.slice(0, i).trim();
       this.buf = this.buf.slice(i + 1);
-      if (line[0] === "@" && this.waiters.length) this.waiters.shift()(line);
+      if (line[0] !== "@") continue;
+      // "@#12 200 {...}" answers request 12 only; an answer without a number goes to the oldest request without one
+      const m = /^@#(\d+) (.*)$/.exec(line);
+      const k = m ? this.waiters.findIndex(w => w.id === +m[1]) : this.waiters.findIndex(w => w.id === null);
+      if (k >= 0) this.waiters.splice(k, 1)[0].fn(m ? "@" + m[2] : line);
     }
   }
   closed() {
-    for (const w of this.waiters.splice(0)) w(null);
+    for (const w of this.waiters.splice(0)) w.fn(null);
     // gone for good (cable out, or Bluetooth not back after a minute): demo mode, whose notice bar offers to connect again
     if (link === this) { link = null; demo = demo || new DemoPlotter(); conn.mode = "demo"; conn.label = "Demo"; emit("conn"); }
   }
-  // One line out, the next "@..." line back; one at a time, as the reply carries no id. Background checks (low) wait behind
-  // everything else, so a button press never queues behind status polls: it waits at most for the one already on its way.
-  ask(text, ms = 8000, low = false) {
+  // One line out, its "@..." answer back. Without numbers one at a time, as an answer is matched by order; background checks (low)
+  // wait behind everything else, so a button press never queues behind status polls. Urgent ones go first, and with numbers at once.
+  ask(text, ms = 8000, prio = "normal") {
+    if (prio === "urgent" && this.ids) return this.once(text, ms);
     return new Promise((res, rej) => {
-      const job = {text, ms, res, rej, low};
-      const at = low ? -1 : this.queue.findIndex(j => j.low);
-      if (at < 0) this.queue.push(job); else this.queue.splice(at, 0, job);
+      const job = {text, ms, res, rej, low: prio === "low"};
+      if (prio === "urgent") this.queue.unshift(job);
+      else {
+        const at = job.low ? -1 : this.queue.findIndex(j => j.low);
+        if (at < 0) this.queue.push(job); else this.queue.splice(at, 0, job);
+      }
       this.pump();
     });
   }
@@ -59,16 +72,22 @@ class LineLink {
     this.once(job.text, job.ms).then(job.res, job.rej).finally(() => { this.busy = false; this.pump(); });
   }
   async once(text, ms) {
+    const id = this.ids ? ++this.seq : null;
+    if (id !== null) text = "@#" + id + " " + text.slice(1);
     let waiter, timer;
     const t0 = performance.now();
     const reply = new Promise((res, rej) => {
-      waiter = line => { clearTimeout(timer); line === null ? rej(new Error("lost the " + this.name + " connection")) : res(line); };
+      waiter = {id, fn: line => { clearTimeout(timer); line === null ? rej(new Error("lost the " + this.name + " connection")) : res(line); }};
       // if no answer comes, give up on this one only: later answers must not be matched to it
       timer = setTimeout(() => { drop(); rej(new Error("no answer over " + this.name)); }, ms);
     });
     const drop = () => { const i = this.waiters.indexOf(waiter); if (i >= 0) this.waiters.splice(i, 1); };
     this.waiters.push(waiter);
-    try { await this.write(text + "\n"); }
+    // one line is written whole before the next starts: Chrome refuses a second Bluetooth write while one is under way, and the
+    // plotter cuts lines from the bytes as they come, so two lines must not mix. An urgent line goes right after the current one.
+    const w = (this.wlock || Promise.resolve()).then(() => this.write(text + "\n"));
+    this.wlock = w.catch(() => {});
+    try { await w; }
     catch (e) { clearTimeout(timer); drop(); reply.catch(() => {}); throw e; }      // never sent: no answer is coming for it
     const line = await reply;
     this.ms = Math.round(performance.now() - t0);      // how long the last request took, sent and answered
@@ -77,7 +96,7 @@ class LineLink {
   async request(method, path, body) {
     const esc = (body || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n");
     const low = method === "GET" && (path === "/api/status" || path.startsWith("/api/log"));
-    const line = await this.ask(`@${method} ${path}${esc ? " " + esc : ""}`, 8000, low);
+    const line = await this.ask(`@${method} ${path}${esc ? " " + esc : ""}`, 8000, urgent(method, path, body) ? "urgent" : low ? "low" : "normal");
     const sp = line.indexOf(" ");
     let json = null;
     try { json = JSON.parse(line.slice(sp + 1)); } catch (e) { /* not json */ }
@@ -141,13 +160,38 @@ class BleLink extends LineLink {
     this.retrying = false;
     this.closed();
   }
-  // The plotter takes each write as it comes, so no write may be longer than one packet. It says how long that is.
+  // The plotter takes each write as it comes, so no write may be longer than one packet. It says how long that is, and how the
+  // link is doing ("@LINK"; older firmware knows only "@MTU"). Asked again every 5 s: the phone may change the link at any time.
   async measure() {
+    this.ids = false;
+    this.info = null;      // a new connection: nothing it says is a change from the last one
     try {
-      const line = await this.ask("@MTU", 4000);
-      const m = /"mtu":(\d+)/.exec(line);
-      if (m) this.room = Math.max(20, Math.min(+m[1] - 3, 509));
-    } catch (e) { /* older firmware: stay at the smallest packet */ }
+      const line = await this.ask("@LINK", 4000);
+      const j = JSON.parse(line.slice(line.indexOf(" ") + 1));
+      if (!j.mtu) throw new Error("no @LINK");
+      this.take(j);
+      this.ids = !!j.ids;
+    } catch (e) {
+      try {
+        const line = await this.ask("@MTU", 4000);
+        const m = /"mtu":(\d+)/.exec(line);
+        if (m) this.room = Math.max(20, Math.min(+m[1] - 3, 509));
+      } catch (e2) { /* older still: stay at the smallest packet */ }
+      return;
+    }
+    clearInterval(this.tick);
+    this.tick = setInterval(async () => {
+      if (link !== this || this.dropped) { clearInterval(this.tick); return; }
+      try { const line = await this.ask("@LINK", 4000, "low"); this.take(JSON.parse(line.slice(line.indexOf(" ") + 1))); } catch (e) { /* next time */ }
+    }, 5000);
+  }
+  take(j) {
+    const was = this.info;
+    this.info = j;
+    this.room = Math.max(20, Math.min(j.mtu - 3, 509));
+    // a change the phone made by itself (the plotter counts those), not the fast link it asked for coming into force
+    if (was && was.interval && j.interval && was.interval !== j.interval && (j.changes || 0) > (was.changes || 0)) emit("linkchange", {from: was.interval, to: j.interval});
+    emit("linkinfo");
   }
   async write(text) {
     const bytes = new TextEncoder().encode(text);
@@ -158,8 +202,22 @@ class BleLink extends LineLink {
       await (quick ? this.rx.writeValueWithoutResponse(part) : this.rx.writeValueWithResponse(part));
     }
   }
-  disconnect() { this.dropped = true; if (this.device.gatt.connected) this.device.gatt.disconnect(); }
+  disconnect() { this.dropped = true; clearInterval(this.tick); if (this.device.gatt.connected) this.device.gatt.disconnect(); }
 }
+
+// What the About line says about a Bluetooth link: how often the phone and the plotter talk (and whether the phone took the
+// short interval the plotter asked for), the packet size, how many packets went out at once, the last round trip, and the
+// longest the plotter's main loop was held up lately, and by what.
+export function bleText(l) {
+  const j = l.info, parts = [];
+  if (j && j.interval) parts.push(`talks every ${j.interval} ms` + (j.asked === "accepted" ? " (the phone took the fast link)" : j.asked === "refused" ? " (the phone refused the fast link)" : j.asked === "waiting" ? " (fast link asked for)" : ""));
+  if (j && j.changes) parts.push(`the phone changed it ${j.changes === 1 ? "once" : j.changes + " times"}, last ${ago(j.changedAgo)}`);
+  parts.push(`${l.room}-byte packets` + (j && j.burstMax ? `, up to ${j.burstMax} at once` : ""));
+  parts.push(`last answer ${l.ms} ms`);
+  if (j && j.pause >= 50) parts.push(`longest hold-up in the plotter ${j.pause} ms (${j.pauseWhat})`);
+  return parts.join(", ");
+}
+const ago = s => (s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago");
 
 async function use(l, mode, label) {
   const old = link;
@@ -215,7 +273,7 @@ export const api = {
     return use(l, "serial", "USB");
   },
   // for the About line: how the link is doing ("" when there is nothing to say)
-  linkInfo: () => (conn.mode === "ble" && link ? `${link.room}-byte packets, last answer ${link.ms} ms` : ""),
+  linkInfo: () => (conn.mode === "ble" && link ? bleText(link) : ""),
   canBluetooth: () => !!(navigator.bluetooth && window.isSecureContext),
   async connectBluetooth() {
     const device = await navigator.bluetooth.requestDevice({filters: [{namePrefix: "PenPlotter"}, {services: [BLE_SERVICE]}], optionalServices: [BLE_SERVICE]});
