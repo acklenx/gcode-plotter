@@ -54,8 +54,8 @@ const GROUPS = [
     ["apPass", "Password for the plotter's own network (it has none unless you set one; type none to remove it)", "password", {maxlength: 32, autocomplete: "new-password", placeholder: "leave as it is"}],
     // Wi-Fi and Bluetooth share the plotter's radio, and a slow web page can hold the plotter up: by default Wi-Fi rests while a phone is connected by Bluetooth
     ["btWifi", "Wi-Fi while a phone is connected by Bluetooth", "select", [["0", "Off, back when it goes (fastest Bluetooth)"], ["1", "Keep it on"], ["2", "Always off: Bluetooth and USB only"]]],
-    // the plotter fetches new releases itself (on the home Wi-Fi, four times a day, never while in use); the app also installs app updates without asking
-    ["autoUpdate", "Update by itself (on your home Wi-Fi, a few times a day, never while in use)", "bool"],
+    // the plotter fetches new releases itself (on the home Wi-Fi, every 5 minutes, never while in use); the app also installs app updates without asking
+    ["autoUpdate", "Update by itself (on your home Wi-Fi, looks every 5 minutes, never while in use)", "bool"],
     // which hardware this is (docs/hardware.md): a release installs by itself only on the revisions it lists as working
     ["hwRev", "Hardware revision (1: as built; updates check it)", "", {min: 1, max: 255, step: 1}]],
     extra: "wifi"},

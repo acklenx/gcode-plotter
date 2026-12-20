@@ -79,7 +79,7 @@ try {
   await page.click("#set-wifi .row button.primary:has-text(\"Save\")");
   await until(page, () => /Updates by itself: on/.test(document.getElementById("autoNote").textContent), null, 8000);
   const u1 = await (await fetch(base + "/api/update")).json();
-  check(u1.on === true && u1.next >= 0 && u1.next <= 6 * 3600, "on: the next look is due (" + u1.next + " s)");
+  check(u1.on === true && u1.next >= 0 && u1.next <= 300, "on: the next look is due (" + u1.next + " s)");
   check(/Next look in \d+ (min|h), if nobody is using it then/.test(await page.textContent("#autoNote")), "it says when: " + (await page.textContent("#autoNote")));
   await page.reload();
   await page.click("#tab-settings");

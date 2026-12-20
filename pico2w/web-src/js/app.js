@@ -87,8 +87,13 @@ export async function send(lines, quiet) {
   }
 }
 
+// whose settings S.settings are: the connection they were read over ("demo", "ble PenPlotter Calm Robin", ...)
+export const connKey = () => conn.mode + " " + (conn.label || "");
 export async function loadSettings() {
-  S.settings = await api.settings();
+  const from = connKey();
+  try { S.settings = await api.settings(); }
+  catch (e) { diag.log("error", `could not read the plotter's settings over ${conn.mode}: ${e.message}`); throw e; }
+  S.settingsFrom = from;
   S.paper.set({area: {w: S.settings.areaW, h: S.settings.areaH}, home: homeXY(S.settings)});
   emit("settings");
 }

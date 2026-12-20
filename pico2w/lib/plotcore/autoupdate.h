@@ -1,5 +1,5 @@
 // Automatic updates (setting autoUpdate, off unless chosen): the plotter itself looks at the published app and firmware
-// (the playground site, UPDATE_BASE) a few times a day and brings itself up to date.
+// (the playground site, UPDATE_BASE) every 5 minutes while nobody is using it, and brings itself up to date.
 //
 // Releases say which hardware they are for (release.h): the plotter reads that first, and installs a firmware by itself only if
 // the release lists its board, flash layout and hardware revision as working; "manual" ones are only reported (the app offers
@@ -28,8 +28,8 @@ class AutoUpdate {
  public:
   AutoUpdate(Hal &hal, web::Store &store) : hal_(hal), store_(store) {}
   static const uint32_t FIRST_MS = 3 * 60000UL;          // the first look, this long after joining the home Wi-Fi
-  static const uint32_t EVERY_MS = 6 * 3600000UL;        // then four times a day
-  static const uint32_t RETRY_MS = 30 * 60000UL;         // after a look that failed or was interrupted
+  static const uint32_t EVERY_MS = 5 * 60000UL;          // then every 5 minutes (two small files over HTTPS each time)
+  static const uint32_t RETRY_MS = 5 * 60000UL;          // after a look that failed or was interrupted
   static const uint32_t QUIET_MS = 2 * 60000UL;          // nobody has asked anything for this long: the plotter is not in use
   static const uint32_t INSTALL_QUIET_MS = 10 * 60000UL; // a new firmware restarts the plotter: wait longer before that
   static const uint32_t STALL_MS = 20000;                 // a download that sends nothing for this long has failed

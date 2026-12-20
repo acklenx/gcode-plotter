@@ -42,7 +42,7 @@ const [plotter, app] = await page.$$eval("#dlg textarea.logbox", ts => ts.map(t 
 check(/^Plotter log, read /.test(plotter) && /Firmware \S+ .*board pico2w, hardware revision 1, up \d+/.test(plotter), "the plotter log starts with which firmware and board, and how long it has been up");
 check(/started: firmware /.test(plotter), "the plotter log has the start-up");
 check(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} +\+ *[\d.]+ s  app G0 X0 Y25 -> ok \(waited [\d.]+ s, ran [\d.]+ s\)/i.test(plotter), "the plotter log has the move, on the phone's clock, with how long it waited and ran there: " + plotter.split("\n").filter(l => /G0/.test(l)).join(" | "));
-check(/^Pen plotter log, copied /.test(app) && /Settings: steps\/mm [\d.]+\/[\d.]+, top speed [\d.]+ mm\/s/.test(app) && /Connection: /.test(app), "the app log starts with the connection and the speed settings");
+check(/^Pen plotter log, copied /.test(app) && /Settings \(read from the plotter\): speed override \d+%, steps\/mm [\d.]+\/[\d.]+, top speed [\d.]+ mm\/s/.test(app) && /Connection: /.test(app), "the app log starts with the connection and the speed settings");
 check(/link +now connected by/.test(app) && /state +- -> idle/.test(app), "the app log has the connection and the plotter's states:\n" + app);
 await page.click('#dlgBtns button:has-text("Copy both")');
 const clip = await page.evaluate(() => navigator.clipboard.readText());

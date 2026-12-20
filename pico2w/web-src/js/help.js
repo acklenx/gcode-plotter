@@ -74,7 +74,7 @@ diag.setHeader(() => {
     `Phone: ${navigator.userAgent}`,
     `Connection: ${conn.mode === "demo" ? "demo mode" : (conn.label || conn.mode)}`,
     ...(api.linkInfo() ? ["Bluetooth: " + api.linkInfo()] : []),
-    `Settings: steps/mm ${st.stepsPerMmX}/${st.stepsPerMmY}, top speed ${st.maxSpeed} mm/s, drawing ${st.drawSpeed} mm/s, start ${st.startSpeed} mm/s, accel ${st.accel} mm/s², ` +
+    `Settings (${S.settingsFrom === undefined ? "not read" : S.settingsFrom.startsWith("demo") ? "the demo's, NOT the plotter's" : "read from the plotter"}): speed override ${(S.status || {}).override ?? "?"}%, steps/mm ${st.stepsPerMmX}/${st.stepsPerMmY}, top speed ${st.maxSpeed} mm/s, drawing ${st.drawSpeed} mm/s, start ${st.startSpeed} mm/s, accel ${st.accel} mm/s², ` +
       `area ${st.areaW}x${st.areaH} mm, hardware revision ${st.hwRev ?? "?"}, Wi-Fi with Bluetooth ${st.btWifi}, update by itself ${st.autoUpdate ?? "?"}, firmware ${st.version || "?"}`,
   ];
 });

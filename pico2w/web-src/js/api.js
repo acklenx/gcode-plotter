@@ -80,7 +80,7 @@ class LineLink {
     const reply = new Promise((res, rej) => {
       waiter = {id, fn: line => { clearTimeout(timer); line === null ? rej(new Error("lost the " + this.name + " connection")) : res(line); }};
       // if no answer comes, give up on this one only: later answers must not be matched to it
-      timer = setTimeout(() => { drop(); rej(new Error("no answer over " + this.name)); }, ms);
+      timer = setTimeout(() => { drop(); diag.log("slow", `no answer over ${this.name} to ${text.slice(0, 48)} after ${ms / 1000} s (${this.queue.length} more waiting)`); rej(new Error("no answer over " + this.name)); }, ms);
     });
     const drop = () => { const i = this.waiters.indexOf(waiter); if (i >= 0) this.waiters.splice(i, 1); };
     this.waiters.push(waiter);
@@ -145,7 +145,10 @@ class BleLink extends LineLink {
     this.tx = await svc.getCharacteristic(BLE_TX);
     const dec = new TextDecoder();
     this.buf = "";
-    this.tx.addEventListener("characteristicvaluechanged", e => this.feed(dec.decode(e.target.value, {stream: true})));
+    // one listener per link: a retry on a connection that is still open gets the same characteristic back
+    if (this.onNote) this.tx.removeEventListener("characteristicvaluechanged", this.onNote);
+    this.onNote = e => this.feed(dec.decode(e.target.value, {stream: true}));
+    this.tx.addEventListener("characteristicvaluechanged", this.onNote);
     await this.tx.startNotifications();
     await this.measure();
   }

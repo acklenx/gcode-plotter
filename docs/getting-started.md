@@ -175,9 +175,9 @@ Settings, drawings and the app stay. If it ever does not come back, flash the `.
 Or let it update itself: Settings, Wi-Fi, *Update by itself* (off unless you switch it on). Then:
 
 - On your home Wi-Fi (it needs the internet, so not on its own network), the plotter looks for a new
-  release 3 minutes after it joins and then about every 6 hours.
+  release 3 minutes after it joins and then every 5 minutes.
 - It only looks when nobody has used it for 2 minutes and it is not drawing or moving. If you use it
-  part way through a download, it stops at once and tries again half an hour later.
+  part way through a download, it stops at once and tries again 5 minutes later.
 - It always compares itself with the newest release, not the one before, so it catches up however many
   releases it missed. App files come one by one, only those that changed; each is checked before use.
 - A new firmware is fetched whole and checked, then installed once nobody has used the plotter for 10

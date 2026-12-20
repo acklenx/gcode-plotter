@@ -2,7 +2,7 @@
 import {initLink, link} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
 import {$, h, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
 import {api, conn, pending} from "./api.js";
-import {S, loadSettings, jobActive, noteStatus} from "./app.js";
+import {S, loadSettings, jobActive, noteStatus, connKey} from "./app.js";
 import * as diag from "./diag.js";
 import {homeXY} from "./geom.js";
 import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
@@ -250,6 +250,13 @@ async function connectBluetooth() {
 let staleAt = 0;
 function settingsStale(st) {
   const have = S.settings;
+  // read over another connection (the demo's, when the first fetch after connecting failed): not this plotter's, whatever
+  // the firmware. Until 2026-12-20 firmware without a settings mark kept the demo's settings for good.
+  if (S.settingsFrom !== connKey() && conn.mode !== "demo") {
+    if (Date.now() - staleAt < 2000) return false;
+    staleAt = Date.now();
+    return true;
+  }
   if (!st || st.cfg === undefined) return false;      // older firmware: no way to tell
   // Settings without a mark are not this plotter's: demo mode's (home bottom left, 100 steps/mm), left in place when the first
   // fetch after connecting failed (Bluetooth timed out). Until 2026-12-19 those counted as up to date and were never replaced,
@@ -336,7 +343,10 @@ api.connect().then(() => {
   if (conn.mode === "demo") api.autoBluetooth().then(ok => { if (ok) onAuto(); });
 });
 on("autoconnected", () => onAuto());
-async function onAuto() { await loadSettings(); toast("Connected over Bluetooth", "ok"); }
+async function onAuto() {
+  toast("Connected over Bluetooth", "ok");
+  await loadSettings().catch(() => {});      // logged; the status loop fetches them again (settingsStale)
+}
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // a new version of the app takes over the offline cache: show it straight away instead of after a second reload
   const had = !!navigator.serviceWorker.controller;

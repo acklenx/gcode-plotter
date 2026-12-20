@@ -1188,7 +1188,7 @@ static void testAutoUpdate() {
   EQ(page("/"), "<p>v1</p>");
   CHECK(r.hal.opened.size() == 5);                                                  // the index, three files, the firmware list
   CHECK(contains(upd(), "app updated (3 files), firmware up to date"));
-  CHECK(contains(upd(), "\"next\":21600") || contains(upd(), "\"next\":21599"));      // four times a day
+  CHECK(contains(upd(), "\"next\":300") || contains(upd(), "\"next\":299"));      // every 5 minutes
 
   // two releases come out while it is not looking: it goes straight to the newest, fetching only what changed since what it has
   publish({{"/index.html", "<p>v2</p>"}, {"/app.h-2.js", "two"}, {"/big.bin", big}});

@@ -62,9 +62,12 @@ await page.addInitScript(() => {
   const listeners = {};
   let notifying = false, connected = false, buf = "";
   const tx = {
-    addEventListener(t, f) { (listeners[t] = listeners[t] || []).push(f); },
+    addEventListener(t, f) { (listeners[t] = listeners[t] || []).push(f); },      // as Chrome: the same object after a reconnect, listeners kept
+    count(t) { return (listeners[t] || []).length; },
+    removeEventListener(t, f) { listeners[t] = (listeners[t] || []).filter(g => g !== f); },
     async startNotifications() { notifying = true; },
   };
+  window.__bleTx = tx;
   const notify = text => {
     const bytes = new TextEncoder().encode(text);
     for (let i = 0; i < bytes.length; i += ROOM) {
@@ -107,7 +110,10 @@ await page.addInitScript(() => {
         if (B.hold) { B.held.push(line); }
         if (line.startsWith("@GET /api/settings") && !B.lostSettings) { B.lostSettings = true; continue; }      // first one never answered
         window.__realFetch(m[2], { method: m[1], headers: { "X-Requested-With": "plotter" }, body: m[1] === "POST" ? body : undefined, cache: "no-store" })
-          .then(async r => { const t = "@" + r.status + " " + (await r.text()) + "\n"; if (wait) await new Promise(f => setTimeout(f, wait)); while (B.hold) await new Promise(f => setTimeout(f, 20)); reply(t); });
+          .then(async r => {
+            let txt = await r.text();
+            if (localStorage.getItem("fake.oldfw") && m[2] === "/api/status") { const j = JSON.parse(txt); delete j.cfg; txt = JSON.stringify(j); }      // firmware from before the settings mark
+            const t = "@" + r.status + " " + txt + "\n"; if (wait) await new Promise(f => setTimeout(f, wait)); while (B.hold) await new Promise(f => setTimeout(f, 20)); reply(t); });
       }
     },
   };
@@ -256,6 +262,9 @@ await until(page, () => window.__ble.connects >= 3, null, 6000);
 const linesAt2 = await page.evaluate(() => window.__ble.lines);
 await until(page, n => window.__ble.lines > n + 2, linesAt2, 9000);
 check(await page.evaluate(() => /Bluetooth/.test(document.getElementById("aboutNote").textContent)), "after a drop with a command waiting it still reconnects by itself");
+// after reconnecting, an answer longer than one packet still comes through (each packet read once, not once per connection so far)
+const long = await page.evaluate(async () => { const t0 = performance.now(); try { const s = await window.__api.settings(); return {ok: !!s.name, ms: performance.now() - t0}; } catch (e) { return {ok: false, err: e.message}; } });
+check(long.ok && long.ms < 2000, "after two reconnections, the settings (several packets) still arrive at once: " + JSON.stringify(long));
 await page.evaluate(() => Object.assign(window.__ble.link, { drops: 2, dropWhy: 8, dropAgo: 3, dropAfter: 125, dropInterval: 30 }));
 await until(page, () => /dropped 2 times since the plotter started, last 3 s ago after 2 min connected: the signal was lost \(timed out\) \(it was talking every 30 ms\)/.test(document.getElementById("linkNote").textContent), null, 11000);
 check(/this phone last lost it \d+ s ago; the link then: talks every 7\.5 ms/.test(await page.textContent("#linkNote")), "the About line says why and when the link last dropped, from the plotter and from this phone: " + await page.textContent("#linkNote"));
@@ -281,6 +290,14 @@ check(end.http === httpBefore, "nothing fell back to HTTP" + await page.evaluate
 await page.reload();
 await until(page, () => window.__ble && window.__ble.connects === 1 && window.__ble.lines > 2 && !/Demo/.test(document.getElementById("stateText").textContent), null, 8000);
 check(true, "when the app opens it reconnects to the plotter picked before, without a tap");
+// firmware from before the settings mark, and the first settings fetch after connecting goes unanswered (2026-12-20, from a
+// phone's log): the app must not keep the demo's settings
+await page.evaluate(() => localStorage.setItem("fake.oldfw", "1"));
+await page.reload();
+const plotterName = (await (await fetch(base + "/api/settings")).json()).name;
+await until(page, n => window.__S.settings && window.__S.settings.name === n && /^ble /.test(window.__S.settingsFrom || ""), plotterName, 16000);      // 8 s unanswered, then the next look
+check(true, "older firmware, first settings fetch lost: the plotter's own settings replace the demo's");
+await page.evaluate(() => localStorage.removeItem("fake.oldfw"));
 await restoreApp(base);      // put the plotter's app back as it was, for the tests after this one
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
