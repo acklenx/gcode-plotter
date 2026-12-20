@@ -322,7 +322,12 @@ themeSeg.set(theme);
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(prefs.get("theme", "dark")));
 showTab(phone() && !link.used ? "create" : prefs.get("tab", "control"));
 on("conn", render);
-api.connect().then(poll);
+api.connect().then(() => {
+  poll();
+  if (conn.mode === "demo") api.autoBluetooth().then(ok => { if (ok) onAuto(); });
+});
+on("autoconnected", () => onAuto());
+async function onAuto() { await loadSettings(); toast("Connected over Bluetooth", "ok"); }
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // a new version of the app takes over the offline cache: show it straight away instead of after a second reload
   const had = !!navigator.serviceWorker.controller;

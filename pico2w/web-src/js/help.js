@@ -1,7 +1,7 @@
 // Help and About, opened from the top bar on every screen.
 import {$, h, dialog, emit} from "./util.js";
 import {S} from "./app.js";
-import {conn} from "./api.js";
+import {conn, api} from "./api.js";
 
 // The public home of the source code. While this is empty the GitHub links stay hidden.
 export const REPO_URL = "https://github.com/acklenx/gcode-plotter";
@@ -55,6 +55,7 @@ function aboutBody() {
   return [
     h("p", {text: "Firmware and web app for a small pen plotter built from two or three 28BYJ-48 stepper motors, a hobby servo and a Raspberry Pi Pico 2 W. The app is served by the plotter itself and also works offline as a demo."}),
     h("p", {text: conn.mode === "demo" ? "Demo mode: no plotter connected." : `Firmware ${st.version || "?"} · connected by ${conn.label || "-"}`}),
+    ...(api.linkInfo() ? [h("p", {text: "Bluetooth: " + api.linkInfo()})] : []),
     h("p", {}, ...src),
     h("p", {}, "The plotter's mechanical design is by Yamaneko Village: ", ext(DESIGN_URL, "how to build it"), "."),
     h("p", {}, "Lettering styles are Hershey fonts and open-licensed typefaces: ", h("a", {href: "letters/LICENSES.txt", target: "_blank", rel: "noopener", text: "licences"}), "."),

@@ -316,6 +316,13 @@ every 7.5 to 15 ms and says whether the phone agreed), how many packets went out
 the longest the plotter was held up lately and by what. The phone may change the link later (to save power, or for
 another device); the app says so when it does. Stop, Pause and an M112 typed in the console do not wait behind other
 requests, and the plotter stops the motors the moment a Stop arrives, even if it is busy.
+The same line is in Help, About (on a phone, the question mark, then About).
+
+If the link drops, the app keeps trying to get it back on its own; a command that was waiting is told it was lost. Once
+you have picked the plotter, the app connects to it by itself when it opens (in browsers that let a page reconnect to a
+device it was allowed before, such as Chrome; the first time needs the button). About also says when the link last
+dropped and why (the reason Bluetooth gives, such as "the signal was lost (timed out)" or "the phone ended it"), how
+long it had lasted, and how the link was just before; the plotter counts its drops until it restarts.
 
 ## Status light
 

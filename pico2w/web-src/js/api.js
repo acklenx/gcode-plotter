@@ -151,14 +151,26 @@ class BleLink extends LineLink {
   // Out of range or the plotter restarted: answer what was waiting with an error, then keep trying to get it back
   // (a device the user has picked can be reconnected without asking again). The app shows "Lost the connection" meanwhile.
   async lost() {
-    for (const w of this.waiters.splice(0)) w(null);
+    saveDrop(this);
+    for (const w of this.waiters.splice(0)) w.fn(null);
+    this.queue.splice(0).forEach(j => j.rej(new Error("lost the Bluetooth connection")));
     if (this.dropped || link !== this || this.retrying) return;
     this.retrying = true;
     for (let i = 0; i < 30 && link === this && !this.dropped; i++) {
       try { await this.attach(); this.retrying = false; return; } catch (e) { await sleep(2000); }
     }
     this.retrying = false;
+    if (link !== this) return;
     this.closed();
+    // in demo mode meanwhile, but still looking for it: back on Bluetooth by itself the moment it is in range again
+    this.comeBack();
+  }
+  async comeBack() {
+    while (!this.dropped && conn.mode === "demo" && !link) {
+      await sleep(5000);
+      if (this.dropped || conn.mode !== "demo" || link) return;
+      try { await this.attach(); await use(this, "ble", bleLabel(this.device)); emit("autoconnected"); return; } catch (e) { /* not yet */ }
+    }
   }
   // The plotter takes each write as it comes, so no write may be longer than one packet. It says how long that is, and how the
   // link is doing ("@LINK"; older firmware knows only "@MTU"). Asked again every 5 s: the phone may change the link at any time.
@@ -208,15 +220,36 @@ class BleLink extends LineLink {
 // What the About line says about a Bluetooth link: how often the phone and the plotter talk (and whether the phone took the
 // short interval the plotter asked for), the packet size, how many packets went out at once, the last round trip, and the
 // longest the plotter's main loop was held up lately, and by what.
-export function bleText(l) {
+export function bleText(l, history = true) {
   const j = l.info, parts = [];
   if (j && j.interval) parts.push(`talks every ${j.interval} ms` + (j.asked === "accepted" ? " (the phone took the fast link)" : j.asked === "refused" ? " (the phone refused the fast link)" : j.asked === "waiting" ? " (fast link asked for)" : ""));
   if (j && j.changes) parts.push(`the phone changed it ${j.changes === 1 ? "once" : j.changes + " times"}, last ${ago(j.changedAgo)}`);
   parts.push(`${l.room}-byte packets` + (j && j.burstMax ? `, up to ${j.burstMax} at once` : ""));
   parts.push(`last answer ${l.ms} ms`);
   if (j && j.pause >= 50) parts.push(`longest hold-up in the plotter ${j.pause} ms (${j.pauseWhat})`);
+  if (j && j.drops) parts.push(`dropped ${j.drops === 1 ? "once" : j.drops + " times"} since the plotter started, last ${ago(j.dropAgo)} after ${dur(j.dropAfter)} connected: ${dropWhy(j.dropWhy)}` +
+    (j.dropInterval ? ` (it was talking every ${j.dropInterval} ms)` : ""));
+  const d = history && lastDrop();
+  if (d) parts.push(`this phone last lost it ${ago(Math.round((Date.now() - d.at) / 1000))}` + (d.text ? `; the link then: ${d.text}` : ""));
   return parts.join(", ");
 }
+// Why the link dropped, from the Bluetooth reason code the plotter saw
+const WHY = {0x08: "the signal was lost (timed out)", 0x13: "the phone ended it", 0x16: "the plotter ended it", 0x3e: "the link failed as it started",
+  0x22: "the phone stopped answering a link change", 0x28: "the radios lost their timing", 0x3b: "the phone refused the link settings", 0x1f: "no reason given"};
+export const dropWhy = c => WHY[c] || "Bluetooth reason 0x" + (c | 0).toString(16);
+const dur = s => (s < 90 ? s + " s" : s < 5400 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h");
+// The link as it was when it dropped, kept in this phone (the last ten), so it can be read after reconnecting or a reload
+function saveDrop(l) {
+  try {
+    const all = JSON.parse(localStorage.getItem("pp.bleDrops") || "[]");
+    all.push({at: Date.now(), text: l.info ? bleText({info: Object.assign({}, l.info, {drops: 0}), room: l.room, ms: l.ms}, false) : "", info: l.info || null});
+    localStorage.setItem("pp.bleDrops", JSON.stringify(all.slice(-10)));
+  } catch (e) { /* private mode */ }
+}
+function lastDrop() {
+  try { const all = JSON.parse(localStorage.getItem("pp.bleDrops") || "[]"); return all[all.length - 1] || null; } catch (e) { return null; }
+}
+const bleLabel = d => "Bluetooth" + (d.name ? " (" + d.name + ")" : "");
 const ago = s => (s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago");
 
 async function use(l, mode, label) {
@@ -279,7 +312,28 @@ export const api = {
     const device = await navigator.bluetooth.requestDevice({filters: [{namePrefix: "PenPlotter"}, {services: [BLE_SERVICE]}], optionalServices: [BLE_SERVICE]});
     const l = new BleLink(device);
     try { await l.open(); } catch (e) { l.disconnect(); throw e; }
-    return use(l, "ble", "Bluetooth" + (device.name ? " (" + device.name + ")" : ""));
+    try { localStorage.setItem("pp.bleId", device.id); } catch (e) { /* private mode */ }
+    return use(l, "ble", bleLabel(device));
+  },
+  // A plotter picked before is reconnected without asking (where the browser lets a page see the devices it may use again):
+  // tried when the app opens without a plotter on Wi-Fi, and again every few seconds while it stays in demo mode.
+  async autoBluetooth() {
+    if (!api.canBluetooth() || !navigator.bluetooth.getDevices) return false;
+    let devices;
+    try { devices = (await navigator.bluetooth.getDevices()).filter(d => /^PenPlotter/.test(d.name || "")); } catch (e) { return false; }
+    if (!devices.length) return false;
+    let last = null;
+    try { last = localStorage.getItem("pp.bleId"); } catch (e) { /* private mode */ }
+    devices.sort((a, b) => (b.id === last) - (a.id === last));
+    for (let round = 0; conn.mode === "demo" && !link; round++) {
+      for (const device of devices) {
+        if (conn.mode !== "demo" || link) return false;
+        const l = new BleLink(device);
+        try { await l.open(); await use(l, "ble", bleLabel(device)); return true; } catch (e) { l.disconnect(); }
+      }
+      await sleep(round < 6 ? 5000 : 15000);
+    }
+    return false;
   },
   status: () => request("GET", "/api/status"),
   log: since => request("GET", "/api/log?since=" + since),

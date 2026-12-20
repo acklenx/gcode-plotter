@@ -44,6 +44,15 @@ struct LinkState {
   uint16_t dataLen = 0;       // longest link-layer packet the radio may send (27 without data length extension)
   uint8_t phy = 0;            // 1 = 1M, 2 = 2M, 3 = coded (0 = not reported: 1M)
   bool ours = false;          // the phone accepted our request: the next interval change is that, not the phone's own
+  uint32_t upAt = 0;          // millis() when this connection was made
+};
+// The last time the link dropped, kept across reconnections (until the plotter restarts): why, when, and how the link was then
+struct DropLog {
+  uint16_t count = 0;         // drops since the plotter started
+  uint8_t reason = 0;         // the Bluetooth reason code of the last one (0x08 timed out, 0x13 the phone ended it, ...)
+  uint32_t at = 0;            // millis() of the last one
+  uint32_t up = 0;            // how long that connection had lasted, ms
+  uint16_t interval = 0;      // its interval then, 1.25 ms units
 };
 
 // Plotter -> phone. Everything here runs under the Bluetooth lock or in the Bluetooth context.
@@ -235,13 +244,13 @@ private:
         switch (hci_event_le_meta_get_subevent_code(p)) {
           case HCI_SUBEVENT_LE_CONNECTION_COMPLETE:
             if (hci_subevent_le_connection_complete_get_status(p)) break;
-            s = LinkState();
+            s = LinkState(); s.upAt = millis();
             set(hci_subevent_le_connection_complete_get_conn_interval(p), hci_subevent_le_connection_complete_get_conn_latency(p),
                 hci_subevent_le_connection_complete_get_supervision_timeout(p));
             break;
           case HCI_SUBEVENT_LE_ENHANCED_CONNECTION_COMPLETE_V1:
             if (hci_subevent_le_enhanced_connection_complete_v1_get_status(p)) break;
-            s = LinkState();
+            s = LinkState(); s.upAt = millis();
             set(hci_subevent_le_enhanced_connection_complete_v1_get_conn_interval(p), hci_subevent_le_enhanced_connection_complete_v1_get_conn_latency(p),
                 hci_subevent_le_enhanced_connection_complete_v1_get_supervision_timeout(p));
             break;
@@ -262,8 +271,16 @@ private:
         s.asked = l2cap_event_connection_parameter_update_response_get_result(p) == 0 ? 2 : 3;
         s.ours = s.asked == 2;
         break;
-      case HCI_EVENT_DISCONNECTION_COMPLETE:
+      case HCI_EVENT_DISCONNECTION_COMPLETE: {
+        DropLog &d = self_->drop_;
+        d.count++;
+        d.reason = hci_event_disconnection_complete_get_reason(p);
+        d.at = millis();
+        d.up = s.upAt ? d.at - s.upAt : 0;
+        d.interval = s.interval;
         s = LinkState();
+        break;
+      }
         break;
     }
   }
@@ -276,11 +293,12 @@ private:
   }
   std::string linkJson() {
     LinkState s;
+    DropLog d;
     uint8_t last, most;
     uint32_t full;
     {
       BluetoothLock lock;
-      s = st_;
+      s = st_; d = drop_;
       last = tx_.lastBurst; most = tx_.maxBurst; full = tx_.fullTimes;
     }
     static const char *ASKED[] = {"not yet", "waiting", "accepted", "refused"};
@@ -295,6 +313,8 @@ private:
     j += ",\"phy\":" + std::to_string(s.phy ? s.phy : 1);
     j += ",\"burst\":" + std::to_string(last) + ",\"burstMax\":" + std::to_string(most) + ",\"full\":" + std::to_string(full);
     j += ",\"pause\":" + std::to_string(worst) + ",\"pauseWhat\":\"" + std::string(cur ? curWhat_ : prevWhat_) + "\"";
+    if (d.count) j += ",\"drops\":" + std::to_string(d.count) + ",\"dropWhy\":" + std::to_string(d.reason) + ",\"dropAgo\":" + std::to_string((now - d.at) / 1000) +
+                      ",\"dropAfter\":" + std::to_string(d.up / 1000) + (d.interval ? ",\"dropInterval\":" + ms125(d.interval) : std::string());
     j += ",\"stops\":" + std::to_string(rx_.stops) + "}";
     return j;
   }
@@ -304,6 +324,7 @@ private:
   TxChar tx_;
   std::string buf_;
   LinkState st_;
+  DropLog drop_;
   btstack_packet_callback_registration_t hciReg_, l2capReg_;
   uint32_t binAt_ = 0, curMs_ = 0, prevMs_ = 0;
   const char *curWhat_ = "", *prevWhat_ = "";

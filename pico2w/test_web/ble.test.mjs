@@ -68,7 +68,7 @@ await page.addInitScript(() => {
         const raw = buf.slice(0, i);
         buf = buf.slice(i + 1);
         B.lines++;
-        if (B.sample.length < 400) B.sample.push(raw.slice(0, 80));
+        if (B.sample.length < 5000) B.sample.push(raw.slice(0, 80));
         const tagged = /^@#(\d+) ([\s\S]*)$/.exec(raw), line = tagged ? "@" + tagged[2] : raw;
         const reply = t => notify(tagged ? "@#" + tagged[1] + " " + t.slice(1) : t);
         if (line === "@MTU") { B.mtuAsked++; reply('@200 {"mtu":' + MTU + "}\n"); continue; }
@@ -105,7 +105,7 @@ await page.addInitScript(() => {
   window.__httpApiCalls = 0;
   // no plotter over the network: the page starts in demo mode, like the installed app away from the plotter's Wi-Fi
   window.fetch = (u, o) => { if (String(u).includes("/api/")) { window.__httpApiCalls++; (window.__urls = window.__urls || []).push(String(u)); return Promise.reject(new TypeError("Failed to fetch")); } return window.__realFetch(u, o); };
-  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async o => { B.options = o; return device; } }, configurable: true });
+  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async o => { B.options = o; localStorage.setItem("fake.allowed", "1"); return device; }, getDevices: async () => (localStorage.getItem("fake.allowed") ? [device] : []) }, configurable: true });
 });
 await page.goto(base);
 await until(page, () => document.getElementById("stateText").textContent === "Demo · Ready");
@@ -215,6 +215,20 @@ await until(page, () => window.__ble.connects >= 2, null, 9000);
 const linesAt = await page.evaluate(() => window.__ble.lines);
 await until(page, n => window.__ble.lines > n + 2, linesAt, 9000);
 check(await page.evaluate(() => /Bluetooth/.test(document.getElementById("aboutNote").textContent)), "after a drop it reconnects without being asked and polling carries on");
+// it drops while a command waits for its answer: the command fails, and the app still reconnects by itself
+await page.evaluate(() => { window.__ble.delay = { "/api/gcode": 3000 }; });
+const pressed = page.evaluate(() => window.__api.gcode("M5").then(() => "answered", e => e.message));
+await page.waitForTimeout(400);
+await page.evaluate(() => { window.__ble.delay = {}; window.__ble.drop(); });
+check(/lost the Bluetooth connection/.test(await pressed), "a command waiting when the link drops is told so at once: " + await pressed);
+await until(page, () => window.__ble.connects >= 3, null, 6000);
+const linesAt2 = await page.evaluate(() => window.__ble.lines);
+await until(page, n => window.__ble.lines > n + 2, linesAt2, 9000);
+check(await page.evaluate(() => /Bluetooth/.test(document.getElementById("aboutNote").textContent)), "after a drop with a command waiting it still reconnects by itself");
+await page.evaluate(() => Object.assign(window.__ble.link, { drops: 2, dropWhy: 8, dropAgo: 3, dropAfter: 125, dropInterval: 30 }));
+await until(page, () => /dropped 2 times since the plotter started, last 3 s ago after 2 min connected: the signal was lost \(timed out\) \(it was talking every 30 ms\)/.test(document.getElementById("linkNote").textContent), null, 11000);
+check(/this phone last lost it \d+ s ago; the link then: talks every 7\.5 ms/.test(await page.textContent("#linkNote")), "the About line says why and when the link last dropped, from the plotter and from this phone: " + await page.textContent("#linkNote"));
+await page.evaluate(() => { for (const k of ["drops", "dropWhy", "dropAgo", "dropAfter", "dropInterval"]) delete window.__ble.link[k]; });
 // a multi-line job
 await page.click("#tab-library");
 await page.waitForSelector("#demos .tile");
@@ -229,9 +243,13 @@ await until(page, n => window.__S.status.job.total === n && window.__S.status.jo
 const end = await page.evaluate(() => ({ job: window.__S.status.job, sample: window.__ble.sample, http: window.__httpApiCalls, maxWrite: window.__ble.maxWrite }));
 check(end.job.total === total && end.job.done === total && end.job.errors === 0, "a " + total + "-line drawing uploaded and ran over Bluetooth: " + end.job.done + "/" + end.job.total);
 const appends = end.sample.filter(l => /^@(#\d+ )?POST \/api\/job\/append/.test(l));
-check(appends.length >= 1 && appends.every(l => l.includes("\\n")), "job chunks are sent as single lines with escaped newlines");
+check(appends.length >= 1 && appends.every(l => l.includes("\\n")), "job chunks are sent as single lines with escaped newlines: " + appends.length + " " + JSON.stringify(appends.filter(l => !l.includes("\\n")).slice(0, 3)));
 check(end.maxWrite <= 182 && end.maxWrite > 150, "no write is longer than one packet (longest " + end.maxWrite + " of 182 bytes)");
 check(end.http === httpBefore, "nothing fell back to HTTP" + await page.evaluate(() => JSON.stringify((window.__urls || []).slice(-6))));
+// opened again later: a plotter picked before is connected without a tap
+await page.reload();
+await until(page, () => window.__ble && window.__ble.connects === 1 && window.__ble.lines > 2 && !/Demo/.test(document.getElementById("stateText").textContent), null, 8000);
+check(true, "when the app opens it reconnects to the plotter picked before, without a tap");
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? fails + " of " + count + " FAILED" : "all " + count + " Bluetooth-path checks passed");
