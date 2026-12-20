@@ -221,6 +221,12 @@ public:
     if (rx_.overflowed()) { buf_.clear(); tx_.send("@413 {\"error\":\"request too large\"}\n"); }
   }
   bool connected() { return tx_.connected(); }
+  // a copy of the link's state and the last drop, for the plotter's log
+  void snapshot(LinkState &s, DropLog &d) {
+    BluetoothLock lock;
+    s = st_;
+    d = drop_;
+  }
   // A part of the main loop took ms: keep the longest of the last half minute or so, and what it was
   void note(const char *what, uint32_t ms) {
     uint32_t now = millis();

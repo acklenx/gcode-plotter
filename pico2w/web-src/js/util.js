@@ -1,4 +1,5 @@
 // Small DOM and formatting helpers shared by every screen.
+import * as diag from "./diag.js";
 export const $ = id => document.getElementById(id);
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -32,6 +33,7 @@ export function icon(name, cls) {
 }
 
 export function toast(text, kind) {
+  diag.log(kind === "err" ? "error" : "said", text);
   const t = h("div", {class: "toast" + (kind ? " " + kind : ""), text});
   $("toasts").append(t);
   setTimeout(() => t.remove(), kind === "err" ? 5200 : 2600);

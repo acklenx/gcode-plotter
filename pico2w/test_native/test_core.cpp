@@ -1363,8 +1363,53 @@ static void testAutoUpdate() {
   }
 }
 
+// The plotter's own log (devlog.h, GET /api/devlog)
+static void testDevLog() {
+  Rig r;
+  std::string j = r.http("GET", "/api/devlog").body;
+  CHECK(contains(j, "started: firmware " FW_ID) && contains(j, "hardware revision 1"));
+  // a command: where it came from, its answer, how long it waited and ran
+  r.http("POST", "/api/gcode", "G91\nG0 Y-5\nG90");
+  r.run();
+  j = r.http("GET", "/api/devlog").body;
+  CHECK(contains(j, "app G0 Y-5 -> ok (waited ") || contains(j, "app G0 Y-5 -> OK (waited "));
+  CHECK(contains(j, ", ran "));
+  // only what is new after since
+  uint32_t seq = r.ctl.dlog.seq();
+  r.http("POST", "/api/settings", "penUp=55&pass=hunter2secret&ssid=home");
+  r.run();
+  std::string tail = r.http("GET", ("/api/devlog?since=" + std::to_string(seq)).c_str()).body;
+  CHECK(contains(tail, "settings saved: penUp pass ssid") && !contains(tail, "started:"));
+  CHECK(!contains(r.http("GET", "/api/devlog").body, "hunter2secret"));          // names only, never a password
+  // refused requests, stop, alarms
+  r.http("POST", "/api/resume");
+  CHECK(contains(r.http("GET", "/api/devlog").body, "refused POST /api/resume: 409"));
+  // a drawing is summed up, not logged line by line
+  r.http("POST", "/api/job/begin", "squares");
+  std::string job;
+  for (int i = 0; i < 30; i++) job += "G1 X" + std::to_string(i % 5) + "\n";
+  r.http("POST", "/api/job/append", job);
+  r.http("POST", "/api/job/start");
+  r.run();
+  j = r.http("GET", "/api/devlog").body;
+  CHECK(contains(j, "drawing \\\"squares\\\" started: 30 lines") && contains(j, "drawing ended after ") && contains(j, "30 of 30 lines done, 0 errors"));
+  CHECK(!contains(j, "drawing G1 X3"));
+  // only the last 200 lines are kept, numbered on
+  for (int i = 0; i < 250; i++) r.ctl.dlog.add("filler %d", i);
+  j = r.http("GET", "/api/devlog").body;
+  CHECK(contains(j, "filler 249") && !contains(j, "filler 49\"") && contains(j, "filler 50\""));
+  size_t n = 0;
+  for (size_t p = 0; (p = j.find("\"filler", p)) != std::string::npos; p++) n++;
+  CHECK(n == 200);
+  CHECK(contains(r.http("GET", ("/api/devlog?since=" + std::to_string(r.ctl.dlog.seq())).c_str()).body, "\"lines\":[]"));
+  // and over USB / Bluetooth the answer stays on one line
+  std::string usb = r.ctl.serialLine("@GET /api/devlog");
+  CHECK(starts(usb, "@200 {") && usb.find('\n') == std::string::npos);
+}
+
 int main() {
   testLineTag();
+  testDevLog();
   testWebStore();
   testRelease();
   testAutoUpdate();

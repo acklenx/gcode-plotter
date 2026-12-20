@@ -2,6 +2,25 @@
 
 [Home](../README.md) · [Assembly](assembly.md) · [Getting started](getting-started.md) · [The screens](screens.md) · [Layers](layers.md) · [G-code](gcode.md) · [Speed](speed.md) · [Backlash](backlash.md) · [Troubleshooting](troubleshooting.md) · [Development](development.md)
 
+## Logs: send them when something is slow or wrong
+
+Settings, About, **Logs to copy** (or Help, Logs; or About, Logs) shows two logs. **Copy both** puts them on
+the clipboard to paste into a message.
+
+- **Plotter log** (kept on the plotter, the last 200 lines, cleared when it restarts): its start-up,
+  each command with where it came from, its answer, how long it **waited** in the plotter's queue and how
+  long it **ran**; Bluetooth connecting and dropping (with the reason code), the phone changing the link;
+  Wi-Fi changes; the main loop held up for a quarter of a second or more, and by what; drawings starting,
+  pausing and ending; alarms; refused requests; settings saved (names only, never a password); updates.
+- **App log** (kept on the phone, the last 400 lines, kept across reloads): each command with how long it
+  took to **reach the plotter and answer**, **wait there** and **move**, next to what the speed setting
+  says it should take; connections, drops and reconnections; status replies that were slow (over 1.5 s)
+  or failed; the plotter's state changes; every message the app showed. At the top: the app's build, the
+  phone, the Bluetooth link and the speed settings.
+
+The plotter log is shown on the phone's clock, so the two line up. Times in the app log are only as fine
+as its status checks (every 0.3 s while moving, 0.9 s when idle).
+
 ## Connecting
 
 | What you see | Why, and what to do |

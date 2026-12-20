@@ -5,6 +5,7 @@
 //   demo   - no plotter: an in-browser pretend one, so the app is still usable
 import {emit, sleep} from "./util.js";
 import {DemoPlotter} from "./demo.js";
+import * as diag from "./diag.js";
 
 export const conn = {mode: "none", label: ""};
 // Commands sent and not yet answered (reading status, log and settings is not counted): the app shows "Sending" while this is above 0.
@@ -152,15 +153,17 @@ class BleLink extends LineLink {
   // (a device the user has picked can be reconnected without asking again). The app shows "Lost the connection" meanwhile.
   async lost() {
     saveDrop(this);
+    diag.log("link", `Bluetooth lost (${this.waiters.length} answers and ${this.queue.length} requests waiting); trying to reconnect`);
     for (const w of this.waiters.splice(0)) w.fn(null);
     this.queue.splice(0).forEach(j => j.rej(new Error("lost the Bluetooth connection")));
     if (this.dropped || link !== this || this.retrying) return;
     this.retrying = true;
     for (let i = 0; i < 30 && link === this && !this.dropped; i++) {
-      try { await this.attach(); this.retrying = false; return; } catch (e) { await sleep(2000); }
+      try { await this.attach(); this.retrying = false; diag.log("link", `Bluetooth back after ${i + 1} tries`); return; } catch (e) { await sleep(2000); }
     }
     this.retrying = false;
     if (link !== this) return;
+    diag.log("link", "Bluetooth did not come back after 30 tries: demo mode, still looking every 5 s");
     this.closed();
     // in demo mode meanwhile, but still looking for it: back on Bluetooth by itself the moment it is in range again
     this.comeBack();
@@ -169,7 +172,7 @@ class BleLink extends LineLink {
     while (!this.dropped && conn.mode === "demo" && !link) {
       await sleep(5000);
       if (this.dropped || conn.mode !== "demo" || link) return;
-      try { await this.attach(); await use(this, "ble", bleLabel(this.device)); emit("autoconnected"); return; } catch (e) { /* not yet */ }
+      try { await this.attach(); await use(this, "ble", bleLabel(this.device)); diag.log("link", "Bluetooth found again: connected"); emit("autoconnected"); return; } catch (e) { /* not yet */ }
     }
   }
   // The plotter takes each write as it comes, so no write may be longer than one packet. It says how long that is, and how the

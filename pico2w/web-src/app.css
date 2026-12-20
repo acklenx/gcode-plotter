@@ -677,3 +677,5 @@ a.prow:hover, a.prow:focus-visible { outline: 2px solid currentColor; }
 .scfield { display: flex; flex-direction: column; gap: 4px; font-size: 0.9em; }
 .scfield input { min-height: 40px; }
 #dlgBtns { flex-wrap: wrap; }
+/* Logs: the two logs to copy, one line per event, scrolled sideways rather than wrapped */
+.logbox { width: 100%; box-sizing: border-box; font: 11px/1.35 var(--mono); white-space: pre; overflow: auto; resize: vertical; border: 1px solid var(--line, #ccd); border-radius: 8px; padding: 6px 8px; background: var(--bg2, #f6f7fb); color: inherit; }

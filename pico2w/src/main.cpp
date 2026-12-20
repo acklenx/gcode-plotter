@@ -481,6 +481,37 @@ static void updateLed() {
   digitalWrite(PIN_LED_EXT, on ? HIGH : LOW);
 }
 
+// The plotter's log: Bluetooth coming and going (and why), the phone changing the link, and Wi-Fi changing mode
+static void logRadio() {
+  static bool bt = false;
+  static uint16_t drops = 0, changes = 0;
+  static NetPhase phase = (NetPhase)255;
+  static const char *PH[] = {"own network (first 20 s)", "leaving own network", "joining the saved Wi-Fi", "could not join", "could not join (SOS)",
+                             "back to own network", "own network", "on the saved Wi-Fi", "off while Bluetooth is connected", "off"};
+  if (netPhase != phase) {
+    phase = netPhase;
+    if (phase == NET_STA) ctl.dlog.add("Wi-Fi: on %s at %s, signal %d dBm", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
+    else ctl.dlog.add("Wi-Fi: %s", PH[phase]);
+  }
+  blelink::LinkState s;
+  blelink::DropLog d;
+  ble.snapshot(s, d);
+  bool now = ble.connected();
+  if (d.count != drops) {
+    drops = d.count;
+    ctl.dlog.add("Bluetooth dropped (reason 0x%02x) after %s connected", d.reason, secs(d.up).c_str());
+  }
+  if (now != bt) {
+    bt = now;
+    if (now) ctl.dlog.add("Bluetooth connected");
+  }
+  if (now && s.changes != changes) {
+    changes = s.changes;
+    ctl.dlog.add("Bluetooth: the phone changed the link to every %u.%02u ms (may skip %u)", s.interval * 125 / 100, s.interval * 125 % 100, s.latency);
+  }
+  if (!now) changes = 0;
+}
+
 void loop() {
   uint32_t t = millis();
   while (Serial.available()) {
@@ -498,7 +529,12 @@ void loop() {
   std::string reply;
   while (ctl.popSerialReply(reply)) Serial.println(reply.c_str());
   // each part is timed: the longest of the last half minute, and which part it was, is shown over Bluetooth ("@LINK")
-  auto lap = [&](const char *what) { uint32_t n = millis(); ble.note(what, n - t); t = n; };
+  auto lap = [&](const char *what) {
+    uint32_t n = millis();
+    ble.note(what, n - t);
+    if (n - t >= 250) ctl.dlog.add("main loop held up %s by %s", secs(n - t).c_str(), what);      // everything else waited that long
+    t = n;
+  };
   lap("USB");
   ble.poll([](const std::string &line) { return ctl.serialLine(line.c_str()); });
   lap("Bluetooth requests");
@@ -507,6 +543,7 @@ void loop() {
   wifiBesideBluetooth();
   pollWifi();
   staUp = netPhase == NET_STA;
+  logRadio();
   lap("Wi-Fi");
   updateLed();
   if (netPhase == NET_AP_WINDOW || netPhase == NET_DARK_TO_STA || netPhase == NET_AP || netPhase == NET_STA) server.handleClient();

@@ -29,6 +29,7 @@ webtest: sim    ## browser tests, accessibility scan and Lighthouse against the 
 	node test_web/ble.test.mjs $(URL)
 	node test_web/appupdate.test.mjs $(URL)
 	node test_web/autoupdate.test.mjs
+	node test_web/logs.test.mjs $(URL)
 	node test_web/a11y.mjs $(URL)
 	tools/lighthouse.sh $(URL)/
 

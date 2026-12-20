@@ -2,7 +2,8 @@
 import {initLink, link} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
 import {$, h, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
 import {api, conn, pending} from "./api.js";
-import {S, loadSettings, jobActive} from "./app.js";
+import {S, loadSettings, jobActive, noteStatus} from "./app.js";
+import * as diag from "./diag.js";
 import {homeXY} from "./geom.js";
 import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
 import {Paper} from "./paper.js";
@@ -264,14 +265,21 @@ document.addEventListener("visibilitychange", async () => {
   try { const st = await api.status(); S.status = st; if (settingsStale(st)) await loadSettings(); } catch (e) { /* the loop will notice */ }
 });
 let fails = 0, lost = false;
+let lastState = "", lastConn = "";
 async function poll() {
+  const t0 = performance.now();
   try {
     S.status = await api.status();
+    const took = performance.now() - t0;
+    if (took > 1500) diag.log("slow", `status took ${(took / 1000).toFixed(2)} s over ${conn.mode}`);
+    if (S.status.state !== lastState) { diag.log("state", `${lastState || "-"} -> ${S.status.state}${S.status.now ? " (" + S.status.now + ")" : ""}`); lastState = S.status.state; }
+    noteStatus(S.status);
     if (!S.online) { S.online = true; loadSettings().catch(() => {}); }
     else if (settingsStale(S.status)) loadSettings().catch(() => {});
     fails = 0;
     lost = false;
   } catch (e) {
+    diag.log("slow", `status failed after ${((performance.now() - t0) / 1000).toFixed(2)} s over ${conn.mode}: ${e.message}`);
     if (++fails >= 3) {
       if (!lost && conn.mode === "http") findPlotters().then(render);      // the moment it is lost, not at the next look round: it may simply be at another address now
       S.online = false; lost = true;
@@ -322,6 +330,7 @@ themeSeg.set(theme);
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(prefs.get("theme", "dark")));
 showTab(phone() && !link.used ? "create" : prefs.get("tab", "control"));
 on("conn", render);
+on("conn", () => { const k = conn.mode + " " + (conn.label || ""); if (k !== lastConn) { diag.log("link", "now " + (conn.mode === "demo" ? "demo mode (no plotter)" : "connected by " + (conn.label || conn.mode))); lastConn = k; } });
 api.connect().then(() => {
   poll();
   if (conn.mode === "demo") api.autoBluetooth().then(ok => { if (ok) onAuto(); });

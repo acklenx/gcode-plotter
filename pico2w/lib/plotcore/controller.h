@@ -7,6 +7,7 @@
 #include "machine.h"
 #include "webstore.h"
 #include "autoupdate.h"
+#include "devlog.h"
 
 
 struct HttpRequest {
@@ -39,6 +40,7 @@ class Controller {
  public:
   Controller(Hal &hal) : hal(hal), machine(hal, cfg), web(hal), upd(hal, web) {}
   Hal &hal;
+  DevLog dlog{hal};                          // the plotter's own log (GET /api/devlog)
   Settings cfg;
   Machine machine;
   web::Store web;                            // the web app's files, in flash
@@ -54,7 +56,7 @@ class Controller {
   // API request is answered straight away in the return value.
   std::string serialLine(const char *line);
   bool popSerialReply(std::string &out);
-  void handleHttp(const HttpRequest &req, HttpResponse &res);
+  void handleHttp(const HttpRequest &req, HttpResponse &res);      // and notes refused requests and saved settings in the log
 
   // ---- status light ----
   //   problem (alarm)            SOS in fast Morse
@@ -81,7 +83,7 @@ class Controller {
  private:
   // command queue
   static const int QLEN = 32, LINE_MAX = 96;
-  struct Cmd { char line[LINE_MAX]; uint8_t src; };
+  struct Cmd { char line[LINE_MAX]; uint8_t src; uint32_t at; };      // at: millis() when it arrived
   Cmd q_[QLEN];
   volatile int qHead_ = 0, qCount_ = 0;
   bool push(const char *line, uint8_t src);
@@ -127,6 +129,12 @@ class Controller {
   std::string serialApi(const std::string &line);
   void serialLineQueued(const std::string &line);
   bool idle();
+
+  void handleHttpInner(const HttpRequest &req, HttpResponse &res);
+  // what the log last said about the job, alarms and updates (frontPoll notes changes)
+  uint8_t logJob_ = JOB_NONE;
+  std::string logAlarm_, logUpd_;
+  uint32_t logJobAt_ = 0;
 
   // a firmware update being received
   std::string fwFp_;

@@ -41,6 +41,7 @@ class AutoUpdate {
   void checkNow() { manual_ = true; }                     // "Check now": once, even if the setting is off, even while in use
   bool busy() const { return st_ != IDLE && st_ != WAIT_INSTALL; }   // downloading: manual updates wait
   std::string json(uint32_t now, bool enabled) const;    // GET /api/update
+  const std::string &result() const { return result_; }
 
  private:
   enum St : uint8_t { IDLE, WEB_INDEX, WEB_FILE, FW_INDEX, FW_FILE, WAIT_INSTALL };

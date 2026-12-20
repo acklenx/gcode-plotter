@@ -108,6 +108,7 @@ bool Controller::push(const char *line, uint8_t src) {
   Cmd &c = q_[(qHead_ + qCount_) % QLEN];
   strcpy(c.line, line);
   c.src = src;
+  c.at = hal.millis();
   qCount_ = qCount_ + 1;
   return true;
 }
@@ -176,6 +177,8 @@ void Controller::begin() {
   ownName();
   web.begin();
   upd.begin();
+  dlog.add("started: firmware %s (%s), %s, hardware revision %d, %lu KB free for files", FW_ID, PLOTTER_VERSION, got ? "settings loaded" : "factory settings",
+           cfg.hwRev, (unsigned long)(hal.fsFree() / 1024));
   ready = true;
 }
 
@@ -197,8 +200,14 @@ void Controller::backPoll() {
       snprintf(nowLine_, sizeof(nowLine_), "%s", c.line);
       nowSrc_ = c.src;
     }
+    uint32_t t0 = hal.millis();
     std::string reply = machine.abortReq ? std::string("ERR STOPPED") : machine.execute(c.line);
     bool err = reply.compare(0, 3, "ERR") == 0;
+    if (c.src != SRC_JOB || err) {      // a drawing's thousands of lines are summed up instead (frontPoll)
+      static const char *FROM[] = {"app", "USB", "drawing", "plotter"};
+      uint32_t t1 = hal.millis();
+      dlog.add("%s %s -> %.40s (waited %s, ran %s)", FROM[c.src & 3], c.line, reply.c_str(), secs(t0 - c.at).c_str(), secs(t1 - t0).c_str());
+    }
     if (c.src != SRC_JOB || err) addLog(c.src, c.line, reply);
     if (c.src == SRC_USB) pushReply(reply);
     if (c.src == SRC_JOB) {
@@ -302,8 +311,25 @@ void Controller::feedJob() {
 
 void Controller::frontPoll() {
   feedJob();
+  // the log: a drawing starting, ending, pausing; an alarm; an update's outcome
+  uint8_t j = job_;
+  if (j != logJob_) {
+    static const char *JN[] = {"none", "uploading", "running", "pausing", "paused"};
+    uint32_t t = hal.millis();
+    if (j == JOB_RUNNING && logJob_ != JOB_PAUSED && logJob_ != JOB_PAUSING) { logJobAt_ = t; dlog.add("drawing \"%s\" started: %lu lines", jobName_, (unsigned long)jobTotal_); }
+    else if (j == JOB_NONE && (logJob_ == JOB_RUNNING || logJob_ == JOB_PAUSING || logJob_ == JOB_PAUSED))
+      dlog.add("drawing ended after %s: %lu of %lu lines done, %lu errors%s%s", secs(t - logJobAt_).c_str(), (unsigned long)jobDone_, (unsigned long)jobTotal_,
+               (unsigned long)jobErrors_, lastError_[0] ? ": " : "", lastError_);
+    else if (j != JOB_UPLOADING) dlog.add("drawing %s%s%s", JN[j], pauseMsg_[0] ? ": " : "", pauseMsg_);
+    logJob_ = j;
+  }
+  if (logAlarm_ != machine.alarm) {
+    logAlarm_ = machine.alarm;
+    dlog.add(logAlarm_.empty() ? "alarm cleared" : "ALARM: %s", logAlarm_.c_str());
+  }
   uint32_t now = hal.millis();
   uint32_t quiet = seen_ ? now - seenMs_ : 0xFFFFFFFFu;      // since anything (Wi-Fi, Bluetooth, USB) last asked the plotter anything
+  if (upd.result() != logUpd_) { logUpd_ = upd.result(); dlog.add("update: %.100s", logUpd_.c_str()); }
   if (upd.tick(now, cfg.autoUpdate != 0, idle(), quiet, cfg.hwRev)) {
     restartAtMs = now + 1500;
     if (!restartAtMs) restartAtMs = 1;
@@ -595,6 +621,26 @@ static bool hostAllowed(const std::string &hostHeader) {
 }
 
 void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
+  handleHttpInner(req, res);
+  bool api = req.path.compare(0, 5, "/api/") == 0;
+  if (api && res.code >= 400) {
+    std::string why = res.body.size() > 60 ? res.body.substr(0, 60) : res.body;
+    dlog.add("refused %s %s: %d %s", req.method.c_str(), req.path.c_str(), res.code, why.c_str());
+  } else if (req.method == "POST" && (req.path == "/api/settings" || req.path == "/api/settings/reset")) {
+    std::string keys;      // the names only: never a password
+    for (size_t p = 0; p < req.body.size();) {
+      size_t e = req.body.find_first_of("&\n", p), eq = req.body.find('=', p);
+      if (e == std::string::npos) e = req.body.size();
+      if (eq != std::string::npos && eq < e) keys += (keys.empty() ? "" : " ") + req.body.substr(p, eq - p);
+      p = e + 1;
+    }
+    dlog.add("settings saved: %.90s", req.path == "/api/settings/reset" ? "reset to factory values" : keys.c_str());
+  } else if (req.method == "POST" && (req.path == "/api/stop" || req.path == "/api/pause" || req.path == "/api/resume")) {
+    dlog.add("%s", req.path.c_str() + 5);
+  }
+}
+
+void Controller::handleHttpInner(const HttpRequest &req, HttpResponse &res) {
   // a page left open asks for status and the log about once a second: that is "connected", not "talking"
   noteClient(!(req.path == "/api/status" || req.path == "/api/log"));
   auto fail = [&](int code, const char *msg) {
@@ -656,6 +702,7 @@ void Controller::handleHttp(const HttpRequest &req, HttpResponse &res) {
     if (p == "/api/log") { res.body = logJson((uint32_t)strtoul(queryArg(req.query, "since").c_str(), nullptr, 10)); return; }
     if (p == "/api/settings") { res.body = settingsJson(); return; }
     if (p == "/api/web") { res.code = web.list(res.body); return; }
+    if (p == "/api/devlog") { res.body = dlog.json((uint32_t)strtoul(queryArg(req.query, "since").c_str(), nullptr, 10)); return; }
     if (p == "/api/update") { res.body = upd.json(hal.millis(), cfg.autoUpdate != 0); return; }
     if (p == "/api/fw") {      // which firmware this is (a fingerprint of its sources), and whether it can take one over the air
       res.body = std::string("{\"id\":\"" FW_ID "\",\"version\":\"" PLOTTER_VERSION "\",\"board\":\"" BOARD_NAME "\",\"layout\":") + std::to_string(FLASH_LAYOUT) +
