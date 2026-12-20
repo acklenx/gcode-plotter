@@ -31,8 +31,7 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png",
         ".txt": "text/plain; charset=utf-8", ".gcode": "text/plain; charset=utf-8", ".woff2": "font/woff2",
         ".gz": "application/gzip"}
-SOURCE_NAME = "penplotter-source.tar.gz"
-KEEP = {"index.html", "manifest.webmanifest", "sw.js", "robots.txt", SOURCE_NAME}
+KEEP = {"index.html", "manifest.webmanifest", "sw.js", "robots.txt"}
 STAGES = [lambda r: os.path.splitext(r)[1] in (".woff2", ".png", ".svg", ".json", ".gcode", ".txt"),
           lambda r: os.path.splitext(r)[1] in (".css", ".js") and r != "sw.js",
           lambda r: True]
@@ -45,39 +44,6 @@ def esbuild(*args):
     return r.stdout
 
 
-def source_archive():
-    """The project's own source as one .tar.gz, to carry on the plotter as a backup.
-
-    Everything tracked by git except pictures, built files and the firmware images:
-    enough to rebuild the web app and the firmware. Returns None outside a git checkout.
-    """
-    import io
-    import tarfile
-    root = os.path.dirname(HERE)
-    try:
-        names = subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=root, check=True).stdout.split("\n")
-    except Exception:
-        return None
-    skip = re.compile(r"(^|/)\.env|\.env$|^(docs/shots/|docs/lighthouse/|docs/gallery/|site/|upstream/)|\.uf2$|\.pdf$|\.webp$|^pico2w/lib/plotcore/assets\.cpp$|package-lock\.json$")
-    pics = re.compile(r"\.(png|jpg)$")
-    buf = io.BytesIO()
-    with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9, mtime=0) as gz:
-        with tarfile.open(fileobj=gz, mode="w") as tar:
-            for n in sorted(x for x in names if x):
-                if skip.search(n) or (pics.search(n) and not n.startswith("pico2w/web-src/")):
-                    continue
-                path = os.path.join(root, n)
-                if not os.path.isfile(path):
-                    continue
-                info = tarfile.TarInfo("penplotter/" + n)
-                data = open(path, "rb").read()
-                info.size = len(data)
-                info.mtime = 0
-                info.mode = 0o755 if os.access(path, os.X_OK) else 0o644
-                tar.addfile(info, io.BytesIO(data))
-    return buf.getvalue()
-
-
 def main():
     dev = "--dev" in sys.argv
     files = {}
@@ -87,11 +53,6 @@ def main():
             if rel.startswith("js/") or n.startswith("."):
                 continue
             files[rel] = open(os.path.join(root, n), "rb").read()
-    src = source_archive()
-    if src:
-        files[SOURCE_NAME] = src
-    else:
-        print("web: no git checkout here, so the source backup is left out")
     mini = [] if dev else ["--minify"]
     files["app.js"] = esbuild("js/main.js", "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", *mini).encode()
     files["app.css"] = esbuild("app.css", "--bundle", "--external:*.woff2", "--log-level=warning", *mini).encode()
@@ -122,7 +83,7 @@ def main():
     # the service worker precaches everything except itself and the lettering styles
     # (those are kept the first time each one is used)
     version = hashlib.sha256(b"".join(final[k] for k in sorted(final) if k != "sw.js")).hexdigest()[:10]
-    listing = ["./"] + sorted(k for k in final if k not in ("sw.js", "index.html", "robots.txt", SOURCE_NAME) and not k.startswith("letters/"))
+    listing = ["./"] + sorted(k for k in final if k not in ("sw.js", "index.html", "robots.txt") and not k.startswith("letters/"))
     final["sw.js"] = final["sw.js"].replace(b"__VERSION__", version.encode()).replace(b"__FILES__", json.dumps(listing).encode())
 
     # the newest firmware (site/fw, from tools/publish_fw.py) is not part of the web build: keep it

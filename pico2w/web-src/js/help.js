@@ -50,7 +50,7 @@ function helpBody() {
 
 function aboutBody() {
   const st = S.status || {};
-  const src = [h("a", {href: "penplotter-source.tar.gz", download: "", text: "Download the source code"}), " (a copy is kept on the plotter itself)"];
+  const src = [h("a", {href: "https://github.com/acklenx/gcode-plotter/archive/refs/heads/main.zip", target: "_blank", rel: "noopener", text: "Download the source code"}), " (from GitHub)"];
   if (REPO_URL) src.push(" · ", ext(REPO_URL, "GitHub"), " · ", ext(GUIDE_URL, "Guide"));
   return [
     h("p", {text: "Firmware and web app for a small pen plotter built from two or three 28BYJ-48 stepper motors, a hobby servo and a Raspberry Pi Pico 2 W. The app is served by the plotter itself and also works offline as a demo."}),

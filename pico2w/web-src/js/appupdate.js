@@ -7,9 +7,6 @@ import {api, conn} from "./api.js";
 // itself can reach it when the phone has internet, i.e. when the plotter is on the home Wi-Fi)
 export const HOSTED = "https://playground.axidesigns.com/penplotter/site/";
 const source = () => (location.protocol === "https:" ? new URL("www/", location.href).href : HOSTED + "www/");
-// the plotter's backup copy of the source code: 1.1 MB and different in every release, so an update keeps the one the plotter has
-// (there is not room for two at once); flashing a firmware file brings it up to date
-const SOURCE_TAR = "/penplotter-source.tar.gz";
 
 function parse(text) {
   const out = [];
@@ -33,9 +30,6 @@ export async function checkApp() {
     if (!want.length) throw new Error("empty list");
   } catch (e) { return {state: "no-source", error: e.message}; }
   const now = new Map(have.files.map(([path, fp, size]) => [path, {path, fp, size}]));
-  const old = now.get(SOURCE_TAR);
-  want = want.filter(f => f.path !== SOURCE_TAR);
-  if (old) want.push({fp: old.fp, size: old.size, gz: "0", path: SOURCE_TAR});
   const stored = new Set(have.files.map(f => f[1]));
   const send = new Map();
   for (const f of want) if (!stored.has(f.fp)) send.set(f.fp, f.size);

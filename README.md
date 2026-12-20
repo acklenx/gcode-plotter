@@ -37,7 +37,6 @@ project's firmware.
 - [G-code](#g-code)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Hosted copy and offline use](#hosted-copy-and-offline-use)
-- [A copy of the source on the plotter](#a-copy-of-the-source-on-the-plotter)
 - [Files](#files), [building](#building), [how it is tested](#how-it-is-tested)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
@@ -56,7 +55,7 @@ The guide has the same material as step-by-step pages:
 ## What you get
 
 - **One file to flash.** `penplotter-pico2w.uf2` holds the firmware, the web app, the demo
-  drawings and a copy of the source code. After that, no cable: Settings, About, *Update the app on
+  drawings. After that, no cable: Settings, About, *Update the app on
   the plotter* sends only the files that changed, and *Update the firmware* sends the new firmware
   (about 400 KB) for the plotter to install at a restart. Both over Bluetooth or Wi-Fi.
 - **No app to install.** Join the plotter's Wi-Fi and open `http://192.168.4.1`, or put it on your
@@ -405,13 +404,6 @@ Without a plotter it runs in a demo mode where everything works but nothing move
 repository's copy is at **https://acklenx.github.io/gcode-plotter/site/**.
 
 When a new version is published, an open page reloads itself once to pick it up.
-
-## A copy of the source on the plotter
-
-The firmware carries its own source code: Settings, *Download the source code* (or
-`http://<plotter>/penplotter-source.tar.gz`) gives a `.tar.gz` of everything needed to rebuild
-the web app and the firmware. Pictures, screenshots and the built firmware images are left out to
-keep it under 1 MB. `tools/build_web.py` makes it from the files git tracks.
 
 ## Files
 
