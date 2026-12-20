@@ -20,7 +20,9 @@ const H = { "X-Requested-With": "plotter" };
 await fetch(base + "/api/stop", { method: "POST", headers: H });
 await new Promise(r => setTimeout(r, 300));
 await fetch(base + "/api/settings/reset", { method: "POST", headers: H });
-await fetch(base + "/api/gcode", { method: "POST", headers: H, body: "G90\nG92 X0 Y0" });
+await fetch(base + "/api/settings", { method: "POST", headers: H, body: "homeDirX=-1\nhomeDirY=1" });      // home top left
+const areaH = (await (await fetch(base + "/api/settings")).json()).areaH;
+await fetch(base + "/api/gcode", { method: "POST", headers: H, body: "G90\nG92 X0 Y" + areaH });
 
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
@@ -65,6 +67,7 @@ await page.addInitScript(() => {
         if (!m) { notify("ERR only @ requests over Bluetooth\n"); continue; }
         const body = (m[3] || "").replace(/\\(.)/g, (_, ch) => (ch === "n" ? "\n" : ch));
         if (B.hold) { B.held.push(line); }
+        if (line.startsWith("@GET /api/settings") && !B.lostSettings) { B.lostSettings = true; continue; }      // first one never answered
         window.__realFetch(m[2], { method: m[1], headers: { "X-Requested-With": "plotter" }, body: m[1] === "POST" ? body : undefined, cache: "no-store" })
           .then(async r => { const t = "@" + r.status + " " + (await r.text()) + "\n"; while (B.hold) await new Promise(f => setTimeout(f, 20)); notify(t); });
       }
@@ -88,11 +91,12 @@ await page.addInitScript(() => {
   B.drop = () => { connected = false; for (const f of device._l) f({}); };
   window.__realFetch = window.fetch.bind(window);
   window.__httpApiCalls = 0;
-  window.fetch = (u, o) => { if (String(u).includes("/api/")) { window.__httpApiCalls++; (window.__urls = window.__urls || []).push(String(u)); } return window.__realFetch(u, o); };
+  // no plotter over the network: the page starts in demo mode, like the installed app away from the plotter's Wi-Fi
+  window.fetch = (u, o) => { if (String(u).includes("/api/")) { window.__httpApiCalls++; (window.__urls = window.__urls || []).push(String(u)); return Promise.reject(new TypeError("Failed to fetch")); } return window.__realFetch(u, o); };
   Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async o => { B.options = o; return device; } }, configurable: true });
 });
 await page.goto(base);
-await until(page, () => document.getElementById("stateText").textContent === "Ready");
+await until(page, () => document.getElementById("stateText").textContent === "Demo · Ready");
 await page.click("#tab-settings");
 check(await page.isVisible("#bleBtn"), "Connect by Bluetooth is offered when the browser supports it");
 await page.click("#bleBtn");
@@ -107,6 +111,9 @@ const s1 = await page.evaluate(() => ({ lines: window.__ble.lines, http: window.
 check(s1.lines > 2 && s1.http === httpBefore, "after connecting, status polling goes over Bluetooth only (" + s1.lines + " lines, no HTTP)");
 check(/Bluetooth \(PenPlotter Brave Otter\)/.test(s1.about) && /182-byte packets, last answer \d+ ms/.test(await page.textContent("#linkNote")), "the app says it is connected by Bluetooth, and to which plotter: " + s1.about);
 check(await page.evaluate(() => window.__ble.maxNote > 100 && window.__ble.notes > window.__ble.lines), "replies longer than one packet are put back together");
+// the first settings reply was lost: the app must still end up with the plotter's own (home top left), not demo mode's
+await until(page, () => window.__S.settings && window.__S.settings.cfg !== undefined && window.__S.settings.homeDirY === 1, null, 20000);
+check(true, "settings are fetched again after the first answer was lost, and home is the plotter's top left");
 // jog
 await page.click("#tab-control");
 await page.click('#stepSeg [data-step="5"]');
@@ -129,6 +136,26 @@ const order = await page.evaluate(async () => {
 });
 const iCmd = order.findIndex(l => l.startsWith("@POST /api/gcode"));
 check(iCmd >= 0 && iCmd <= 2, "a command goes ahead of queued status checks: " + order.map(l => l.slice(0, 22)).join(" | "));
+// "is my last command done?": Sending while the command is on its way, then Moving, then Done
+await page.click("#tab-control");
+await until(page, () => /^Done/.test(document.getElementById("cmdState").textContent));
+check(true, "the Move card says Done when nothing is waiting");
+await page.evaluate(() => { window.__ble.hold = true; });
+await page.click('[aria-label^="Move up"]');
+await until(page, () => /Sending/.test(document.getElementById("cmdState").textContent) && document.getElementById("stateText").textContent === "Sending", null, 3000);
+check(true, "while a command is on its way, the Move card and the header say Sending");
+const seen = new Set();
+await page.exposeFunction("__seen", t => seen.add(t.split(/[.…]/)[0]));
+await page.evaluate(() => new MutationObserver(() => window.__seen(document.getElementById("cmdState").textContent)).observe(document.getElementById("cmdState"), {childList: true, subtree: true, characterData: true}));
+await page.evaluate(() => { window.__ble.hold = false; });
+await until(page, () => /^Done/.test(document.getElementById("cmdState").textContent), null, 8000);
+check(seen.has("Done"), "when the plotter has finished, it says Done (" + [...seen].join(", ") + ")");
+// Home goes to the plotter's home corner, top left; Go to max to the opposite one
+await page.click('[aria-label^="Move right"]');
+await until(page, () => window.__S.status.x > 0 && window.__S.status.state === "idle", null, 8000);
+await page.click("#goHome");
+await until(page, h => window.__S.status.x === 0 && window.__S.status.y === h && window.__S.status.state === "idle", areaH, 10000);
+check(true, "Home goes to the top-left corner (X0 Y" + areaH + ")");
 // the plotter goes out of range for a moment, then comes back by itself
 await page.evaluate(() => { window.__ble.refuse = true; window.__ble.drop(); });
 await page.waitForTimeout(2500);

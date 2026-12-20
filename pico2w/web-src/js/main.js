@@ -1,7 +1,7 @@
 // Boot, tabs, the status loop and everything in the header and job bar.
 import {initLink, link} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
-import {$, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
-import {api, conn} from "./api.js";
+import {$, h, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
+import {api, conn, pending} from "./api.js";
 import {S, loadSettings, jobActive} from "./app.js";
 import {homeXY} from "./geom.js";
 import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
@@ -110,14 +110,33 @@ function alertUser(text) {
   } catch (e) { /* no sound available */ }
 }
 
+// "Is my last command done?" A command can take a moment to reach the plotter (Bluetooth most of all), and then the
+// plotter carries it out. The line on the Move card says which of the two is happening, and when the next button is safe.
+function renderCmd() {
+  const st = S.status, el = $("cmdState");
+  let cls = "ok", text = "Done. Ready for the next command.";
+  if (!S.online || !st) { cls = "err"; text = "Not connected."; }
+  else if (st.state === "alarm") { cls = "err"; text = "Alarm: see the notice above."; }
+  else if (pending.n > 0) { cls = "busy"; text = pending.n > 1 ? `Sending ${pending.n} commands to the plotter…` : "Sending to the plotter…"; }
+  else if (st.state === "homing") { cls = "busy"; text = "Homing… wait for Done."; }
+  else if (st.state === "moving") { cls = "busy"; text = "Moving… wait for Done."; }
+  else if (st.state !== "idle") { cls = "busy"; text = (STATE_TEXT[st.state] || st.state) + "."; }
+  el.className = "cmdstate " + cls;
+  if (el.lastChild && el.lastChild.textContent === text) return;
+  el.replaceChildren(h("span", {class: "dot " + cls, "aria-hidden": "true"}), h("span", {text}));
+}
+on("pending", () => render());
+
 function render() {
+  renderCmd();
   const st = S.status, dot = $("stateDot");
   if (!S.online || !st) {
     dot.className = "dot err";
     $("stateText").textContent = conn.mode === "none" ? "Connecting" : "Not connected";
   } else {
-    dot.className = "dot " + (st.state === "idle" ? "ok" : st.state === "alarm" ? "err" : "busy");
-    $("stateText").textContent = (conn.mode === "demo" ? "Demo · " : "") + (STATE_TEXT[st.state] || st.state);
+    const sending = pending.n > 0 && st.state !== "alarm";
+    dot.className = "dot " + (sending ? "busy" : st.state === "idle" ? "ok" : st.state === "alarm" ? "err" : "busy");
+    $("stateText").textContent = (conn.mode === "demo" ? "Demo · " : "") + (sending ? "Sending" : STATE_TEXT[st.state] || st.state);
     // shown from home: 0, 0 at home, right and up positive. (G-code and drawings keep the area's own coordinates.)
     const [hx, hy] = S.settings ? homeXY(S.settings) : [0, 0], rel = v => { const t = v.toFixed(1); return t === "-0.0" ? "0.0" : t; };
     const pn = conn.mode === "http" && S.settings ? S.settings.name : "";      // which plotter this is, beside the title
@@ -227,9 +246,12 @@ async function connectBluetooth() {
 let staleAt = 0;
 function settingsStale(st) {
   const have = S.settings;
-  if (!st || st.cfg === undefined || !have || have.cfg === undefined) return false;
-  if (st.cfg === have.cfg && st.id === have.id) return false;
-  if (Date.now() - staleAt < 700) return false;      // one fetch at a time
+  if (!st || st.cfg === undefined) return false;      // older firmware: no way to tell
+  // Settings without a mark are not this plotter's: demo mode's (home bottom left, 100 steps/mm), left in place when the first
+  // fetch after connecting failed (Bluetooth timed out). Until 2026-12-19 those counted as up to date and were never replaced,
+  // so Home and Max drove to the demo's corners.
+  if (have && have.cfg !== undefined && st.cfg === have.cfg && st.id === have.id) return false;
+  if (Date.now() - staleAt < 2000) return false;      // one fetch at a time, and a slow link is not flooded
   staleAt = Date.now();
   return true;
 }

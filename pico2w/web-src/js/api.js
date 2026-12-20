@@ -7,6 +7,8 @@ import {emit, sleep} from "./util.js";
 import {DemoPlotter} from "./demo.js";
 
 export const conn = {mode: "none", label: ""};
+// Commands sent and not yet answered (reading status, log and settings is not counted): the app shows "Sending" while this is above 0.
+export const pending = {n: 0};
 let demo = null, link = null;      // link: the USB or Bluetooth connection, when that is how the plotter is reached
 
 async function httpRequest(method, path, body) {
@@ -171,6 +173,15 @@ async function use(l, mode, label) {
 }
 
 async function request(method, path, body) {
+  const counted = method === "POST";      // commands (moves, pen, stop, saving): what "Sending" is about
+  if (!counted) return requestNow(method, path, body);
+  pending.n++;
+  emit("pending");
+  try { return await requestNow(method, path, body); }
+  finally { pending.n--; emit("pending"); }
+}
+
+async function requestNow(method, path, body) {
   let res;
   if (conn.mode === "http") res = await httpRequest(method, path, body);
   else if ((conn.mode === "serial" || conn.mode === "ble") && link) res = await link.request(method, path, body);

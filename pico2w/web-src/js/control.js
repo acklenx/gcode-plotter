@@ -40,8 +40,17 @@ export function initControl() {
     else if (e.key === "PageDown") { e.preventDefault(); send("M3"); }
   });
 
+  // Home and the far corner come from the settings: never move by settings that are not this plotter's (still loading).
+  const settingsReady = () => {
+    const st = S.status, have = S.settings;
+    if (!st || st.cfg === undefined || (have && have.cfg === st.cfg)) return true;
+    toast("Still reading the plotter's settings. Try again in a moment.", "err");
+    loadSettings().catch(() => {});
+    return false;
+  };
   const hxy = () => { const [x, y] = homeXY(S.settings); return `X${x} Y${y}`; };
   const goHome = () => {
+    if (!settingsReady()) return;
     const [x, y] = homeXY(S.settings), st = S.status;
     // the position is counted, not measured: after a skipped motor the plotter can believe it is home while the pen is not
     if (st && st.state === "idle" && Math.hypot(st.x - x, st.y - y) < 0.05)
@@ -56,13 +65,13 @@ export function initControl() {
   $("setHomeBtn").onclick = async () => {
     const what = await dialog({title: "Set home", body: `This changes home to the pen's current location. Home is the ${cornerName(S.settings)} corner of the drawing area.`,
       buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "Go Home", value: "go"}, {label: "Set Home", value: "set", kind: "primary"}]});
-    if (what === "set") { if (await send("G92 " + hxy())) toast("Home set here", "ok"); }
+    if (what === "set") { if (settingsReady() && await send("G92 " + hxy())) toast("Home set here", "ok"); }
     else if (what === "go") goHome();
   };
   $("setMaxBtn").onclick = async () => {
     const what = await dialog({title: "Set max", body: "This sets the max X and Y of the drawing area to the pen's current position. Drive the pen to the corner opposite home first.",
       buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "Go to Max", value: "go"}, {label: "Set Max", value: "set", kind: "primary"}]});
-    if (what === "go") { const [x, y] = maxXY(S.settings); send(["M5", "G90", `G0 X${x} Y${y}`]); }
+    if (what === "go" && settingsReady()) { const [x, y] = maxXY(S.settings); send(["M5", "G90", `G0 X${x} Y${y}`]); }
     if (what !== "set") return;
     // ask the plotter where the pen is now: what the page last heard may be a moment old
     let st = S.status;
@@ -84,6 +93,7 @@ export function initControl() {
   $("clearAlarmBtn").onclick = () => send("M999");
   $("gotoForm").addEventListener("submit", e => {
     e.preventDefault();
+    if (!settingsReady()) return;
     const x = +$("gotoX").value, y = +$("gotoY").value, [hx, hy] = homeXY(S.settings);      // typed from home, like the position readout
     if (isFinite(x) && isFinite(y)) send(["G90", `G0 X${+(x + hx).toFixed(3)} Y${+(y + hy).toFixed(3)}`]);
   });
