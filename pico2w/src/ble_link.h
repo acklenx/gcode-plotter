@@ -66,6 +66,17 @@ public:
     BluetoothLock lock;
     if (!con_handle || !_notificationEnabled) return;     // nobody listening: drop it, as USB does with no cable
     out_ += s;
+    waiting_ = true;
+    kick();
+  }
+  // From the main loop, every pass: send what is waiting, as far as the radio takes it now. The radio's "you may send now"
+  // callback alone proved unreliable here: a phone's log (2026-12-20) had every answer longer than one packet arriving many
+  // seconds late or never, and the small ones stuck behind them. This keeps answers moving whatever the callback does.
+  void pump() {
+    if (!waiting_) return;                                 // the usual case: no lock taken
+    BluetoothLock lock;
+    if (!con_handle || !_notificationEnabled) return;
+    sendNow();
     kick();
   }
   uint16_t mtu() {
@@ -100,6 +111,7 @@ protected:
   void disconnected() override {
     BLECharacteristic::disconnected();
     out_.clear();
+    waiting_ = false;
     pending_ = false;
   }
 
@@ -113,24 +125,30 @@ private:
     TxChar *t = (TxChar *)ctx;
     t->pending_ = false;
     if (!t->con_handle) return;
-    size_t room = att_server_get_mtu(t->con_handle) - 3;
-    // as many packets as the radio will take now (its buffers, not this loop, are the limit): several go out in one
-    // connection event, as many as the phone and the radio agree on
-    int k = 0;
-    for (; k < 32 && !t->out_.empty(); k++) {
-      if (k && !att_server_can_send_packet_now(t->con_handle)) { t->fullTimes++; break; }
-      size_t n = t->out_.size() < room ? t->out_.size() : room;
-      if (att_server_notify(t->con_handle, t->_valueHandle, (uint8_t *)t->out_.data(), n) != 0) break;
-      t->out_.erase(0, n);
-    }
-    if (k) {
-      t->lastBurst = k;
-      if (k > t->maxBurst) t->maxBurst = k;
-    }
+    t->sendNow();
     t->kick();                                             // more to go (or the radio was busy): ask again
+  }
+  // as many packets as the radio will take now (its buffers, not this loop, are the limit): several go out in one connection
+  // event, as many as the phone and the radio agree on. With the Bluetooth lock held (the callback runs with it).
+  void sendNow() {
+    size_t room = att_server_get_mtu(con_handle) - 3;
+    int k = 0;
+    while (k < 32 && !out_.empty()) {
+      if (!att_server_can_send_packet_now(con_handle)) { if (k) fullTimes++; break; }
+      size_t n = out_.size() < room ? out_.size() : room;
+      if (att_server_notify(con_handle, _valueHandle, (uint8_t *)out_.data(), n) != 0) break;
+      out_.erase(0, n);
+      k++;
+    }
+    waiting_ = !out_.empty();
+    if (k) {
+      lastBurst = k;
+      if (k > maxBurst) maxBurst = k;
+    }
   }
   btstack_context_callback_registration_t reg_;
   std::string out_;
+  volatile bool waiting_ = false;                          // out_ has bytes: pump() looks at this without the lock
   bool pending_ = false;
   bool fastAsked_ = false;
   uint32_t connectedAt_ = 0;
@@ -202,6 +220,7 @@ public:
   // handle(line) -> reply line for "@..." requests; called from the main loop
   template <typename F> void poll(F handle) {
     tx_.askFast(st_);
+    tx_.pump();
     int c;
     while ((c = rx_.read()) >= 0) {
       if (c == '\n' || c == '\r') {
@@ -219,6 +238,7 @@ public:
       }
     }
     if (rx_.overflowed()) { buf_.clear(); tx_.send("@413 {\"error\":\"request too large\"}\n"); }
+    tx_.pump();                                            // answers just made go out now, not at the radio's next callback
   }
   bool connected() { return tx_.connected(); }
   // a copy of the link's state and the last drop, for the plotter's log
