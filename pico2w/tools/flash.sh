@@ -61,7 +61,7 @@ if info is None:
 got = info.get("id", "?")
 print(f"running: firmware {got} ({info.get('version','?')}), board {info.get('board','?')}, hardware revision {info.get('hw','?')}, up {info.get('up','?')} s")
 if want and got == want:
-    print("OK: that is the firmware in the file you flashed")
+    print("OK")
 else:
     print(f"MISMATCH: the file holds firmware {want or '?'}, the plotter runs {got}")
     sys.exit(2)

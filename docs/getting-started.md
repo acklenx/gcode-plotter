@@ -164,7 +164,7 @@ On Linux from a terminal, with the drive mounted:
     cp penplotter-pico2w.uf2 /run/media/$USER/RP2350/ && sync
 
 Or, from a clone of the repository, `pico2w/tools/flash.sh` does the copy, waits for the plotter to start, and
-asks it over USB which firmware it is running: it prints `OK: that is the firmware in the file you flashed`, or
+asks it over USB which firmware it is running: it prints the running firmware and then `OK`, or
 `MISMATCH` with both ids.
 
 To update later, do the same again. Your settings are kept.
