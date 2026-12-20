@@ -54,8 +54,11 @@ class LineLink {
   }
   // One line out, its "@..." answer back. Without numbers one at a time, as an answer is matched by order; background checks (low)
   // wait behind everything else, so a button press never queues behind status polls. Urgent ones go first, and with numbers at once.
+  // With numbered answers ("@#n", every firmware since 2026-12-19) a command goes out at once, even while an earlier request
+  // is still waiting for its answer: before 2026-12-20 a button press waited behind it, up to 8 s for each unanswered one
+  // (a phone's log: moves starting 5 to 30 s late). Background checks still go one at a time, behind everything else.
   ask(text, ms = 8000, prio = "normal") {
-    if (prio === "urgent" && this.ids) return this.once(text, ms);
+    if (prio !== "low" && this.ids) return this.once(text, ms);
     return new Promise((res, rej) => {
       const job = {text, ms, res, rej, low: prio === "low"};
       if (prio === "urgent") this.queue.unshift(job);

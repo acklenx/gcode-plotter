@@ -290,6 +290,19 @@ check(end.http === httpBefore, "nothing fell back to HTTP" + await page.evaluate
 await page.reload();
 await until(page, () => window.__ble && window.__ble.connects === 1 && window.__ble.lines > 2 && !/Demo/.test(document.getElementById("stateText").textContent), null, 8000);
 check(true, "when the app opens it reconnects to the plotter picked before, without a tap");
+// a command never waits behind a request whose answer has not come (2026-12-20: moves started 5 to 30 s late)
+await page.evaluate(() => { window.__ble.delay = { "/api/settings": 6000 }; window.__ble.sentAt = {}; });
+const timing = await page.evaluate(async () => {
+  const slow = window.__api.settings().catch(() => {});      // its answer takes 6 s
+  await new Promise(r => setTimeout(r, 200));
+  const t0 = performance.now(), n0 = window.__ble.lines;
+  const r = await window.__api.gcode("M5");
+  const took = performance.now() - t0;
+  await slow;
+  return { took, ok: !!r };
+});
+await page.evaluate(() => { window.__ble.delay = {}; });
+check(timing.ok && timing.took < 1500, "a command goes out and is answered while a slow request is still waiting (" + Math.round(timing.took) + " ms, not 6 s)");
 // firmware from before the settings mark, and the first settings fetch after connecting goes unanswered (2026-12-20, from a
 // phone's log): the app must not keep the demo's settings
 await page.evaluate(() => localStorage.setItem("fake.oldfw", "1"));
