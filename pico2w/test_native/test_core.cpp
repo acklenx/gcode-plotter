@@ -1113,26 +1113,26 @@ static void testWebStore() {
 
 // a release's description (release.h): its firmware line, then what it is for. Later lines replace earlier ones with the same key.
 static std::string relText(const std::string &first, const std::string &extra = "") {
-  return first + "\nboard pico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | step/dir drivers\n" + extra;
+  return first + "\nboard rpipico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | step/dir drivers\n" + extra;
 }
 
 static void testRelease() {
   Release r;
   CHECK(!parseRelease("", r) && !parseRelease("nonsense", r));
   CHECK(parseRelease(relText("0123456789abcdef 5000 abc", "manual 2, 3 | change the pins\nno 4 | belt drive\n# a comment\n"), r));
-  CHECK(r.fp == "0123456789abcdef" && r.size == 5000 && r.id == "abc" && r.board == "pico2w" && r.layout == 1 && r.api == 1 && r.appNeeds == 1);
+  CHECK(r.fp == "0123456789abcdef" && r.size == 5000 && r.id == "abc" && r.board == "rpipico2w" && r.layout == 1 && r.api == 1 && r.appNeeds == 1);
   CHECK(r.works.revs.size() == 1 && r.works.revs[0] == 1 && r.manual.revs.size() == 2 && r.manual.revs[1] == 3 && r.manual.note == "change the pins");
   std::string why;
-  CHECK(releaseFit(r, "pico2w", 1, 1, why) == FIT_AUTO && why == "the machine as built");
-  CHECK(releaseFit(r, "pico2w", 1, 3, why) == FIT_MANUAL && why == "change the pins");
-  CHECK(releaseFit(r, "pico2w", 1, 4, why) == FIT_NO && why == "belt drive");
-  CHECK(releaseFit(r, "pico2w", 1, 9, why) == FIT_NO && contains(why, "does not list hardware revision 9"));   // not named: not installed
-  CHECK(releaseFit(r, "picow", 1, 1, why) == FIT_BOARD && contains(why, "for pico2w"));
-  CHECK(releaseFit(r, "pico2w", 2, 1, why) == FIT_LAYOUT && contains(why, "USB cable"));
+  CHECK(releaseFit(r, "rpipico2w", 1, 1, why) == FIT_AUTO && why == "the machine as built");
+  CHECK(releaseFit(r, "rpipico2w", 1, 3, why) == FIT_MANUAL && why == "change the pins");
+  CHECK(releaseFit(r, "rpipico2w", 1, 4, why) == FIT_NO && why == "belt drive");
+  CHECK(releaseFit(r, "rpipico2w", 1, 9, why) == FIT_NO && contains(why, "does not list hardware revision 9"));   // not named: not installed
+  CHECK(releaseFit(r, "picow", 1, 1, why) == FIT_BOARD && contains(why, "for rpipico2w"));
+  CHECK(releaseFit(r, "rpipico2w", 2, 1, why) == FIT_LAYOUT && contains(why, "USB cable"));
   // a description with nothing but the firmware line (as the first releases had) is for nobody
-  CHECK(parseRelease("0123456789abcdef 5000 abc\n", r) && releaseFit(r, "pico2w", 1, 1, why) == FIT_BOARD);
+  CHECK(parseRelease("0123456789abcdef 5000 abc\n", r) && releaseFit(r, "rpipico2w", 1, 1, why) == FIT_BOARD);
   // "no" wins over "works" when a revision is in both
-  CHECK(parseRelease(relText("0123456789abcdef 5000 abc", "no 1 | withdrawn\n"), r) && releaseFit(r, "pico2w", 1, 1, why) == FIT_NO);
+  CHECK(parseRelease(relText("0123456789abcdef 5000 abc", "no 1 | withdrawn\n"), r) && releaseFit(r, "rpipico2w", 1, 1, why) == FIT_NO);
 }
 
 // The plotter looking for updates by itself (autoupdate.h)
@@ -1273,7 +1273,7 @@ static void testAutoUpdate() {
   CHECK(contains(upd(), "\"fit\":\"manual\""));
   notFor("works 2 | rev 2\nno 1 | the old motors are not driven by it\n", "not for this plotter: the old motors are not driven by it");
   notFor("works 2 | rev 2 only\n", "does not list hardware revision 1");
-  notFor("board picow\n", "it is for picow, not this plotter's pico2w");
+  notFor("board picow\n", "it is for picow, not this plotter's rpipico2w");
   notFor("layout 2\n", "flash it with the USB cable");
   // a release whose app needs a newer firmware than this: the app is left alone (and its firmware still comes if it is for this plotter)
   publish({{"/index.html", "<p>v6 needs api 2</p>"}, {"/app.h-6.js", "six"}, {"/big.bin", big}});
@@ -1285,7 +1285,7 @@ static void testAutoUpdate() {
   r.run();
   CHECK(r.http("POST", "/api/settings", "hwRev=2").code == 200 && r.ctl.cfg.hwRev == 2);
   r.run();
-  CHECK(contains(r.http("GET", "/api/fw").body, "\"board\":\"pico2w\",\"layout\":1,\"api\":1,\"hw\":2"));
+  CHECK(contains(r.http("GET", "/api/fw").body, "\"board\":\"rpipico2w\",\"layout\":1,\"api\":1,\"hw\":2"));
   notFor("", "does not list hardware revision 2");
   r.run();
   CHECK(r.http("POST", "/api/settings", "hwRev=1").code == 200);

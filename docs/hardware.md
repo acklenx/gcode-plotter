@@ -39,7 +39,7 @@ Settings, About shows the same three lists for the newest release, and what they
 `site/fw/index.txt` on the update site:
 
     3685a82fb3996b1b 490586 59f2f3c6fc19a195     the firmware image: fingerprint, size, id
-    board pico2w                                 built for this board only
+    board rpipico2w                              built for this board only
     layout 1                                     flash layout; a different one must be flashed with the cable
     api 1                                        the API level this firmware speaks
     appneeds 1                                   the app in this release needs at least this API level

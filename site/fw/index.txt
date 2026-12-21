@@ -1,5 +1,5 @@
-1cb99d340319832e 495891 e3ece1eed111b7eb
-board pico2w
+0536e715db21dbba 495893 894bce19babc7e64
+board rpipico2w
 layout 1
 api 1
 appneeds 1

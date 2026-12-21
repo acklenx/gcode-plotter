@@ -3,6 +3,7 @@ import {$, h, dialog, emit, toast} from "./util.js";
 import {S, timingText} from "./app.js";
 import {conn, api} from "./api.js";
 import * as diag from "./diag.js";
+import {cloudText} from "./cloud.js";
 
 // The public home of the source code. While this is empty the GitHub links stay hidden.
 export const REPO_URL = "https://github.com/acklenx/gcode-plotter";
@@ -78,8 +79,14 @@ diag.setHeader(() => {
     ...(api.linkInfo() ? ["Bluetooth: " + api.linkInfo()] : []),
     `Settings (${S.settingsFrom === undefined ? "not read" : S.settingsFrom.startsWith("demo") ? "the demo's, NOT the plotter's" : "read from the plotter"}): speed override ${(S.status || {}).override ?? "?"}%, steps/mm ${st.stepsPerMmX}/${st.stepsPerMmY}, top speed ${st.maxSpeed} mm/s, drawing ${st.drawSpeed} mm/s, start ${st.startSpeed} mm/s, accel ${st.accel} mm/s², ` +
       `area ${st.areaW}x${st.areaH} mm, hardware revision ${st.hwRev ?? "?"}, Wi-Fi with Bluetooth ${st.btWifi}, update by itself ${st.autoUpdate ?? "?"}, firmware ${st.version || "?"}`,
+    `Cloud: ${cloudText()}`,
   ];
 });
+// copied logs keep their newest lines only: a long paste is cut off at its end, where the newest lines are (2026-12-21: a 41 KB
+// copy lost everything after the first 25 KB). The Logs screen still shows all of both.
+const COPY_LINES = 60;
+const newest = (text, n) => { const ls = text.split("\n"), head = ls.indexOf(""); if (head < 0 || ls.length - head - 1 <= n) return text;
+  return [...ls.slice(0, head + 1), `(the newest ${n} lines of ${ls.length - head - 1}; Logs shows them all)`, ...ls.slice(-n)].join("\n"); };
 async function plotterLog() {
   if (conn.mode === "demo" || !conn.mode) return "Plotter log: no plotter connected (demo mode).";
   let fw = {}, d;
@@ -110,7 +117,7 @@ async function copyAndSay(text, what) {
 // Copy logs: both logs straight to the clipboard, nothing shown.
 export async function copyLogs() {
   toast("Reading the logs…");
-  await copyAndSay(await plotterLog() + "\n\n" + diag.text(), "both logs");
+  await copyAndSay(newest(diag.text(), COPY_LINES) + "\n\n" + newest(await plotterLog(), COPY_LINES), "both logs");
 }
 // Logs: shows them. It opens at once and the plotter's log fills in when it arrives (over Bluetooth it can take seconds): until
 // 2026-12-20 it waited for that first, and a second tap landed on Copy both, which appeared under the finger, so the logs were
@@ -127,7 +134,8 @@ export async function showLogs() {
     buttons: [{label: "Copy both", value: "both"}, {label: "Copy plotter log", value: "plotter"}, {label: "Copy app log", value: "app"}, {label: "Close", value: null, kind: "primary"}]});
   if (!v) return;
   if (v !== "app") await got;
-  await copyAndSay(v === "both" ? plotter + "\n\n" + app : v === "plotter" ? plotter : app, v === "both" ? "both logs" : v === "plotter" ? "the plotter log" : "the app log");
+  const p = newest(plotter, COPY_LINES), a = newest(app, COPY_LINES);
+  await copyAndSay(v === "both" ? a + "\n\n" + p : v === "plotter" ? p : a,v === "both" ? "both logs" : v === "plotter" ? "the plotter log" : "the app log");
 }
 
 const logButtons = [{label: "Logs", value: "logs"}, {label: "Copy logs", value: "copy"}];

@@ -12,7 +12,12 @@ export const CLOUD = "https://penplotter-logs.cloudflare-com-cc6.workers.dev/";
 const EVERY = 15000;
 let busy = false, lastWhy = "";
 // why the cloud was not used, logged once each time the reason changes (so a silent failure shows in the app log)
-function why(text) { if (text !== lastWhy) { lastWhy = text; diag.detail("cloud", text); } }
+function why(text) { info.send = text; if (text !== lastWhy) { lastWhy = text; diag.detail("cloud", text); } }
+// for the logs' header: what the cloud is doing now, whatever the log's detail (2026-12-21: tasks went untaken and nothing said why)
+const info = {send: "not tried yet", sentAt: 0, tasks: "not tried yet", tasksAt: 0};
+const ago = t => t ? Math.round((Date.now() - t) / 1000) + " s ago" : "never";
+export const cloudText = () => `sending logs: ${info.send} (last sent ${ago(info.sentAt)}); tests: ${info.tasks} (last asked ${ago(info.tasksAt)})`;
+function taskWhy(text) { info.tasks = text; return false; }
 // a page served from this computer is the simulator and the tests: never the cloud unless a test asks (window.__cloudTest).
 // Until 2026-12-20 only the id "sim" was skipped, and a test that renames its simulator took a real queued task.
 const local = () => /^(localhost|127\.|0\.0\.0\.0$|\[::1\]$)/.test(location.hostname) && !window.__cloudTest;
@@ -50,6 +55,7 @@ export async function cloudTick() {
       await post({plotter: id, source: "plotter", kind: "log", fw, lines});
       mark(plotKey, d.seq);
     }
+    info.sentAt = Date.now();
     why("sending to the cloud: working");
   } catch (e) { why("sending to the cloud failed: " + e.message); }
   finally { busy = false; }
@@ -94,17 +100,23 @@ async function runTask(id, t) {
 let timingTextSafe = () => "";
 export function setTimingText(fn) { timingTextSafe = () => { try { return fn(); } catch (e) { return ""; } }; }
 async function taskTick() {
-  if (taskBusy || local() || !conn.mode || conn.mode === "demo" || !navigator.onLine) return;
+  if (taskBusy || local()) return;
+  if (!conn.mode || conn.mode === "demo") return taskWhy("no plotter connected");
+  if (!navigator.onLine) return taskWhy("this phone is offline");
   const st = S.status || {}, set = S.settings || {};
-  if (+set.cloudLog === 0 || !st.id || !/^[A-Za-z0-9_-]{1,40}$/.test(st.id) || st.id === "sim" && !window.__cloudTest) return;
-  if (st.job && st.job.active) return;      // never in the middle of a drawing
+  if (+set.cloudLog === 0) return taskWhy("the plotter's Send logs setting is off");
+  if (!st.id || !/^[A-Za-z0-9_-]{1,40}$/.test(st.id)) return taskWhy("no plotter id in its status (" + JSON.stringify(st.id) + ")");
+  if (st.id === "sim" && !window.__cloudTest) return;
+  if (st.job && st.job.active) return taskWhy("waiting: a drawing is running");      // never in the middle of a drawing
   taskBusy = true;
   try {
     const r = await fetch(CLOUD + "tasks?plotter=" + encodeURIComponent(st.id), {cache: "no-store"});
-    if (!r.ok) return;
+    info.tasksAt = Date.now();
+    if (!r.ok) return taskWhy("the cloud answered " + r.status);
     const {tasks} = await r.json();
+    taskWhy(`working, as plotter ${st.id}${tasks && tasks.length ? `, running ${tasks.length}` : ""}`);
     for (const t of tasks || []) await runTask(st.id, t);
-  } catch (e) { why("asking the cloud for tests failed: " + e.message); }
+  } catch (e) { taskWhy("asking failed: " + e.message); why("asking the cloud for tests failed: " + e.message); }
   finally { taskBusy = false; }
 }
 

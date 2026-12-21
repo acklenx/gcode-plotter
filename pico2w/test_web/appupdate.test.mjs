@@ -53,7 +53,7 @@ const fwImage = gzipSync(randomBytes(40000), { level: 9 });      // a pretend fi
 const fwFp = fp(fwImage);
 await page.route("https://playground.axidesigns.com/penplotter/site/fw/**", route => {
   const url = route.request().url(), H3 = { "Access-Control-Allow-Origin": "*" };
-  if (url.endsWith("/index.txt")) return route.fulfill({ body: `${fwFp} ${fwImage.length} newer0000000000\nboard pico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | RP2040 boards\n` + fwExtra, contentType: "text/plain", headers: H3 });
+  if (url.endsWith("/index.txt")) return route.fulfill({ body: `${fwFp} ${fwImage.length} newer0000000000\nboard rpipico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | RP2040 boards\n` + fwExtra, contentType: "text/plain", headers: H3 });
   return route.fulfill({ body: fwImage, contentType: "application/octet-stream", headers: H3 });
 });
 await page.route("https://playground.axidesigns.com/penplotter/site/www/**", route => {

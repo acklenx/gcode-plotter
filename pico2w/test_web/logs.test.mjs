@@ -42,14 +42,15 @@ check(await page.evaluate(() => [...document.querySelectorAll("#dlgBtns button")
   "Logs: copying is never the default button (Close is), so a stray tap does not copy");
 await until(page, () => !/Reading the plotter log/.test(document.querySelector("#dlg textarea.logbox").value), null, 5000);
 const [plotter, app] = await page.$$eval("#dlg textarea.logbox", ts => ts.map(t => t.value));
-check(/^Plotter log, read /.test(plotter) && /Firmware \S+ .*board pico2w, hardware revision 1, up \d+/.test(plotter), "the plotter log starts with which firmware and board, and how long it has been up");
+check(/^Plotter log, read /.test(plotter) && /Firmware \S+ .*board rpipico2w, hardware revision 1, up \d+/.test(plotter), "the plotter log starts with which firmware and board, and how long it has been up");
 check(/started: firmware /.test(plotter), "the plotter log has the start-up");
 check(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} +\+ *[\d.]+ s  app G0 X0 Y25 -> ok \(waited [\d.]+ s, ran [\d.]+ s\)/i.test(plotter), "the plotter log has the move, on the phone's clock, with how long it waited and ran there: " + plotter.split("\n").filter(l => /G0/.test(l)).join(" | "));
 check(/^Pen plotter log, copied /.test(app) && /Settings \(read from the plotter\): speed override \d+%, steps\/mm [\d.]+\/[\d.]+, top speed [\d.]+ mm\/s/.test(app) && /Connection: /.test(app), "the app log starts with the connection and the speed settings");
 check(/link +now connected by/.test(app) && /state +- -> idle/.test(app), "the app log has the connection and the plotter's states:\n" + app);
 await page.click('#dlgBtns button:has-text("Copy both")');
 const clip = await page.evaluate(() => navigator.clipboard.readText());
-check(clip.startsWith("Plotter log, read") && clip.includes("Pen plotter log, copied") && clip.includes("app G0 X0 Y25"), "Copy both puts both logs on the clipboard (" + clip.length + " characters)");
+check(clip.startsWith("Pen plotter log, copied") && clip.includes("Plotter log, read") && clip.includes("app G0 X0 Y25"), "Copy both puts both logs on the clipboard, the app's first (" + clip.length + " characters)");
+check(/\nCloud: sending logs: .*; tests: .*\(last asked /.test(clip), "the copied header says what the cloud is doing: " + (clip.match(/\nCloud: .*/) || [""])[0]);
 await until(page, () => /Copied both logs/.test(document.getElementById("toasts").textContent), null, 3000);
 check(true, "and says so");
 
@@ -68,7 +69,7 @@ await page.click("#tab-settings");
 await page.click("#copyLogsBtn");
 await until(page, () => /Copied both logs/.test(document.getElementById("toasts").textContent), null, 5000);
 const clip2 = await page.evaluate(() => navigator.clipboard.readText());
-check(clip2.startsWith("Plotter log, read") && clip2.includes("Pen plotter log, copied") && !(await page.isVisible("#dlg[open]")), "Copy logs copies both logs without opening anything");
+check(clip2.startsWith("Pen plotter log, copied") && clip2.includes("Plotter log, read") &&!(await page.isVisible("#dlg[open]")), "Copy logs copies both logs without opening anything");
 await page.evaluate(() => { document.getElementById("toasts").replaceChildren(); document.getElementById("aboutBtn").click(); });
 await page.click('#dlgBtns button:has-text("Copy logs")');
 await until(page, () => /Copied both logs/.test(document.getElementById("toasts").textContent), null, 5000);
@@ -80,6 +81,13 @@ const saved = await page.evaluate(async () => {
   return (localStorage.getItem("pp.diag") || "").includes("steady 15");
 });
 check(saved, "the app log is saved while lines keep coming, not only once they stop");
+// a copy keeps the newest lines only, so a long paste is not cut off before them
+await page.evaluate(() => { navigator.clipboard.writeText(""); document.getElementById("toasts").replaceChildren(); for (let i = 0; i < 150; i++) window.__diag.log("test", "filler " + i); });
+await page.click("#tab-settings");
+await page.click("#copyLogsBtn");
+await until(page, () => /Copied both logs/.test(document.getElementById("toasts").textContent), null, 5000);
+const clip3 = await page.evaluate(() => navigator.clipboard.readText());
+check(clip3.includes("filler 149") && !clip3.includes("filler 80 ") && !/filler 80\n/.test(clip3) && /\(the newest 60 lines of \d+; Logs shows them all\)/.test(clip3), "a copy keeps the newest 60 lines of each log (" + clip3.length + " characters)");
 check(/app +opened: build \w+, detailed log/.test(await page.evaluate(() => localStorage.getItem("pp.diag") || "")),"the app log says when the app was opened, and which log it keeps");
 
 // the short log: switched off on the plotter, both logs leave out the moves but keep what matters

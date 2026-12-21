@@ -40,7 +40,7 @@ export function parseRelease(text) {
 }
 // {fit: works | manual | no | board | layout, why} for a plotter that reports {board, layout, hw} (GET /api/fw)
 export function releaseFit(rel, have) {
-  const board = have.board || "pico2w", layout = have.layout ?? 1, hw = have.hw ?? 1;
+  const board = have.board || "rpipico2w", layout = have.layout ?? 1, hw = have.hw ?? 1;
   if (rel.board !== board) return {fit: "board", why: `it is for ${rel.board || "an unnamed board"}, not this plotter's ${board}`};
   if (rel.layout !== layout) return {fit: "layout", why: "it changes how the plotter's flash is laid out: flash it with the USB cable"};
   if (rel.no.revs.includes(hw)) return {fit: "no", why: rel.no.note};

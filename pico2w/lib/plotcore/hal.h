@@ -14,7 +14,9 @@
 // file system and settings sit; changed only with a release that has to be flashed by cable. API_LEVEL: raise it when the
 // app needs something new from the firmware (a release's app says which level it needs).
 #ifndef BOARD_NAME
-#define BOARD_NAME "pico2w"
+#define BOARD_NAME "rpipico2w"      // what PlatformIO's Pico build defines it as anyway (-DBOARD_NAME="$BOARD"), so a real plotter
+                                    // says rpipico2w. Until 2026-12-21 this said pico2w, releases were stamped pico2w, and every plotter
+                                    // refused them as "not for this plotter": firmware never updated itself on real hardware.
 #endif
 #define FLASH_LAYOUT 1
 #define API_LEVEL 1

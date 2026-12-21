@@ -1,7 +1,7 @@
 // What a published release says about itself, and whether it is for this plotter (fw/index.txt on the update site).
 //
 //   <fingerprint> <size> <firmware id>          the firmware image (fw/firmware.gz); always the first line
-//   board pico2w                                the firmware is built for this board only
+//   board rpipico2w                           the firmware is built for this board only
 //   layout 1                                    flash layout (where the firmware, the app's files and the settings sit):
 //                                               a different one can only be flashed with the USB cable
 //   api 1                                       the API level the release's firmware speaks

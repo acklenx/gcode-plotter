@@ -36,7 +36,7 @@ function release(dir, text) {
   writeFileSync(join(dir, "www/f", fp(blob)), blob);
   writeFileSync(join(dir, "www/index.txt"), index.replace(line, `${fp(blob)} ${blob.length} 1 /robots.txt`));
   mkdirSync(join(dir, "fw"), { recursive: true });
-  writeFileSync(join(dir, "fw/index.txt"), "0123456789abcdef 5000 dev\nboard pico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | RP2040 boards\n");      // the simulator's firmware id: up to date
+  writeFileSync(join(dir, "fw/index.txt"), "0123456789abcdef 5000 dev\nboard rpipico2w\nlayout 1\napi 1\nappneeds 1\nworks 1 | the machine as built\nmanual - | other screws: set steps per mm\nno - | RP2040 boards\n");      // the simulator's firmware id: up to date
   return { index: readFileSync(join(dir, "www/index.txt"), "utf8"), blob };
 }
 
