@@ -56,7 +56,7 @@ function place(img, src) {
   const s = Math.min(a.w / iw, a.h / ih), w = iw * s, hh = ih * s;
   ref = {img, src, x: (a.w - w) / 2, y: (a.h - hh) / 2, w, h: hh, alpha: ref ? ref.alpha : 0.4, show: true};
   apply(); save();
-  toast("Picture placed under the paper. Trace it with Sketch; the slider above the paper fades it in and out. It is never plotted.", "ok");
+  toast("Picture placed under the paper. Trace it with Sketch; the slider above the paper sets how faint it is. It is never plotted.", "ok");
 }
 async function fromSrc(src) {
   try { place(await loadImg(src), src); } catch (e) { toast(e.message, "err"); }
