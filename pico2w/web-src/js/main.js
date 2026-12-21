@@ -335,8 +335,9 @@ async function poll() {
     }
   }
   render();
-  const busy = S.online && S.status && S.status.state !== "idle";
-  setTimeout(poll, document.hidden ? 2500 : busy ? 300 : 900);
+  // every 0.3 s while the app is in front, moving or not: a move started elsewhere (the cloud, USB, another phone) shows within
+  // a third of a second. Until 2026-12-21 an idle plotter was asked every 0.9 s, so such a move showed up to a second late.
+  setTimeout(poll, document.hidden ? 2500 : 300);
 }
 
 // ---------- boot ----------

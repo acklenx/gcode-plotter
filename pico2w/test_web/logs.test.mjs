@@ -106,6 +106,17 @@ check(await page.evaluate(() => /short from here on/.test(window.__diag.text()))
 await page.evaluate(() => window.__api.saveSettings({ logDetail: 1 }));
 await until(page, () => window.__diag.isDetailed(), null, 5000);
 check(true, "and back to detailed when the plotter's setting is on again");
+// a move started elsewhere (the cloud, USB, another phone) shows in the readout within a third of a second or so, not a second
+await page.click("#tab-control");
+await until(page, () => window.__S.status && window.__S.status.state === "idle", null, 10000);
+await page.waitForTimeout(1000);      // settled: the app is polling an idle plotter
+const x0 = await page.textContent("#posX");
+const tSent = Date.now();
+await fetch(base + "/api/gcode", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: "G91\nG0 X3\nG90" });
+await until(page, x => document.getElementById("posX").textContent !== x, x0, 3000);
+const seenMs = Date.now() - tSent;
+check(seenMs < 700, "a move started outside the app shows in the readout in " + seenMs + " ms (under 0.7 s)");
+await fetch(base + "/api/gcode", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: "G91\nG0 X-3\nG90" });
 check(errors.length === 0, "no page errors: " + errors.join("; "));
 await browser.close();
 console.log(fails ? `${fails} of ${count} checks FAILED` : `all ${count} log checks passed`);
