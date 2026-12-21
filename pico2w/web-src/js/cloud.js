@@ -13,6 +13,9 @@ const EVERY = 15000;
 let busy = false, lastWhy = "";
 // why the cloud was not used, logged once each time the reason changes (so a silent failure shows in the app log)
 function why(text) { if (text !== lastWhy) { lastWhy = text; diag.log("cloud", text); } }
+// a page served from this computer is the simulator and the tests: never the cloud unless a test asks (window.__cloudTest).
+// Until 2026-12-20 only the id "sim" was skipped, and a test that renames its simulator took a real queued task.
+const local = () => /^(localhost|127\.|0\.0\.0\.0$|\[::1\]$)/.test(location.hostname) && !window.__cloudTest;
 const seen = key => { try { return JSON.parse(localStorage.getItem("pp.cloud") || "{}")[key]; } catch (e) { return undefined; } };
 const mark = (key, v) => { try { const m = JSON.parse(localStorage.getItem("pp.cloud") || "{}"); m[key] = v; localStorage.setItem("pp.cloud", JSON.stringify(m)); } catch (e) { /* off */ } };
 
@@ -22,7 +25,7 @@ async function post(report) {
 }
 
 export async function cloudTick() {
-  if (busy) return;
+  if (busy || local()) return;
   if (!conn.mode || conn.mode === "demo") return why("not sending: no plotter connected");
   if (!navigator.onLine) return why("not sending: this phone is offline");
   const st = S.status || {}, set = S.settings || {};
@@ -91,7 +94,7 @@ async function runTask(id, t) {
 let timingTextSafe = () => "";
 export function setTimingText(fn) { timingTextSafe = () => { try { return fn(); } catch (e) { return ""; } }; }
 async function taskTick() {
-  if (taskBusy || !conn.mode || conn.mode === "demo" || !navigator.onLine) return;
+  if (taskBusy || local() || !conn.mode || conn.mode === "demo" || !navigator.onLine) return;
   const st = S.status || {}, set = S.settings || {};
   if (+set.cloudLog === 0 || !st.id || !/^[A-Za-z0-9_-]{1,40}$/.test(st.id) || st.id === "sim" && !window.__cloudTest) return;
   if (st.job && st.job.active) return;      // never in the middle of a drawing

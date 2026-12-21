@@ -42,6 +42,18 @@ await page.waitForTimeout(16000);
 const again = reports.filter(r => r.kind === "log" && r.source === "plotter");
 check(again.length >= n && again.slice(n).every(r => !r.lines.some(l => /started: firmware/.test(l))), "later uploads send only new lines");
 check(errors.length === 0, "no page errors: " + errors.join("; "));
+// a page from this computer (the simulator, every other test) never reaches the real cloud, whatever its plotter is called
+// (2026-12-20: a test that renamed its simulator took a real queued task)
+const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+let hits = 0;
+await ctx2.route("https://playground.axidesigns.com/**", r => r.abort());
+await ctx2.route("https://penplotter-logs.cloudflare-com-cc6.workers.dev/**", r => { hits++; return r.fulfill({ body: '{"tasks":[]}', contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" } }); });
+const p2 = await ctx2.newPage();
+await p2.goto(base);
+await p2.waitForFunction(() => window.__S && window.__S.status && window.__S.settings);
+await p2.evaluate(() => setInterval(() => { window.__S.status.id = "another"; window.__S.settings.id = "another"; }, 50));      // the status poll puts "sim" back
+await p2.waitForTimeout(7000);      // two task checks and part of an upload round would have gone out
+check(hits === 0, "a page served from this computer never calls the cloud, even with its plotter renamed (" + hits + " calls)");
 await browser.close();
 console.log(fails ? `${fails} of ${count} checks FAILED` : `all ${count} cloud checks passed`);
 process.exit(fails ? 1 : 0);
