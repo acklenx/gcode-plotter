@@ -220,7 +220,17 @@ class BleLink extends LineLink {
     const quick = this.rx.properties && this.rx.properties.writeWithoutResponse && this.rx.writeValueWithoutResponse;
     for (let i = 0; i < bytes.length; i += this.room) {
       const part = bytes.slice(i, i + this.room);
-      await (quick ? this.rx.writeValueWithoutResponse(part) : this.rx.writeValueWithResponse(part));
+      // "GATT operation already in progress": the phone has an operation of its own under way. Wait a moment and try again; if it
+      // never clears (2026-12-21: after the app came back from the background every status failed this way for minutes), start the
+      // connection afresh, which the reconnect after a drop then does by itself.
+      for (let t = 0; ; t++) {
+        try { await (quick ? this.rx.writeValueWithoutResponse(part) : this.rx.writeValueWithResponse(part)); break; }
+        catch (e) {
+          if (!/in progress/i.test(e.message || "")) throw e;
+          if (t >= 10) { diag.log("link", "Bluetooth stuck (an operation in progress for over a second): reconnecting"); try { this.device.gatt.disconnect(); } catch (x) { /* gone */ } throw e; }
+          await sleep(100);
+        }
+      }
     }
   }
   disconnect() { this.dropped = true; clearInterval(this.tick); if (this.device.gatt.connected) this.device.gatt.disconnect(); }

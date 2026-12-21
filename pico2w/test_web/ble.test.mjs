@@ -79,7 +79,10 @@ await page.addInitScript(() => {
   };
   const rx = {
     properties: { write: true, writeWithoutResponse: true },
-    async writeValueWithoutResponse(data) { B.quick = (B.quick || 0) + 1; return this.writeValueWithResponse(data, true); },
+    async writeValueWithoutResponse(data) {
+      if (B.busyWrites > 0) { B.busyWrites--; throw new DOMException("GATT operation already in progress.", "NetworkError"); }      // as Chrome when an operation is under way
+      B.quick = (B.quick || 0) + 1; return this.writeValueWithResponse(data, true);
+    },
     async writeValueWithResponse(data, quick) {
       if (!quick) B.slow = (B.slow || 0) + 1;
       if (!connected) throw new Error("GATT Server is disconnected.");
@@ -312,7 +315,10 @@ const timing = await page.evaluate(async () => {
   return { took, ok: !!r };
 });
 await page.evaluate(() => { window.__ble.delay = {}; });
-check(timing.ok && timing.took < 1500, "a command goes out and is answered while a slow request is still waiting (" + Math.round(timing.took) + " ms, not 6 s)");
+// the phone says "GATT operation already in progress" a few times: the app waits and tries again instead of failing
+const busyOk = await page.evaluate(async () => { window.__ble.busyWrites = 3; try { return !!(await window.__api.gcode("M5")); } catch (e) { return e.message; } });
+check(busyOk === true && await page.evaluate(() => window.__ble.busyWrites === 0),"a write the phone refuses as busy (operation in progress) is tried again: " + busyOk);
+check(timing.ok && timing.took < 1500,"a command goes out and is answered while a slow request is still waiting (" + Math.round(timing.took) + " ms, not 6 s)");
 // firmware from before the settings mark, and the first settings fetch after connecting goes unanswered (2026-12-20, from a
 // phone's log): the app must not keep the demo's settings
 await page.evaluate(() => localStorage.setItem("fake.oldfw", "1"));
