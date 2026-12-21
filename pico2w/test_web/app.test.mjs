@@ -127,7 +127,9 @@ const geo = await page.evaluate(() => { const p = window.__paper; return p ? { k
 check(!!geo, "paper geometry exposed for tests");
 if (geo) {
   await page.mouse.click(box.x + geo.ox + 40 * geo.k, box.y + geo.oy - 20 * geo.k);
-  s = await idle();
+  // until it gets there (the tap's move is sent a moment later, so "idle" straight away was still the plotter before it:
+  // the check failed now and then with the pen at 0, 0); a move of 45 mm at 8 mm/s takes about 6 s
+  for (const t0 = Date.now(); Date.now() - t0 < 13000;) { s = await status(); if (s.state === "idle" && near(s.x, 40, 0.2) && near(s.y, 20, 0.2)) break; await new Promise(r => setTimeout(r, 40)); }
   check(near(s.x, 40, 0.2) && near(s.y, 20, 0.2), `tap the paper moves there -> (${s.x}, ${s.y})`);
 }
 await page.locator("label.switch", { has: page.locator("#tapMove") }).click();
