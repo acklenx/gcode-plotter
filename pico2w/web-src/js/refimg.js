@@ -15,7 +15,31 @@ function save() {
 function apply() {
   S.paper.set({ref, refAdjust: !!ref && $("refAdjust").checked});
   $("refCtl").hidden = !ref;
+  $("refBtn").setAttribute("aria-pressed", ref ? "true" : "false");
   if (ref) { $("refAlpha").value = String(ref.alpha); $("refHide").textContent = ref.show ? "Hide" : "Show"; }
+}
+// one place to bring in a picture: a file on this device, or a link (pasting a picture or a link into the box works too)
+function chooser() {
+  const input = h("input", {type: "url", id: "refUrlIn", placeholder: "https://…/picture.png", "aria-label": "Link to a picture", class: "wide", inputmode: "url"});
+  const close = () => $("dlg").close();
+  const go = () => {
+    const url = (input.value || "").trim();
+    if (!url) { input.focus(); return; }
+    if (!/^https:\/\//i.test(url)) { toast("Use a link that starts with https://", "err"); return; }
+    close(); fromSrc(url);
+  };
+  input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  input.onpaste = e => {
+    const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+    if (item) { e.preventDefault(); close(); fromBlob(item.getAsFile()); }
+  };
+  dialog({title: "Trace over a picture", body: [
+    h("p", {class: "note", text: "Shown faded under the paper so you can draw over it with Sketch. It is never plotted. PNG, JPG, GIF, WebP, AVIF or SVG."}),
+    h("button", {type: "button", class: "btn wide", id: "refPickFile", onclick: () => { close(); $("refFileIn").click(); }},
+      h("span", {text: "Choose a picture on this device"})),
+    h("p", {text: "Or paste a link to a picture:"}), input,
+    h("button", {type: "button", class: "btn primary wide", id: "refGo", onclick: go}, h("span", {text: "Show it"}))],
+    buttons: [{label: "Cancel", value: null, kind: "ghost"}]});
 }
 function loadImg(src) {
   return new Promise((ok, fail) => {
@@ -32,7 +56,7 @@ function place(img, src) {
   const s = Math.min(a.w / iw, a.h / ih), w = iw * s, hh = ih * s;
   ref = {img, src, x: (a.w - w) / 2, y: (a.h - hh) / 2, w, h: hh, alpha: ref ? ref.alpha : 0.4, show: true};
   apply(); save();
-  toast("Picture placed under the paper: trace it with the pen. It is never plotted.", "ok");
+  toast("Picture placed under the paper. Trace it with Sketch; the slider above the paper fades it. It is never plotted.", "ok");
 }
 async function fromSrc(src) {
   try { place(await loadImg(src), src); } catch (e) { toast(e.message, "err"); }
@@ -56,13 +80,8 @@ async function fromBlob(blob) {
 export function initRefImage() {
   $("refFile").onclick = () => $("refFileIn").click();
   $("refFileIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) fromBlob(f); };
-  $("refUrl").onclick = async () => {
-    const input = h("input", {type: "url", id: "refUrlIn", placeholder: "https://…/picture.png", "aria-label": "Link to a picture", class: "wide"});
-    const v = await dialog({title: "Trace over a picture from the web", body: [h("p", {text: "Paste the link to a picture (PNG, JPG, GIF, WebP, AVIF or SVG)."}), input],
-                            buttons: [{label: "Cancel", value: null}, {label: "Show it", value: "ok", kind: "primary"}]});
-    const url = (input.value || "").trim();
-    if (v === "ok" && url) { if (!/^https:\/\//i.test(url)) toast("Use a link that starts with https://", "err"); else fromSrc(url); }
-  };
+  $("refUrl").onclick = chooser;
+  $("refBtn").onclick = chooser;
   // a picture pasted while the sketch tool is open
   document.addEventListener("paste", e => {
     if ($("sketchWrap").hidden || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) return;

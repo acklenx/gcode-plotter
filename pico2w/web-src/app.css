@@ -132,6 +132,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .app{display:flex;flex-direction:column;padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom))}
 .stage{padding:10px 12px 0;position:sticky;top:var(--toph);z-index:5;background:linear-gradient(var(--bg) 85%,transparent)}
 .stagebar{display:flex;align-items:center;gap:4px;min-height:44px}
+.refbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 6px;font-size:13px}
+.refbar[hidden]{display:none}
+.refbar-t{font-weight:700;color:var(--mut)}
+.refbar-a{display:flex;align-items:center;gap:6px;flex:1 1 140px;min-width:120px}
+.refbar-a input{flex:1;min-width:60px}
+.refbar .switch{margin:0}
 .stagetitle{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .stageinfo{color:var(--mut);font-size:12.5px;margin-right:auto;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .paperwrap{position:relative;height:34vh;min-height:210px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);

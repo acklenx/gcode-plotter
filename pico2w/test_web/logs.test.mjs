@@ -43,7 +43,8 @@ check(await page.evaluate(() => [...document.querySelectorAll("#dlgBtns button")
 await until(page, () => !/Reading the plotter log/.test(document.querySelector("#dlg textarea.logbox").value), null, 5000);
 const [plotter, app] = await page.$$eval("#dlg textarea.logbox", ts => ts.map(t => t.value));
 check(/^Plotter log, read /.test(plotter) && /Firmware \S+ .*board rpipico2w, hardware revision 1, up \d+/.test(plotter), "the plotter log starts with which firmware and board, and how long it has been up");
-check(/started: firmware /.test(plotter), "the plotter log has the start-up");
+const logWrapped = (await (await fetch(base + "/api/devlog")).json()).seq > 200;      // after other suites the start-up line has scrolled out of its 200
+check(logWrapped || /started: firmware /.test(plotter), "the plotter log has the start-up (unless it has scrolled out)");
 check(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} +\+ *[\d.]+ s  app G0 X0 Y25 -> ok \(waited [\d.]+ s, ran [\d.]+ s\)/i.test(plotter), "the plotter log has the move, on the phone's clock, with how long it waited and ran there: " + plotter.split("\n").filter(l => /G0/.test(l)).join(" | "));
 check(/^Pen plotter log, copied /.test(app) && /Settings \(read from the plotter\): speed override \d+%, steps\/mm [\d.]+\/[\d.]+, top speed [\d.]+ mm\/s/.test(app) && /Connection: /.test(app), "the app log starts with the connection and the speed settings");
 check(/link +now connected by/.test(app) && /state +- -> idle/.test(app), "the app log has the connection and the plotter's states:\n" + app);
@@ -156,8 +157,31 @@ await page.evaluate(() => { localStorage.removeItem("plotter.snap"); localStorag
 // remembered, removed
 await page.click("#tab-create");
 await page.click('#toolGrid [data-id="sketch"]');
-await page.setInputFiles("#refFileIn", new URL("./colors.svg", import.meta.url).pathname);
+// the picture button above the paper offers both: a file on this device, or a link
+await page.click("#refBtn");
+await page.waitForSelector("#dlg[open] #refPickFile");
+check(await page.locator("#dlg[open] #refUrlIn").count() === 1 && await page.locator("#dlg[open] #refGo").count() === 1, "the picture button offers a file on this device and a link box");
+await page.fill("#refUrlIn", "http://example.com/a.png");
+await page.click("#refGo");
+check(await page.locator("#dlg[open]").count() === 1, "a link that is not https:// is refused and the box stays open");
+const chooserP = page.waitForEvent("filechooser");
+await page.click("#refPickFile");
+await (await chooserP).setFiles(new URL("./colors.svg", import.meta.url).pathname);
 await until(page, () => !!window.__ref && !!window.__ref() && window.__paper.ref && window.__paper.ref.img, null, 5000);
+check(await page.locator("#refCtl").isVisible() && await page.locator("#refAlpha").isVisible(), "once loaded, the picture's bar with the see-through slider shows above the paper");
+// it is really drawn: pixels inside the picture change when it is hidden
+const shot = () => page.evaluate(() => { const p = window.__paper, r = p.ref, cv = document.getElementById("paper"), c = cv.getContext("2d"), d = p.dpr, out = [];
+  for (const [fx, fy] of [[.25, .25], [.5, .5], [.75, .75], [.25, .75], [.75, .25]]) { const x = (p.ox + (r.x + r.w * fx) * p.k) * d, y = (p.oy - (r.y + r.h * fy) * p.k) * d; out.push([...c.getImageData(Math.round(x), Math.round(y), 1, 1).data].join()); }
+  return out.join("|"); });
+await page.evaluate(() => { window.__paper.ref.alpha = 1; window.__paper.invalidate(); });
+await page.waitForTimeout(80);
+const withPic = await shot();
+await page.click("#refHide");
+await page.waitForTimeout(80);
+const noPic = await shot();
+check(withPic !== noPic, "the picture is drawn on the paper (pixels change when it is hidden)");
+await page.click("#refHide");
+await page.evaluate(() => { window.__paper.ref.alpha = 0.4; window.__paper.invalidate(); });
 const r1 = await page.evaluate(() => ({ r: window.__ref(), a: window.__paper.area }));
 check(r1.r.show && r1.r.alpha === 0.4 && r1.r.w <= r1.a.w + 0.01 && r1.r.h <= r1.a.h + 0.01 && (Math.abs(r1.r.w - r1.a.w) < 0.01 || Math.abs(r1.r.h - r1.a.h) < 0.01),
   "a picture to trace over is shown faded under the paper, fitted to the drawing area: " + JSON.stringify(r1.r));
@@ -175,8 +199,10 @@ check(await page.evaluate(() => window.__ref().alpha === 0.7), "the strength sli
 await page.reload();
 await until(page, () => window.__ref && window.__ref() && Math.abs(window.__ref().alpha - 0.7) < 1e-6, null, 8000);
 check(Math.abs((await page.evaluate(() => window.__ref().x)) - r2.x) < 0.01, "the picture and where it was put are remembered after a reload");
-await page.click("#tab-create");
-await page.click('#toolGrid [data-id="sketch"]');
+// the bar is there on any screen, not only in Sketch
+await page.click("#tab-control");
+await page.fill("#refAlpha", "0.3"); await page.dispatchEvent("#refAlpha", "input");
+check(await page.locator("#refCtl").isVisible() && await page.evaluate(() => Math.abs(window.__ref().alpha - 0.3) < 1e-6), "the see-through slider works from another screen too");
 await page.click("#refRemove");
 check(await page.evaluate(() => window.__ref() === null && !window.__paper.ref), "Remove takes the picture away");
 // a move started elsewhere (the cloud, USB, another phone) shows in the readout within a third of a second or so, not a second

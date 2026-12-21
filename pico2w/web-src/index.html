@@ -84,7 +84,8 @@
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7v-6Z"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.33h16M4 14.67h16M9.33 4v16M14.67 4v16"/></symbol>
-    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m3 18 5.5-5.5 4 4 3-3L21 19"/></symbol>
+    <symbol id="i-chev"viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   </defs>
 </svg>
 
@@ -136,8 +137,15 @@
       <button class="iconbtn" id="redoBtn" type="button" disabled aria-label="Redo the change that was undone" title="Redo (Ctrl+Shift+Z)"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg></button>
       <button class="btn primary small gobtn" id="goBtn" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="goLabel">Draw</span></button>
       <button class="iconbtn" id="gridBtn" type="button" aria-pressed="false" aria-label="Grid: snap to grid and grid size" title="Grid: snap to grid and grid size"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
+      <button class="iconbtn" id="refBtn" type="button" aria-pressed="false" aria-label="Trace over a picture: from this device or a link" title="Trace over a picture: from this device or a link"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></button>
       <button class="iconbtn" id="travelBtn" type="button" aria-pressed="false" aria-label="Show pen-up travel" title="Show pen-up travel"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
       <button class="iconbtn" id="fitBtn" type="button" aria-label="Fit paper to view" title="Fit paper to view"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button>
+    </div>
+    <div class="refbar" id="refCtl" hidden>
+      <label class="refbar-a"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><input type="range" id="refAlpha" min="0.05" max="1" step="0.05" value="0.4" aria-label="How strongly the picture shows (see-through)" title="See-through"></label>
+      <label class="switch" title="Drag the picture to move it, or its corner to resize it"><input type="checkbox" id="refAdjust"><span class="track"></span><span>Move</span></label>
+      <button class="btn small ghost" id="refHide" type="button">Hide</button>
+      <button class="iconbtn" id="refRemove" type="button" aria-label="Remove the picture" title="Remove the picture"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
     </div>
     <div class="paperrow">
     <div class="paperwrap" id="paperWrap">
@@ -423,11 +431,6 @@
           <p class="note">Shown faded under the paper to draw over by hand; never plotted. You can also paste a picture or its link.</p>
           <div class="row"><button class="btn small" id="refFile" type="button"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span>Choose a picture</span></button><button class="btn small" id="refUrl" type="button"><span>Picture from a link</span></button></div>
           <input type="file" id="refFileIn" accept="image/*" class="visually-hidden" tabindex="-1" aria-label="Choose a picture to trace over">
-          <div id="refCtl" hidden>
-            <label class="switch"><input type="checkbox" id="refAdjust"><span class="track"></span><span>Move and resize the picture (drag it, or its corner)</span></label>
-            <label class="num">Strength<input type="range" id="refAlpha" min="0.1" max="1" step="0.05" value="0.4"></label>
-            <div class="row"><button class="btn small ghost" id="refHide" type="button">Hide</button><button class="btn small ghost" id="refRemove" type="button">Remove the picture</button></div>
-          </div>
         </div>
         <div id="photoWrap" hidden>
           <button class="drop" id="photoDrop" type="button"><svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg><b>Choose a photo or picture</b><span>It stays on this device</span></button>
