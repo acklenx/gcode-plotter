@@ -75,6 +75,7 @@ class Controller {
   void forceLed(LedForce f, uint32_t nowMs) { ledForce_ = f; ledForceMs_ = nowMs; }
   static const uint32_t SOS_MS = 34 * 90;               // one full SOS with its pause
   void noteClient(bool talking);                        // a request arrived (talking: more than a routine status poll)
+  bool drawing() const { return job_ != JOB_NONE; }     // a drawing is loaded, running or paused (the network leaves it be)
 
   // ---- motion core ----
   void backBegin();

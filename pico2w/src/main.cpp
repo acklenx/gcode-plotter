@@ -277,6 +277,11 @@ static NetPhase netPhase = NET_AP_WINDOW;
 static uint32_t netDeadline = 0;
 static uint8_t apStations = 0;
 static const uint32_t AP_WINDOW_MS = 20000, JOIN_MS = 15000, DARK_MS = 3000, FAIL_DARK_MS = 2000;
+// After a failed join it tries the saved Wi-Fi again every 2 minutes while nobody is on its own network, and it rejoins if the
+// saved Wi-Fi drops for 20 s. Until 2026-12-21 one failed join (a router slow after the plotter restarted to install an update)
+// left it on its own network until it was switched off and on: no updates, no internet.
+static const uint32_t REJOIN_MS = 120000, LOST_MS = 20000;
+static bool rejoin = false;
 static const int FAIL_SOS_TIMES = 3;
 
 static void startAp() {
@@ -408,11 +413,32 @@ static void pollWifi() {
       server.begin();
       ctl.forceLed(Controller::LED_AUTO, now);
       netPhase = NET_AP;
+      rejoin = c.ssid[0] != 0;            // the join failed: try again later
+      netDeadline = now + REJOIN_MS;
       break;
     case NET_AP:
       apStations = WiFi.softAPgetStationNum();
+      if (apStations > 0) { netDeadline = now + REJOIN_MS; break; }      // someone is on it: leave it be
+      if (rejoin && c.ssid[0] && due && ctl.drawing()) { netDeadline = now + REJOIN_MS; break; }      // not in the middle of a drawing
+      if (rejoin && c.ssid[0] && due) {
+        rejoin = false;
+        ctl.forceLed(Controller::LED_DARK, now);
+        netPhase = NET_DARK_TO_STA;
+        netDeadline = now + DARK_MS;
+      }
       break;
-    case NET_STA:
+    case NET_STA: {
+      static uint32_t lostAt = 0;
+      if (WiFi.status() == WL_CONNECTED) { lostAt = 0; break; }
+      if (!lostAt) { lostAt = now ? now : 1; break; }
+      if (now - lostAt < LOST_MS) break;
+      lostAt = 0;                         // gone for 20 s: join it again
+      MDNS.end();
+      ctl.forceLed(Controller::LED_DARK, now);
+      netPhase = NET_DARK_TO_STA;
+      netDeadline = now + DARK_MS;
+      break;
+    }
     case NET_PAUSED:
     case NET_OFF:
       break;
