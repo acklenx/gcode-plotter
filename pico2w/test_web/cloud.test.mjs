@@ -36,7 +36,8 @@ check(await until(() => reports.some(r => r.task === 8), 8000) && /refused: not 
 check(await until(() => reports.some(r => r.task === 9), 8000) && /^status \{/.test(reports.find(r => r.task === 9).lines[0]), "status is reported");
 check(await until(() => reports.some(r => r.kind === "log" && r.source === "app") && reports.some(r => r.kind === "log" && r.source === "plotter"), 25000), "the app's log and the plotter's are uploaded");
 const pl = reports.find(r => r.kind === "log" && r.source === "plotter");
-check(pl && pl.lines.some(l => /started: firmware/.test(l)) && pl.lines.some(l => /app G0 X0 Y10/.test(l)), "the plotter's log has its start and the move");
+const wrapped = (await (await fetch(base + "/api/devlog")).json()).seq > 200;      // after other suites the start-up line has scrolled out of its 200
+check(pl && (wrapped || pl.lines.some(l => /started: firmware/.test(l))) && pl.lines.some(l => /app G0 X0 Y10/.test(l)), "the plotter's log has its start (unless it has scrolled out) and the move");
 const n = reports.filter(r => r.kind === "log" && r.source === "plotter").length;
 await page.waitForTimeout(16000);
 const again = reports.filter(r => r.kind === "log" && r.source === "plotter");
