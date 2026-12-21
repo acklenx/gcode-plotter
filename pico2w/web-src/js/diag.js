@@ -17,8 +17,19 @@ export function log(kind, text) {
   lines.push(`${stamp()}  ${kind.padEnd(7)} ${String(text).replace(/\s+/g, " ").trim()}`);
   total++;
   if (lines.length > MAX) lines.splice(0, lines.length - MAX);
+  // saved within 300 ms of the first unsaved line. Until 2026-12-20 each new line pushed the save back again, so with lines
+  // coming more often than every 300 ms nothing was saved until they stopped (and a reload lost them).
+  if (!saveTimer) saveTimer = setTimeout(save, 300);
+}
+function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) { /* full or off */ } }, 300);
+  saveTimer = 0;
+  try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) { /* full or off */ }
+}
+// leaving or hiding the page (switching apps on a phone): save now, the timer may never run
+if (typeof addEventListener === "function") {
+  addEventListener("pagehide", () => { if (saveTimer) save(); });
+  addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && saveTimer) save(); });
 }
 export function setHeader(fn) { header = fn; }
 export function clear() { lines = []; try { localStorage.removeItem(KEY); } catch (e) { /* off */ } }

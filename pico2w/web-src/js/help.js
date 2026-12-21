@@ -103,27 +103,42 @@ async function copyText(text) {
   ta.remove();
   return ok;
 }
+async function copyAndSay(text, what) {
+  if (await copyText(text)) toast(`Copied ${what} (${Math.round(text.length / 1024) || 1} KB): paste it into a message`, "ok");
+  else toast("This browser would not copy it: open Logs, press and hold in a box, Select all, Copy", "err");
+}
+// Copy logs: both logs straight to the clipboard, nothing shown.
+export async function copyLogs() {
+  toast("Reading the logs…");
+  await copyAndSay(await plotterLog() + "\n\n" + diag.text(), "both logs");
+}
+// Logs: shows them. It opens at once and the plotter's log fills in when it arrives (over Bluetooth it can take seconds): until
+// 2026-12-20 it waited for that first, and a second tap landed on Copy both, which appeared under the finger, so the logs were
+// copied without ever being shown. Copying is never the default button.
 export async function showLogs() {
-  const plotter = await plotterLog(), app = diag.text();
-  const box = (title, text) => [h("h3", {text: title}), h("textarea", {class: "logbox", readonly: true, rows: 9, "aria-label": title, text})];
+  const app = diag.text();
+  let plotter = "Reading the plotter log…";
+  const box = (title, text) => { const ta = h("textarea", {class: "logbox", readonly: true, rows: 9, "aria-label": title}); ta.value = text; return [h("h3", {text: title}), ta]; };
+  const [pHead, pBox] = box("Plotter log", plotter);
+  const got = plotterLog().then(t => { plotter = t; pBox.value = t; return t; });
   const v = await dialog({title: "Logs", body: [
     h("p", {text: "Copy them and paste them into a message: they say what was sent, when it reached the plotter, how long it waited there and how long it took."}),
-    ...box("Plotter log", plotter), ...box("App log (this phone)", app)],
-    buttons: [{label: "Copy both", value: "both", kind: "primary"}, {label: "Copy plotter log", value: "plotter"}, {label: "Copy app log", value: "app"}, {label: "Close", value: null}]});
+    pHead, pBox, ...box("App log (this phone)", app)],
+    buttons: [{label: "Copy both", value: "both"}, {label: "Copy plotter log", value: "plotter"}, {label: "Copy app log", value: "app"}, {label: "Close", value: null, kind: "primary"}]});
   if (!v) return;
-  const text = v === "both" ? plotter + "\n\n" + app : v === "plotter" ? plotter : app;
-  if (await copyText(text)) toast(`Copied ${v === "both" ? "both logs" : v === "plotter" ? "the plotter log" : "the app log"} (${Math.round(text.length / 1024) || 1} KB): paste it into a message`, "ok");
-  else toast("This browser would not copy it: open Logs again, press and hold in a box, Select all, Copy", "err");
+  if (v !== "app") await got;
+  await copyAndSay(v === "both" ? plotter + "\n\n" + app : v === "plotter" ? plotter : app, v === "both" ? "both logs" : v === "plotter" ? "the plotter log" : "the app log");
 }
 
+const logButtons = [{label: "Logs", value: "logs"}, {label: "Copy logs", value: "copy"}];
+const logAction = v => { if (v === "logs") showLogs(); else if (v === "copy") copyLogs(); };
 export async function showHelp() {
-  const buttons = [{label: "About", value: "about"}, {label: "Logs", value: "logs"}, {label: "Close", value: null, kind: "primary"}];
-  const v = await dialog({title: "Help", body: helpBody(), buttons});
+  const v = await dialog({title: "Help", body: helpBody(), buttons: [{label: "About", value: "about"}, ...logButtons, {label: "Close", value: null, kind: "primary"}]});
   if (v === "about") showAbout();
-  else if (v === "logs") showLogs();
+  else logAction(v);
 }
 export const showAbout = async () => {
-  if (await dialog({title: "About Pen Plotter", body: aboutBody(), buttons: [{label: "Logs", value: "logs"}, {label: "Close", value: null, kind: "primary"}]}) === "logs") showLogs();
+  logAction(await dialog({title: "About Pen Plotter", body: aboutBody(), buttons: [...logButtons, {label: "Close", value: null, kind: "primary"}]}));
 };
 
 export function initHelp() {
@@ -133,6 +148,7 @@ export function initHelp() {
   $("assemblyLink").href = ASSEMBLY_URL;
   $("aboutBtn").onclick = showAbout;
   $("logsBtn").onclick = showLogs;
+  $("copyLogsBtn").onclick = copyLogs;
   const g = $("githubLink");
   if (REPO_URL) { g.href = REPO_URL; g.hidden = false; }
 }

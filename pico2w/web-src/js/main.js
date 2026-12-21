@@ -301,21 +301,28 @@ document.addEventListener("visibilitychange", async () => {
   try { const st = await api.status(); S.status = st; if (settingsStale(st)) await loadSettings(); } catch (e) { /* the loop will notice */ }
 });
 let fails = 0, lost = false;
-let lastState = "", lastConn = "";
+let lastState = "", lastConn = "", slowAt = 0, slowN = 0;
 async function poll() {
   const t0 = performance.now();
   try {
     S.status = await api.status();
     const took = performance.now() - t0;
-    if (took > 1500) diag.log("slow", `status took ${(took / 1000).toFixed(2)} s over ${conn.mode}`);
-    if (S.status.state !== lastState) { diag.log("state", `${lastState || "-"} -> ${S.status.state}${S.status.now ? " (" + S.status.now + ")" : ""}`); lastState = S.status.state; }
+    // slow answers: at most one line a minute, with how many there were (a slow link made one line every poll)
+    if (took > 1500) { slowN++; if (Date.now() - slowAt > 60000) { diag.log("slow", `status took ${(took / 1000).toFixed(2)} s over ${conn.mode}${slowN > 1 ? ` (${slowN} slow answers since the last line)` : ""}`); slowAt = Date.now(); slowN = 0; } }
+    // states: not the moves (each command's own line times them), only the first and drawing, pausing, homing and alarms
+    if (S.status.state !== lastState) {
+      const quiet = /^(idle|moving)$/.test(S.status.state) && /^(idle|moving)$/.test(lastState);
+      if (!quiet) diag.log("state", `${lastState || "-"} -> ${S.status.state}${S.status.now ? " (" + S.status.now + ")" : ""}`);
+      lastState = S.status.state;
+    }
     noteStatus(S.status);
     if (!S.online) { S.online = true; loadSettings().catch(() => {}); }
     else if (settingsStale(S.status)) loadSettings().catch(() => {});
     fails = 0;
     lost = false;
   } catch (e) {
-    diag.log("slow", `status failed after ${((performance.now() - t0) / 1000).toFixed(2)} s over ${conn.mode}: ${e.message}`);
+    // the first failure, and the moment it counts as lost: not every poll while it stays gone
+    if (fails === 0 || (fails === 2 && !lost)) diag.log("slow", `status failed after ${((performance.now() - t0) / 1000).toFixed(2)} s over ${conn.mode}: ${e.message}${fails === 2 ? " (3 in a row: lost)" : ""}`);
     if (++fails >= 3) {
       if (!lost && conn.mode === "http") findPlotters().then(render);      // the moment it is lost, not at the next look round: it may simply be at another address now
       S.online = false; lost = true;
@@ -330,6 +337,7 @@ async function poll() {
 S.paper = new Paper($("paper"), $("paperWrap"));
 window.__S = S;            // handles for the automated tests
 window.__api = api;
+window.__diag = diag;
 watchForPlotters(() => render());
 window.__clear = () => { clearAll(); resetHistory(); };
 window.__replan = replan;

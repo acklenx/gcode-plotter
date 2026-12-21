@@ -33,7 +33,7 @@ export function icon(name, cls) {
 }
 
 export function toast(text, kind) {
-  diag.log(kind === "err" ? "error" : "said", text);
+  if (kind === "err") diag.log("error", text);      // only what went wrong (2026-12-20: every message made the log long)
   const t = h("div", {class: "toast" + (kind ? " " + kind : ""), text});
   $("toasts").append(t);
   setTimeout(() => t.remove(), kind === "err" ? 5200 : 2600);

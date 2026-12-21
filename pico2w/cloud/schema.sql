@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   plotter TEXT NOT NULL,          -- which plotter, or * for any
   test TEXT NOT NULL,             -- one of the plotter's built-in tests
   args TEXT NOT NULL DEFAULT '',
-  state TEXT NOT NULL DEFAULT 'queued',   -- queued | taken | done
+  state TEXT NOT NULL DEFAULT 'queued',   -- queued | taken | done | cancelled
   taken_at TEXT,
   done_at TEXT
 );

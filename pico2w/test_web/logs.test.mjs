@@ -38,6 +38,9 @@ check(true, "the app log times the move: to the plotter, waiting there, moving, 
 await page.click("#tab-settings");
 await page.click("#logsBtn");
 await page.waitForSelector("#dlg[open] textarea.logbox");
+check(await page.evaluate(() => [...document.querySelectorAll("#dlgBtns button")].filter(b => b.classList.contains("primary")).map(b => b.textContent).join() === "Close"),
+  "Logs: copying is never the default button (Close is), so a stray tap does not copy");
+await until(page, () => !/Reading the plotter log/.test(document.querySelector("#dlg textarea.logbox").value), null, 5000);
 const [plotter, app] = await page.$$eval("#dlg textarea.logbox", ts => ts.map(t => t.value));
 check(/^Plotter log, read /.test(plotter) && /Firmware \S+ .*board pico2w, hardware revision 1, up \d+/.test(plotter), "the plotter log starts with which firmware and board, and how long it has been up");
 check(/started: firmware /.test(plotter), "the plotter log has the start-up");
@@ -53,11 +56,30 @@ check(true, "and says so");
 // it survives a reload; Help and About open it too
 await page.reload();
 await page.evaluate(() => document.getElementById("aboutBtn").click());
-await page.click('#dlgBtns button:has-text("Logs")');
+await page.click('#dlgBtns button:text-is("Logs")');
 await page.waitForSelector("#dlg[open] textarea.logbox");
 const app2 = (await page.$$eval("#dlg textarea.logbox", ts => ts.map(t => t.value)))[1];
 check(/G0 X0 Y25/.test(app2), "the app log is still there after a reload, and About opens it");
 await page.click('#dlgBtns button:has-text("Close")');
+
+// Copy logs: both on the clipboard, nothing shown
+await page.evaluate(() => { navigator.clipboard.writeText(""); document.getElementById("toasts").replaceChildren(); });
+await page.click("#tab-settings");
+await page.click("#copyLogsBtn");
+await until(page, () => /Copied both logs/.test(document.getElementById("toasts").textContent), null, 5000);
+const clip2 = await page.evaluate(() => navigator.clipboard.readText());
+check(clip2.startsWith("Plotter log, read") && clip2.includes("Pen plotter log, copied") && !(await page.isVisible("#dlg[open]")), "Copy logs copies both logs without opening anything");
+await page.evaluate(() => { document.getElementById("toasts").replaceChildren(); document.getElementById("aboutBtn").click(); });
+await page.click('#dlgBtns button:has-text("Copy logs")');
+await until(page, () => /Copied both logs/.test(document.getElementById("toasts").textContent), null, 5000);
+check(!(await page.isVisible("#dlg[open]")), "About has Copy logs too, next to Logs");
+
+// saved while lines keep coming (until 2026-12-20 each line pushed the save back, so a steady stream was never saved)
+const saved = await page.evaluate(async () => {
+  for (let i = 0; i < 20; i++) { window.__diag.log("test", "steady " + i); await new Promise(r => setTimeout(r, 100)); }      // 2 s, a line every 100 ms
+  return (localStorage.getItem("pp.diag") || "").includes("steady 15");
+});
+check(saved, "the app log is saved while lines keep coming, not only once they stop");
 check(errors.length === 0, "no page errors: " + errors.join("; "));
 await browser.close();
 console.log(fails ? `${fails} of ${count} checks FAILED` : `all ${count} log checks passed`);

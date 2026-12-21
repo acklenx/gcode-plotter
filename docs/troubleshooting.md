@@ -4,8 +4,8 @@
 
 ## Logs: send them when something is slow or wrong
 
-Settings, About, **Logs to copy** (or Help, Logs; or About, Logs) shows two logs. **Copy both** puts them on
-the clipboard to paste into a message.
+Settings, About, **Logs** (or Help, Logs; or About, Logs) shows two logs. **Copy both** puts them on
+the clipboard to paste into a message. **Copy logs**, next to each Logs button, copies both without showing them.
 
 - **Plotter log** (kept on the plotter, the last 200 lines, cleared when it restarts): its start-up,
   each command with where it came from, its answer, how long it **waited** in the plotter's queue and how
