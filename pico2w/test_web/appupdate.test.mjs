@@ -117,6 +117,28 @@ await settle();
 // the firmware: a newer one is offered, sent in checked pieces, and handed to the boot loader
 await until(page, () => /Firmware: a newer one is out/.test(document.getElementById("fwNote").textContent), null, 8000);
 check(await page.isVisible("#fwUpdBtn"), "a newer firmware is offered: " + await page.textContent("#fwNote"));
+// the status pill shows the old firmware (↑); pressing it opens Versions and updates: what runs, the newest, what it works
+// on, the update and log switches, and Update (which asks first)
+await page.click("#tab-control");
+await until(page, () => /^fw \S+ ↑$/.test(document.getElementById("pillText").textContent), null, 12000);
+await page.click("#chipState");
+await page.waitForSelector("#dlg[open]");
+await until(page, () => document.getElementById("dlgTitle").textContent === "Versions and updates", null, 8000);
+const vbody = await page.textContent("#dlgBody");
+check(/This plotter runs dev.*a newer one is out/.test(vbody) && /Newest: newer0000000000/.test(vbody) && /Works on \(revision 1\)/.test(vbody) && /Does not work on: RP2040 boards/.test(vbody),
+  "pressing the pill when the firmware is old shows what runs, the newest and what it works on: " + vbody.slice(0, 300));
+check(await page.evaluate(() => ["autoUpdate", "logDetail", "cloudLog"].every(k => document.getElementById("vsw-" + k))), "and the update-by-itself, detailed-log and cloud-log switches");
+const ld = await page.evaluate(() => +window.__S.settings.logDetail);
+await page.click("#vsw-logDetail + .track");
+await until(page, want => +window.__S.settings.logDetail === want, 1 - ld, 5000);
+check(true, "a switch there is saved on the plotter at once");
+await page.click("#vsw-logDetail + .track");
+await until(page, want => +window.__S.settings.logDetail === want, ld, 5000);
+await page.click('#dlgBtns button:has-text("Update the firmware")');
+await until(page, () => document.getElementById("dlgTitle").textContent === "Update the firmware?", null, 3000);
+check(true, "and Update the firmware there asks first");
+await page.click("#dlgBtns button:not(.primary)");
+await page.click("#tab-settings");
 await page.click("#fwUpdBtn");
 await page.waitForSelector("#dlg[open]");
 await page.click("#dlgBtns .primary");

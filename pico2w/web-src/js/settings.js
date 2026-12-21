@@ -1,11 +1,12 @@
 // Settings screen, generated from a schema. Each card saves its own fields.
-import {$, h, icon, toast, on, emit, download, confirmBox} from "./util.js";
+import {$, h, icon, toast, on, emit, download, confirmBox, dialog} from "./util.js";
+import {appVersion} from "./version.js";
 import {S, loadSettings, send, moving} from "./app.js";
 import {api, conn} from "./api.js";
 import {backlashWizard} from "./backlash.js";
 import {speedCal, speedCalSummary, speedCalChart} from "./speedcal.js";
 import {homeXY} from "./geom.js";
-import {checkApp, updateApp, checkFirmware, updateFirmware, kb} from "./appupdate.js";
+import {checkApp, updateApp, checkFirmware, updateFirmware, kb, firmwareDate} from "./appupdate.js";
 
 const CORNERS = {bl: [-1, -1], tl: [-1, 1], br: [1, -1], tr: [1, 1]};
 const cornerOf = st => (st.homeDirY >= 0 ? "t" : "b") + (st.homeDirX >= 0 ? "r" : "l");
@@ -418,10 +419,12 @@ function initFirmwareUpdate() {
     if (conn.mode === "demo") { show(""); row.hidden = true; return; }
     setTimeout(() => check().catch(() => {}), 2500);
   });
-  btn.onclick = async () => {
+  fwCtl = {check: async () => { await check(); return plan; }, update: () => doUpdate(true)};
+  btn.onclick = () => doUpdate(false);
+  async function doUpdate(asked) {
     if (!plan || busy) return;
     const setup = plan.fit === "manual" ? ` On this plotter it then needs setting up by hand: ${plan.why}` : "";
-    if (!(await confirmBox("Update the firmware?", `The plotter gets the new firmware (${kb(plan.size)}), then restarts and installs it, which takes a few seconds. Settings and drawings stay. Do not unplug it meanwhile.${setup}`, "Update"))) return;
+    if (!asked && !(await confirmBox("Update the firmware?", `The plotter gets the new firmware (${kb(plan.size)}), then restarts and installs it, which takes a few seconds. Settings and drawings stay. Do not unplug it meanwhile.${setup}`, "Update"))) return;
     busy = true;
     btn.disabled = true;
     prog.hidden = false;
@@ -453,5 +456,61 @@ function initFirmwareUpdate() {
       btn.disabled = false;
       prog.hidden = true;
     }
-  };
+  }
+}
+
+// Versions and updates, opened from the status pill: what this app and the plotter's firmware are, how old, whether the newest
+// release works on this plotter's hardware (what it works on, after setup, and not at all), and the switches that go with it.
+let fwCtl = null;
+export async function showVersions() {
+  const v = appVersion(), demo = conn.mode === "demo" || !conn.mode;
+  const body = [h("h3", {text: "This app"}),
+    h("p", {text: `Build ${v.id || "dev"}: ${v.mark === "↑" ? "a newer one is out." : v.mark === "✓" ? "the newest." : "could not check for a newer one."}`})];
+  let plan = null;
+  if (demo) body.push(h("h3", {text: "Firmware"}), h("p", {text: "No plotter connected."}));
+  else {
+    const r = await checkFirmware();
+    plan = r.state === "update" || r.state === "manual" ? await fwCtl.check() : null;
+    const [runDate, newDate] = await Promise.all([r.from ? firmwareDate(r.from) : "", r.rel ? r.rel.date || firmwareDate(r.rel.id) : ""]);
+    const verdict = {same: "up to date.", update: "a newer one is out, and it works on this plotter as it is.", manual: `a newer one is out; on this plotter it needs setting up by hand: ${r.why}`,
+                     "not-for": `the newest one is not for this plotter (${r.why}).`, "old-firmware": "this firmware cannot update itself: flash the new file with the USB cable once.",
+                     "no-source": "could not reach the update site.", unreachable: "the plotter did not answer."}[r.state] || "could not check.";
+    body.push(h("h3", {text: "Firmware"}),
+      h("p", {text: `This plotter runs ${r.from || r.id || "?"}${runDate ? `, published ${runDate}` : ", from before release dates were kept"}: ${verdict}`}));
+    if (r.rel && r.state !== "same") body.push(h("p", {text: `Newest: ${r.rel.id}${newDate ? `, published ${newDate}` : ""} (${kb(r.rel.size)}).`}));
+    if (r.rel) {
+      const g = (title, x) => x.note ? h("p", {}, h("b", {text: title + (x.revs.length ? ` (revision ${x.revs.join(", ")})` : "") + ": "}), x.note) : null;
+      body.push(h("p", {text: `The newest release is for the ${r.rel.board} board. This plotter is hardware revision ${r.hw}: ` +
+                    ({works: "it installs by itself.", manual: "it needs setting up by hand.", no: "not supported.", board: "a different board.", layout: "it needs the USB cable."})[r.fit]}),
+                g("Works on", r.rel.works), g("Works after setting up by hand", r.rel.manual), g("Does not work on", r.rel.no));
+    }
+    // the switches, saved on the plotter as they change
+    const st = S.settings || {}, sw = (key, label) => {
+      if (!(key in st)) return null;      // older firmware: not there
+      const input = h("input", {type: "checkbox", id: "vsw-" + key});
+      input.checked = +st[key] === 1;
+      input.onchange = async () => {
+        input.disabled = true;
+        try { await api.saveSettings({[key]: input.checked ? 1 : 0}); await loadSettings(); toast("Saved on the plotter", "ok"); }
+        catch (e) { input.checked = !input.checked; toast(e.message, "err"); }
+        input.disabled = false;
+      };
+      return h("label", {class: "switch wide"}, input, h("span", {class: "track"}), h("span", {text: label}));
+    };
+    body.push(h("h3", {text: "On this plotter"}),
+      sw("autoUpdate", "Update by itself (on your home Wi-Fi, never while in use)"),
+      sw("logDetail", "Detailed logs (every command and how long it took)"),
+      sw("cloudLog", "Send logs to the cloud log"));
+  }
+  const buttons = [...(v.mark === "↑" ? [{label: "Load the new app", value: "app"}] : []),
+                   ...(plan ? [{label: "Update the firmware", value: "fw"}] : []), {label: "Close", value: null, kind: "primary"}];
+  const pick = await dialog({title: "Versions and updates", body, buttons});
+  if (pick === "app") location.reload();
+  else if (pick === "fw") {
+    if (await confirmBox("Update the firmware?", `The plotter gets the new firmware (${kb(plan.size)}), then restarts and installs it, which takes a few seconds. Settings and drawings stay. Do not unplug it meanwhile.${plan.fit === "manual" ? ` On this plotter it then needs setting up by hand: ${plan.why}` : ""}`, "Update")) {
+      $("tab-settings").click();
+      $("fwNote").scrollIntoView({block: "center"});      // the progress is shown there
+      fwCtl.update();
+    }
+  }
 }

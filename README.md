@@ -498,7 +498,7 @@ The [troubleshooting page](docs/troubleshooting.md) has the long list. The commo
 
 ## Credits and licences
 
-The plotter's mechanical design is by PepperCat of
+Designed by Quincy Acklen at Maker Lab Kids. Inspired by the pen plotter by PepperCat of
 [Yamaneko Village](https://yamanekovillage.com/articles/penplotter/). The firmware and app in this
 repository were written separately and share no code with that project.
 

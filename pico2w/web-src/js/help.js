@@ -62,7 +62,7 @@ function aboutBody() {
     h("p", {text: conn.mode === "demo" ? "Demo mode: no plotter connected." : `Firmware ${(S.settings || {}).version || st.version || "?"} · connected by ${conn.label || "-"}`}),
     ...(api.linkInfo() ? [h("p", {text: "Bluetooth: " + api.linkInfo()})] : []),
     h("p", {}, ...src),
-    h("p", {}, "The plotter's mechanical design is by Yamaneko Village: ", ext(DESIGN_URL, "how to build it"), "."),
+    h("p", {}, "Designed by Quincy Acklen at Maker Lab Kids. Inspired by ", ext(DESIGN_URL, "the Yamaneko Village pen plotter"), "."),
     h("p", {}, "Lettering styles are Hershey fonts and open-licensed typefaces: ", h("a", {href: "letters/LICENSES.txt", target: "_blank", rel: "noopener", text: "licences"}), "."),
   ];
 }

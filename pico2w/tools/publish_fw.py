@@ -43,5 +43,16 @@ if int(keys["appneeds"]) > int(define("API_LEVEL")):
 text = (f"{hashlib.sha256(gz).hexdigest()[:16]} {len(gz)} {fw_id()}\n"
         f"board {define('BOARD_NAME')}\nlayout {define('FLASH_LAYOUT')}\napi {define('API_LEVEL')}\n"
         + "".join(f"{k} {keys[k]}\n" for k in ("appneeds", "works", "manual", "no")))
+# when it was published (plotters ignore lines they do not know), and every release's date by id (fw/history.txt), so the app
+# can say how old the firmware a plotter runs is
+import datetime  # noqa: E402
+hist_path = os.path.join(OUT, "history.txt")
+hist = open(hist_path).read().splitlines() if os.path.exists(hist_path) else []
+dates = dict(l.split(" ", 1) for l in hist if " " in l)
+when = dates.get(fw_id()) or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+if fw_id() not in dates:
+    hist.append(f"{fw_id()} {when}")
+    open(hist_path, "w").write("\n".join(hist) + "\n")
+text += f"date {when}\n"
 open(os.path.join(OUT, "index.txt"), "w").write(text)
 print(f"fw: {len(data) // 1024} KB, {len(gz) // 1024} KB gzipped, id {fw_id()} -> site/fw/")

@@ -30,6 +30,7 @@ export function parseRelease(text) {
     if (!l || l[0] === "#") continue;
     const sp = l.indexOf(" "), key = sp < 0 ? l : l.slice(0, sp), rest = sp < 0 ? "" : l.slice(sp + 1).trim();
     if (key === "board") rel.board = rest;
+    else if (key === "date") rel.date = rest;
     else if (key === "layout" || key === "api" || key === "appneeds") rel[key] = parseInt(rest, 10);
     else if (key === "works" || key === "manual" || key === "no") {
       const bar = rest.indexOf("|"), revs = (bar < 0 ? rest : rest.slice(0, bar)).trim();
@@ -54,6 +55,15 @@ async function fetchRelease() {
   const rel = parseRelease(await r.text());
   if (!rel) throw new Error("unreadable release description");
   return rel;
+}
+// when a firmware was published, by its id (fw/history.txt; "" when unknown, as for firmware from before 2026-12-21)
+export async function firmwareDate(id) {
+  try {
+    const r = await fetch(fwSource() + "history.txt", {cache: "no-store"});
+    if (!r.ok) return "";
+    const line = (await r.text()).split("\n").find(l => l.startsWith(id + " "));
+    return line ? line.slice(id.length + 1).trim() : "";
+  } catch (e) { return ""; }
 }
 // what the plotter's firmware is: GET /api/fw (firmware from before API levels counts as level 1, the first)
 async function firmwareInfo() {

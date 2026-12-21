@@ -5,7 +5,7 @@ import {api, conn, pending} from "./api.js";
 import {S, loadSettings, jobActive, noteStatus, connKey, timingText} from "./app.js";
 import * as diag from "./diag.js";
 import {initCloud, setTimingText} from "./cloud.js";
-import {initVersion, versionItems, appStale} from "./version.js";
+import {initVersion, versionItems, appStale, fwStale} from "./version.js";
 import {homeXY} from "./geom.js";
 import {found, openPlotter, plottersBox, watchForPlotters, findPlotters} from "./find.js";
 import {Paper} from "./paper.js";
@@ -14,7 +14,7 @@ import {initDraw, clearAll, replan, resetHistory, hasContent} from "./draw.js";
 import {initCreate} from "./create.js";
 import {initConsole} from "./console.js";
 import {initLibrary} from "./library.js";
-import {initSettings} from "./settings.js";
+import {initSettings, showVersions} from "./settings.js";
 import {initFollow} from "./follow.js";
 import {initLayers} from "./layers.js";
 import {initDock} from "./dock.js";
@@ -158,7 +158,12 @@ function setPill(cls, status, why) {
 }
 setInterval(() => { pill.i = (pill.i + 1) % pillItems().length; showPill(); }, 2500);
 on("version", showPill);
-$("chipState").onclick = () => { if (appStale()) location.reload(); else if (conn.mode === "http") plottersBox(); else $("aboutBtn").click(); };
+// a press: when a newer app or firmware is out, Versions and updates (what each is, how old, what the newest works on, Update,
+// and the update and log switches); otherwise the plotters on the network, or About
+$("chipState").onclick = () => {
+  if (appStale() || fwStale()) return showVersions();
+  if (conn.mode === "http") plottersBox(); else $("aboutBtn").click();
+};
 
 function render() {
   renderCmd();

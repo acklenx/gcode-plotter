@@ -17,10 +17,12 @@ export function versionItems() {
   const out = [{text: part("app", short(app.id) || "dev", app.mark), stale: app.mark === "↑",
                 title: `App build ${app.id || "dev"}${app.mark === "↑" ? ": a newer one is out, press to load it" : app.mark === "✓" ? ", the newest" : ""}`}];
   if (fw) out.push({text: part("fw", short(fw.id) || "?", fw.mark), stale: fw.mark === "↑",
-                    title: `Plotter firmware ${fw.id}${fw.mark === "↑" ? ": a newer one is out (Settings, About)" : fw.mark === "✓" ? ", the newest" : ""}`});
+                    title: `Plotter firmware ${fw.id}${fw.mark === "↑" ? ": a newer one is out, press to update it" : fw.mark === "✓" ? ", the newest" : ""}`});
   return out;
 }
 export const appStale = () => app.mark === "↑";
+export const fwStale = () => !!fw && fw.mark === "↑";
+export const appVersion = () => ({...app});
 
 async function checkAppVersion() {
   if (location.protocol !== "https:" || !app.id) { app.mark = location.protocol === "https:" ? "?" : ""; return show(); }
