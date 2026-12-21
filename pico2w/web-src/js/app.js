@@ -57,7 +57,7 @@ export function noteStatus(st) {
       keep.unshift({at: Date.now(), cmd: t.lines.join(" "), link: Math.round(t.accepted - t.sent), wait: Math.round(t.started - t.accepted), move: Math.round(t.done - t.started), mode: t.mode});
       localStorage.setItem("pp.cmdTimes", JSON.stringify(keep.slice(0, 10)));
     } catch (e) { /* storage full or off */ }
-    diag.log("cmd", timingText().replace(/^Last command /, ""));
+    diag.detail("cmd", timingText().replace(/^Last command /, ""));
   }
 }
 export function timingText() {
@@ -94,6 +94,7 @@ export async function loadSettings() {
   try { S.settings = await api.settings(); }
   catch (e) { diag.log("error", `could not read the plotter's settings over ${conn.mode}: ${e.message}`); throw e; }
   S.settingsFrom = from;
+  if (conn.mode !== "demo" && "logDetail" in S.settings) diag.setDetailed(+S.settings.logDetail === 1);      // the plotter's choice, for both logs
   S.paper.set({area: {w: S.settings.areaW, h: S.settings.areaH}, home: homeXY(S.settings)});
   emit("settings");
 }

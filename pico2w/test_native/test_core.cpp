@@ -1360,6 +1360,27 @@ static void testAutoUpdate() {
     Controller c(h);
     c.begin();
     CHECK(c.cfg.version == SETTINGS_VERSION && c.cfg.penDown == 71 && c.cfg.autoUpdate == 0 && c.cfg.hwRev == 1);
+    CHECK(c.cfg.size == sizeof(Settings) && c.cfg.cloudLog == 1 && c.cfg.logDetail == DEFAULT_LOG_DETAIL);
+  }
+  // settings saved by version 8 (244 bytes; what follows is whatever the flash held): kept, logDetail at its default
+  {
+    Settings v8;
+    settingsDefaults(v8);
+    v8.version = 8;
+    v8.size = SETTINGS_SIZE_V6;
+    v8.penDown = 72;
+    v8.autoUpdate = 1;
+    v8.hwRev = 3;
+    v8.cloudLog = 0;
+    v8.logDetail = 0xFF;
+    memset(v8.spare, 0xFF, sizeof(v8.spare));
+    TestHal h;
+    h.saved = v8;
+    h.haveSaved = true;
+    Controller c(h);
+    c.begin();
+    CHECK(c.cfg.version == 9 && c.cfg.size == SETTINGS_SIZE_V9 && c.cfg.penDown == 72 && c.cfg.autoUpdate == 1 && c.cfg.hwRev == 3 && c.cfg.cloudLog == 0);
+    CHECK(c.cfg.logDetail == DEFAULT_LOG_DETAIL && c.cfg.spare[0] == 0 && c.cfg.spare[2] == 0);
   }
 }
 
@@ -1374,6 +1395,24 @@ static void testDevLog() {
   j = r.http("GET", "/api/devlog").body;
   CHECK(contains(j, "app G0 Y-5 -> ok (waited ") || contains(j, "app G0 Y-5 -> OK (waited "));
   CHECK(contains(j, ", ran "));
+  // the short log (logDetail 0): commands only when they fail; the default is DEFAULT_LOG_DETAIL
+  CHECK(r.ctl.cfg.logDetail == DEFAULT_LOG_DETAIL);
+  CHECK(r.http("POST", "/api/settings", "logDetail=0").code == 200);
+  r.run();
+  r.http("POST", "/api/gcode", "G91\nG0 Y-3\nG90");
+  r.http("POST", "/api/gcode", "G77");
+  r.run();
+  j = r.http("GET", "/api/devlog").body;
+  CHECK(!contains(j, "app G0 Y-3"));
+  CHECK(contains(j, "app G77 -> ERR"));
+  CHECK(contains(j, "settings saved: logDetail"));
+  CHECK(r.http("POST", "/api/settings", "logDetail=1").code == 200);
+  r.run();
+  r.http("POST", "/api/gcode", "G91\nG0 Y3\nG90");
+  r.run();
+  CHECK(contains(r.http("GET", "/api/devlog").body, "app G0 Y3 -> "));
+  CHECK(contains(r.http("POST", "/api/settings", "logDetail=2").body, "\"rejected\":\"logDetail\"") && r.ctl.cfg.logDetail == 1);
+  r.run();
   // only what is new after since
   uint32_t seq = r.ctl.dlog.seq();
   r.http("POST", "/api/settings", "penUp=55&pass=hunter2secret&ssid=home");

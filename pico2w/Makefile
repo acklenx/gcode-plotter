@@ -21,6 +21,9 @@ test: web       ## PC tests of the firmware core
 	g++ $(CXXFLAGS) test_native/test_core.cpp $(CORE)/*.cpp -o /tmp/plot_test_core && /tmp/plot_test_core
 	g++ $(CXXFLAGS) $(FWDEFAULTS) test_native/test_defaults.cpp $(CORE)/*.cpp -o /tmp/plot_test_defaults && /tmp/plot_test_defaults
 
+smoke: test sim ## the quick check before shipping (about a minute): core tests, then the app loads, moves, saves a setting, shows both logs. Run the feature's own tests with it; webtest afterwards
+	PW_REQUIRE=/workspace/tacto/package.json node test_web/logs.test.mjs $(URL)
+
 webtest: sim    ## browser tests, accessibility scan and Lighthouse against the simulator
 	node test_web/gexplain.test.mjs
 	node test_web/fonts.test.mjs
@@ -40,4 +43,4 @@ firmware: web   ## build the firmware + the app's files (flash storage) into one
 	python3 tools/make_uf2.py .pio/build/pico2w/firmware.uf2 .pio/build/pico2w/littlefs.bin .pio/build/pico2w/firmware.elf ../penplotter-pico2w.uf2
 	python3 tools/publish_fw.py .pio/build/pico2w/firmware.bin
 
-.PHONY: all web demos sim test webtest firmware
+.PHONY: all web demos sim test smoke webtest firmware

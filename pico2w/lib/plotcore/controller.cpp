@@ -93,7 +93,8 @@ const Field FIELDS[] = {
     FLD(idleReleaseS, F_U16, 0, 3600),   FLD(ipLast, F_U8, 0, 254),
     FLD(backlashX, F_FLOAT, 0, BACKLASH_MAX), FLD(backlashY, F_FLOAT, 0, BACKLASH_MAX),
     FLD(btWifi, F_U8, 0, 2),             FLD(autoUpdate, F_U8, 0, 1),
-    FLD(hwRev, F_U8, 1, 255),
+    FLD(hwRev, F_U8, 1, 255),            FLD(cloudLog, F_U8, 0, 1),
+    FLD(logDetail, F_U8, 0, 1),
     FLD(name, F_STR, 0, 0),              FLD(ssid, F_STR, 0, 0),
     FLD(pass, F_SECRET, 0, 0),           FLD(apPass, F_SECRET, 0, 0),
 };
@@ -203,7 +204,9 @@ void Controller::backPoll() {
     uint32_t t0 = hal.millis();
     std::string reply = machine.abortReq ? std::string("ERR STOPPED") : machine.execute(c.line);
     bool err = reply.compare(0, 3, "ERR") == 0;
-    if (c.src != SRC_JOB || err) {      // a drawing's thousands of lines are summed up instead (frontPoll)
+    // every command in the detailed log, only the failed ones in the short one (logDetail 0); a drawing's thousands of
+    // lines are summed up instead (frontPoll)
+    if ((c.src != SRC_JOB && cfg.logDetail) || err) {
       static const char *FROM[] = {"app", "USB", "drawing", "plotter"};
       uint32_t t1 = hal.millis(), w = t0 - c.at, r = t1 - t0;      // plain numbers: no allocation on the motor core
       dlog.add("%s %s -> %.40s (waited %lu.%02lu s, ran %lu.%02lu s)", FROM[c.src & 3], c.line, reply.c_str(), (unsigned long)(w / 1000), (unsigned long)(w % 1000 / 10),

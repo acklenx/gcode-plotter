@@ -308,7 +308,7 @@ async function poll() {
     S.status = await api.status();
     const took = performance.now() - t0;
     // slow answers: at most one line a minute, with how many there were (a slow link made one line every poll)
-    if (took > 1500) { slowN++; if (Date.now() - slowAt > 60000) { diag.log("slow", `status took ${(took / 1000).toFixed(2)} s over ${conn.mode}${slowN > 1 ? ` (${slowN} slow answers since the last line)` : ""}`); slowAt = Date.now(); slowN = 0; } }
+    if (took > 1500) { slowN++; if (Date.now() - slowAt > 60000) { diag.detail("slow", `status took ${(took / 1000).toFixed(2)} s over ${conn.mode}${slowN > 1 ? ` (${slowN} slow answers since the last line)` : ""}`); slowAt = Date.now(); slowN = 0; } }
     // states: not the moves (each command's own line times them), only the first and drawing, pausing, homing and alarms
     if (S.status.state !== lastState) {
       const quiet = /^(idle|moving)$/.test(S.status.state) && /^(idle|moving)$/.test(lastState);
@@ -322,7 +322,8 @@ async function poll() {
     lost = false;
   } catch (e) {
     // the first failure, and the moment it counts as lost: not every poll while it stays gone
-    if (fails === 0 || (fails === 2 && !lost)) diag.log("slow", `status failed after ${((performance.now() - t0) / 1000).toFixed(2)} s over ${conn.mode}: ${e.message}${fails === 2 ? " (3 in a row: lost)" : ""}`);
+    if (fails === 2 && !lost) diag.log("slow", `status failed 3 times in a row over ${conn.mode}: ${e.message} (lost)`);
+    else if (fails === 0) diag.detail("slow", `status failed after ${((performance.now() - t0) / 1000).toFixed(2)} s over ${conn.mode}: ${e.message}`);
     if (++fails >= 3) {
       if (!lost && conn.mode === "http") findPlotters().then(render);      // the moment it is lost, not at the next look round: it may simply be at another address now
       S.online = false; lost = true;
@@ -352,6 +353,7 @@ initFollow();
 initCloud();
 setTimingText(timingText);
 initVersion();
+diag.log("app", `opened: build ${((document.querySelector('script[src*="app.h-"]') || {}).src || "").match(/app\.h-([0-9a-f]+)/)?.[1] || "dev"}, ${diag.isDetailed() ? "detailed" : "short"} log`);
 initLayers();
 initDock();
 initLink();

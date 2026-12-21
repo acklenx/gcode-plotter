@@ -351,7 +351,7 @@ export const api = {
     let last = null;
     try { last = localStorage.getItem("pp.bleId"); } catch (e) { /* private mode */ }
     devices.sort((a, b) => (b.id === last) - (a.id === last));
-    diag.log("link", `Bluetooth auto-connect: trying ${devices.map(d => d.name).join(", ")}`);
+    diag.detail("link", `Bluetooth auto-connect: trying ${devices.map(d => d.name).join(", ")}`);
     let busy = false;
     const tryOne = async (device, why) => {
       if (busy || conn.mode !== "demo" || link) return false;

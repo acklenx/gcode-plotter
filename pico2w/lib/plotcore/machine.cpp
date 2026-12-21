@@ -38,56 +38,36 @@ void settingsDefaults(Settings &s) {
   s.autoUpdate = 0;
   s.hwRev = DEFAULT_HW_REV;
   s.cloudLog = 1;
+  s.logDetail = DEFAULT_LOG_DETAIL;
+  memset(s.spare, 0, sizeof(s.spare));
 }
 
+// One step at a time, each version to the next, so settings from any older firmware arrive with their values kept:
 // Version 3 had no ipLast; it sits in what was the unused last byte, so the size did not change.
 // Version 4 had no backlash: the two values are added after everything else, and start at none.
 // Version 5 had no btWifi: added after everything else, at its default (Wi-Fi paused while Bluetooth is connected).
 // Version 6 had no autoUpdate or hwRev: they sit in what was padding (whatever the flash held); updates start off, and the
 // plotter counts as the machine as built. Version 7 had no cloudLog (the last padding byte): on.
+// Version 8 had no logDetail: added after its end with three spare bytes; the short log.
 void settingsUpgrade(Settings &s) {
   if (s.magic != SETTINGS_MAGIC) return;
-  if (s.size == SETTINGS_SIZE_V6 && s.version == 7) {      // version 7 had no cloudLog: on (the byte was padding)
-    s.cloudLog = 1;
-    s.version = SETTINGS_VERSION;
-    return;
-  }
-  if (s.size == SETTINGS_SIZE_V6 && s.version == 6) {
-    s.autoUpdate = 0;
-    s.hwRev = DEFAULT_HW_REV;
-    s.cloudLog = 1;
-    s.version = SETTINGS_VERSION;
-    return;
-  }
-  if (s.size == SETTINGS_SIZE_V5 && s.version == 5) {
-    s.btWifi = BTWIFI_PAUSE;
-    s.autoUpdate = 0;
-    s.hwRev = DEFAULT_HW_REV;
-    s.cloudLog = 1;
+  if (s.size == SETTINGS_SIZE_V4 && s.version == 3) { s.ipLast = 200; s.version = 4; }
+  if (s.size == SETTINGS_SIZE_V4 && s.version == 4) { s.backlashX = s.backlashY = 0; s.size = SETTINGS_SIZE_V5; s.version = 5; }
+  if (s.size == SETTINGS_SIZE_V5 && s.version == 5) { s.btWifi = BTWIFI_PAUSE; s.size = SETTINGS_SIZE_V6; s.version = 6; }
+  if (s.size == SETTINGS_SIZE_V6 && s.version == 6) { s.autoUpdate = 0; s.hwRev = DEFAULT_HW_REV; s.version = 7; }
+  if (s.size == SETTINGS_SIZE_V6 && s.version == 7) { s.cloudLog = 1; s.version = 8; }
+  if (s.size == SETTINGS_SIZE_V6 && s.version == 8) {
+    s.logDetail = DEFAULT_LOG_DETAIL;
+    memset(s.spare, 0, sizeof(s.spare));
     s.size = sizeof(Settings);
-    s.version = SETTINGS_VERSION;
-    return;
-  }
-  if (s.size != SETTINGS_SIZE_V4) return;
-  if (s.version == 3) {
-    s.ipLast = 200;
-    s.version = 4;
-  }
-  if (s.version == 4) {
-    s.backlashX = s.backlashY = 0;
-    s.btWifi = BTWIFI_PAUSE;
-    s.autoUpdate = 0;
-    s.hwRev = DEFAULT_HW_REV;
-    s.cloudLog = 1;
-    s.size = sizeof(Settings);
-    s.version = SETTINGS_VERSION;
+    s.version = 9;
   }
 }
 
 bool settingsValid(const Settings &s) {
   return s.magic == SETTINGS_MAGIC && s.version == SETTINGS_VERSION && s.size == sizeof(Settings) &&
          s.stepsPerMmX >= 1 && s.stepsPerMmY >= 1 && s.maxSpeed > 0 &&
-         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1;
+         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1 && s.logDetail <= 1;
 }
 
 // ---------- helpers ----------

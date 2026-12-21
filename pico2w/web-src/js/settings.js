@@ -57,7 +57,10 @@ const GROUPS = [
     // the plotter fetches new releases itself (on the home Wi-Fi, every 5 minutes, never while in use); the app also installs app updates without asking
     ["autoUpdate", "Update by itself (on your home Wi-Fi, looks every 5 minutes, never while in use)", "bool"],
     // which hardware this is (docs/hardware.md): a release installs by itself only on the revisions it lists as working
-    ["hwRev", "Hardware revision (1: as built; updates check it)", "", {min: 1, max: 255, step: 1}]],
+    ["hwRev", "Hardware revision (1: as built; updates check it)", "", {min: 1, max: 255, step: 1}],
+    // both logs (the plotter's and this app's): every command with its timings, or only opened, connections, drawings, alarms and errors
+    ["logDetail", "Detailed logs (every command and how long it took; off: only starts, drawings, alarms and errors)", "bool"],
+    ["cloudLog", "Send logs to the cloud log (so problems can be looked at without copying anything)", "bool"]],
     extra: "wifi"},
 ];
 // a plotter's name as its network host name: "Brave Otter" is penplotter-brave-otter (the firmware does the same)

@@ -12,7 +12,7 @@ export const CLOUD = "https://penplotter-logs.cloudflare-com-cc6.workers.dev/";
 const EVERY = 15000;
 let busy = false, lastWhy = "";
 // why the cloud was not used, logged once each time the reason changes (so a silent failure shows in the app log)
-function why(text) { if (text !== lastWhy) { lastWhy = text; diag.log("cloud", text); } }
+function why(text) { if (text !== lastWhy) { lastWhy = text; diag.detail("cloud", text); } }
 // a page served from this computer is the simulator and the tests: never the cloud unless a test asks (window.__cloudTest).
 // Until 2026-12-20 only the id "sim" was skipped, and a test that renames its simulator took a real queued task.
 const local = () => /^(localhost|127\.|0\.0\.0\.0$|\[::1\]$)/.test(location.hostname) && !window.__cloudTest;

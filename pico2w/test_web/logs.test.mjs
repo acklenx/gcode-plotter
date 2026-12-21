@@ -80,6 +80,24 @@ const saved = await page.evaluate(async () => {
   return (localStorage.getItem("pp.diag") || "").includes("steady 15");
 });
 check(saved, "the app log is saved while lines keep coming, not only once they stop");
+check(/app +opened: build \w+, detailed log/.test(await page.evaluate(() => localStorage.getItem("pp.diag") || "")),"the app log says when the app was opened, and which log it keeps");
+
+// the short log: switched off on the plotter, both logs leave out the moves but keep what matters
+await page.evaluate(() => window.__api.saveSettings({ logDetail: 0 }));
+await until(page, () => !window.__diag.isDetailed(), null, 5000);      // picked up from the plotter's settings
+const devSeq = (await (await fetch(base + "/api/devlog")).json()).seq;
+const appBefore = await page.evaluate(() => window.__diag.after("").next);      // the last line's time
+await page.click("#tab-control");
+await page.click('[aria-label^="Move down"]');
+await until(page, () => window.__S.status && window.__S.status.state === "idle" && !document.getElementById("cmdState").className.includes("busy"), null, 15000);
+await page.waitForTimeout(400);
+const appNew = await page.evaluate(s => window.__diag.after(s).lines, appBefore);
+const devNew = (await (await fetch(base + "/api/devlog?since=" + devSeq)).json()).lines.map(l => l[2]);
+check(!appNew.some(l => / cmd /.test(l)) && !devNew.some(l => /G0/.test(l)), "short log: the move is in neither log: app " + JSON.stringify(appNew) + " plotter " + JSON.stringify(devNew));
+check(await page.evaluate(() => /short from here on/.test(window.__diag.text())), "the app log says it switched to the short log");
+await page.evaluate(() => window.__api.saveSettings({ logDetail: 1 }));
+await until(page, () => window.__diag.isDetailed(), null, 5000);
+check(true, "and back to detailed when the plotter's setting is on again");
 check(errors.length === 0, "no page errors: " + errors.join("; "));
 await browser.close();
 console.log(fails ? `${fails} of ${count} checks FAILED` : `all ${count} log checks passed`);

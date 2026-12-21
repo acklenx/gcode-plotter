@@ -13,6 +13,24 @@ function stamp(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
 }
 
+// Detailed or short. Short keeps what matters: opened and closed, connections and drops, drawings, alarms, errors, updates.
+// Detailed adds every command with its timings, slow answers and the cloud's comings and goings. It follows the plotter's
+// setting (logDetail) when one is connected and is remembered for when none is. The default meant for good is the short log;
+// detailed FOR NOW (2026-12-21): set DETAIL_DEFAULT to false here and DEFAULT_LOG_DETAIL to 0 in lib/plotcore/hal.h.
+export const DETAIL_DEFAULT = true;
+let detailed = DETAIL_DEFAULT;
+try { const v = localStorage.getItem("pp.diagDetail"); if (v === "0" || v === "1") detailed = v === "1"; } catch (e) { /* off */ }
+export const isDetailed = () => detailed;
+export function setDetailed(on) {
+  on = !!on;
+  if (on === detailed) return;
+  detailed = on;
+  try { localStorage.setItem("pp.diagDetail", on ? "1" : "0"); } catch (e) { /* off */ }
+  log("log", on ? "detailed from here on" : "short from here on: opened and closed, connections, drawings, alarms, errors");
+}
+// a line only the detailed log keeps
+export function detail(kind, text) { if (detailed) log(kind, text); }
+
 export function log(kind, text) {
   lines.push(`${stamp()}  ${kind.padEnd(7)} ${String(text).replace(/\s+/g, " ").trim()}`);
   total++;
@@ -27,9 +45,13 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) { /* full or off */ }
 }
 // leaving or hiding the page (switching apps on a phone): save now, the timer may never run
+// (a phone often never says the app was closed when it is swiped away: "hidden" is the last word it is sure to get)
 if (typeof addEventListener === "function") {
-  addEventListener("pagehide", () => { if (saveTimer) save(); });
-  addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && saveTimer) save(); });
+  addEventListener("pagehide", () => { log("app", "closed"); save(); });
+  addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { detail("app", "hidden (in the background, or the screen went off)"); save(); }
+    else detail("app", "shown again");
+  });
 }
 export function setHeader(fn) { header = fn; }
 export function clear() { lines = []; try { localStorage.removeItem(KEY); } catch (e) { /* off */ } }

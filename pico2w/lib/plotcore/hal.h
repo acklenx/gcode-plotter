@@ -115,20 +115,32 @@ struct Settings {
   uint8_t hwRev;                      // which hardware this plotter is (docs/hardware.md): updates install only if they list it as working
   // version 8: send its log and self test to the cloud log (pico2w/cloud) and run the tests queued there. In the last padding byte.
   uint8_t cloudLog;
+  // version 9: the log in detail (every command, with how long it waited and ran) or, off, only what matters: start, drawings
+  // started, finished and stopped, alarms, connections, settings saved, updates. Off unless chosen. Added after version 8's end.
+  uint8_t logDetail;
+  uint8_t spare[3];                   // room for three more one-byte settings without changing the size again (0 until used)
 };
 enum : uint8_t { BTWIFI_PAUSE = 0, BTWIFI_KEEP = 1, BTWIFI_OFF = 2 };
 
 static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
 static_assert(sizeof(Settings) <= 480, "Settings must fit the 512-byte EEPROM area");
 static const uint32_t SETTINGS_MAGIC = 0x504C4F54;   // "PLOT"
-static const uint16_t SETTINGS_VERSION = 8;
+static const uint16_t SETTINGS_VERSION = 9;
 static const uint16_t SETTINGS_SIZE_V4 = 232;         // the size of versions 3 and 4, which had no backlash
 #define BACKLASH_MAX 3.0f
 static_assert(offsetof(Settings, backlashX) == SETTINGS_SIZE_V4, "what versions 3 and 4 saved must stay where it was");
 static const uint16_t SETTINGS_SIZE_V5 = 240;         // the size of version 5, which had no btWifi
 static_assert(offsetof(Settings, btWifi) == SETTINGS_SIZE_V5, "what version 5 saved must stay where it was");
 static const uint16_t SETTINGS_SIZE_V6 = 244;         // the size of version 6: autoUpdate sits in its padding, so the size did not change
-static_assert(sizeof(Settings) == SETTINGS_SIZE_V6, "autoUpdate, hwRev and cloudLog must stay inside version 6's padding");
+static_assert(offsetof(Settings, logDetail) == SETTINGS_SIZE_V6, "autoUpdate, hwRev and cloudLog must stay inside version 6's padding (6 to 8 share its size)");
+static const uint16_t SETTINGS_SIZE_V9 = 248;         // version 9 added logDetail and three spare bytes after version 8's end
+static_assert(sizeof(Settings) == SETTINGS_SIZE_V9, "version 9's size");
+
+// The log's detail on a new plotter and on one upgraded from version 8. The default meant for good is 0, the short log; 1 FOR
+// NOW (2026-12-21, while the Bluetooth and timing work goes on). Set it back to 0 here and in web-src/js/diag.js (DETAIL_DEFAULT).
+#ifndef DEFAULT_LOG_DETAIL
+#define DEFAULT_LOG_DETAIL 1
+#endif
 
 #ifndef DEFAULT_INVERT_X
 #define DEFAULT_INVERT_X 0
