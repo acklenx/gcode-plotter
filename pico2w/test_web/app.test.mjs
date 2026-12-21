@@ -1552,7 +1552,8 @@ check(!(await hv()).menu, "a press anywhere else closes the menu");
   await until(page, () => !document.getElementById("dlg").open && window.__S.status.state === "idle");
   const scv = await page.evaluate(() => ({ st: { ...window.__S.settings }, cal: JSON.parse(localStorage.getItem("plotter.speedcal.sim")) }));
   check(seenV.join("|") === "Top speed, X: rough|Top speed, X: exact|Stage finished", "speed calibration: Top speed, X alone runs only that, then asks whether to save: " + seenV.join(", "));
-  check(scv.st.maxSpeed === sc3.maxSpeed && scv.cal.axes[0].vStall > 7 && scv.cal.axes[1].vOk === scz.cal.axes[1].vOk, "speed calibration: Do not save leaves the plotter's speed, and the result is still remembered beside what was known for Y");
+  check(scv.st.maxSpeed === sc3.maxSpeed && scv.cal.axes[0].vStall > 7 && scv.cal.axes[1].vOk === scz.cal.axes[1].vOk, "speed calibration: Do not save leaves the plotter's speed, and the result is still remembered beside what was known for Y: " +
+    JSON.stringify({ maxSpeed: [scv.st.maxSpeed, sc3.maxSpeed], vStallX: scv.cal.axes[0].vStall, vOkY: [scv.cal.axes[1].vOk, scz.cal.axes[1].vOk] }));
   await page.evaluate(async st => { await fetch("/api/settings", { method: "POST", headers: { "X-Requested-With": "plotter" }, body: `maxSpeed=${st.maxSpeed}\ndrawSpeed=${st.drawSpeed}\naccel=${st.accel}\nstartSpeed=${st.startSpeed}` }); }, sc0);
 }
 
