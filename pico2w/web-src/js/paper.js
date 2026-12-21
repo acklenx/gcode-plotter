@@ -149,18 +149,24 @@ export class Paper {
     c.fillRect(X(0), Y(area.h), area.w * k, area.h * k);
     c.restore();
     // grid
-    // the chosen grid size; while its lines would be closer than 7 px, every 2nd, 5th, 10th... line only. Every 5th is darker.
+    // the chosen grid size. With snap on, every line is drawn: the lines shown are exactly the points that drawing snaps to.
+    // With snap off, while the lines would be closer than 7 px, every 2nd, 5th, 10th... line only. Every 5th is darker.
     let minor = this.grid || 10;
-    for (const m of [2, 2.5, 2, 2, 2.5, 2, 2]) { if (minor * k >= 7) break; minor *= m; }
+    if (!this.snap) for (const m of [2, 2.5, 2, 2, 2.5, 2, 2]) { if (minor * k >= 7) break; minor *= m; }
+    this.gridShown = minor;
     const near = (v, step) => Math.abs(v / step - Math.round(v / step)) < 1e-6;
+    const dense = minor * k < 5;
+    const lineCol = v => near(v, minor * 5) ? (this.snap ? "#1b2a4a55" : "#1b2a4a2e") : this.snap ? (dense ? "#1b2a4a26" : "#1b2a4a38") : "#1b2a4a14";
     c.lineWidth = 1;
+    // snapped lines are not rounded to whole pixels, so a dense grid stays evenly spaced and true to where points land
+    const px = v => this.snap ? v : Math.round(v) + .5;
     for (let i = 0, gx = 0; gx <= area.w + 0.01; gx = ++i * minor) {
-      c.strokeStyle = near(gx, minor * 5) ? "#1b2a4a2e" : this.snap ? "#1b2a4a22" : "#1b2a4a14";
-      c.beginPath(); c.moveTo(Math.round(X(gx)) + .5, Y(0)); c.lineTo(Math.round(X(gx)) + .5, Y(area.h)); c.stroke();
+      c.strokeStyle = lineCol(gx);
+      c.beginPath(); c.moveTo(px(X(gx)), Y(0)); c.lineTo(px(X(gx)), Y(area.h)); c.stroke();
     }
     for (let i = 0, gy = 0; gy <= area.h + 0.01; gy = ++i * minor) {
-      c.strokeStyle = near(gy, minor * 5) ? "#1b2a4a2e" : this.snap ? "#1b2a4a22" : "#1b2a4a14";
-      c.beginPath(); c.moveTo(X(0), Math.round(Y(gy)) + .5); c.lineTo(X(area.w), Math.round(Y(gy)) + .5); c.stroke();
+      c.strokeStyle = lineCol(gy);
+      c.beginPath(); c.moveTo(X(0), px(Y(gy))); c.lineTo(X(area.w), px(Y(gy))); c.stroke();
     }
     c.strokeStyle = col.edge; c.lineWidth = 1.5;
     c.strokeRect(X(0), Y(area.h), area.w * k, area.h * k);

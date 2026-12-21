@@ -144,6 +144,13 @@ await page.locator("label.switch", { has: page.locator("#tapMove") }).click();
 await page.reload();
 await until(page, () => window.__paper && window.__paper.snap === true && window.__paper.grid === 10, null, 8000);
 check(true, "snapping and the grid size are remembered after a reload");
+// the grid drawn is the grid snapped to, however close its lines are on screen (a phone draws 1 mm at about 2 px)
+for (const g of [1, 2, 5]) {
+  await page.evaluate(g => window.__paper.set({grid: g}), g);
+  await page.waitForTimeout(80);
+  const gs = await page.evaluate(() => ({shown: window.__paper.gridShown, k: window.__paper.k}));
+  check(gs.shown === g, `with snap on, the ${g} mm grid is drawn at ${g} mm (drawn ${gs.shown} mm at ${gs.k.toFixed(2)} px/mm)`);
+}
 await page.evaluate(() => { localStorage.removeItem("plotter.snap"); localStorage.removeItem("plotter.grid"); window.__paper.set({snap: false, grid: 10}); });
 // a picture to trace over: chosen from a file, shown faded under the paper fitted to the area, moved by dragging, faded,
 // remembered, removed
