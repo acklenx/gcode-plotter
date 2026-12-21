@@ -35,6 +35,19 @@ for (const f of FONTS) {
   ok(subs.every(s => s.pts.every(p => isFinite(p[0]) && isFinite(p[1]))), f.id + " has no bad numbers");
 }
 
+// connected scripts: in a lowercase word each letter's exit stroke ends where the next letter begins, so the writing joins
+for (const id of ["scripts", "cursive", "scriptc"]) {
+  const bad = [];
+  for (const a of "abcdefghijklmnopqrstuvwxyz") for (const b of "mnhkl") {      // these start with a stroke from their left edge
+    const ends = renderText(a, id)[0].subs.flatMap(s => [s.pts[0], s.pts[s.pts.length - 1]]);
+    const exit = ends.reduce((p, q) => (q[0] > p[0] ? q : p));
+    const pair = renderText(a + b, id)[0].subs, mine = renderText(a, id)[0].subs.length;
+    const start = pair.slice(mine).flatMap(s => [s.pts[0], s.pts[s.pts.length - 1]]).reduce((p, q) => (q[0] < p[0] ? q : p));
+    if (Math.hypot(start[0] - exit[0], start[1] - exit[1]) > 0.6) bad.push(`${a}${b} ${(start[0] - exit[0]).toFixed(1)}`);
+  }
+  ok(!bad.length, `${id}: letters join (the next letter starts where the last one leaves): ${bad.slice(0, 8).join(", ")}`);
+}
+
 // layout
 const two = renderText("Hi\nthere", "futural", {align: "center"});
 ok(two.length === 2, "one shape per line");

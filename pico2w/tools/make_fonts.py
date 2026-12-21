@@ -132,8 +132,33 @@ def hershey_fonts(src):
                 if len(pts) > 1:
                     paths.append(flat(pts))
             glyphs[chr(33 + i)] = [int(ch["o"]) * 2, paths]
+        if fid in JOINED:
+            join_up(glyphs)
         fonts[fid] = {"name": name, "kind": "line", "glyphs": glyphs}
     return fonts
+
+
+# Connected scripts: every lowercase letter leaves by a stroke that ends at one height on its right edge, and the next
+# letter starts at that height on its left edge (x = 0). The source's widths ("o") do not match those exits (off by -3
+# to +5 units), so the letters did not touch. A letter that leaves at the join height advances to exactly its exit.
+JOINED = {"scripts", "cursive", "scriptc"}
+
+
+def join_up(glyphs):
+    lows = [g for c, g in glyphs.items() if "a" <= c <= "z" and g[1]]
+    def exit_y(paths):      # the height of the rightmost stroke end
+        ends = [(p[j], p[j + 1]) for p in paths for j in (0, len(p) - 2)]
+        return max(ends)[1]
+    ys = [exit_y(paths) for _, paths in lows]
+    join = max(set(ys), key=ys.count)      # the height most lowercase letters leave at
+    for c, g in glyphs.items():
+        paths = g[1]
+        if not paths:
+            continue
+        maxx = max(p[i] for p in paths for i in range(0, len(p), 2))
+        exits = [p[j] for p in paths for j in (0, len(p) - 2) if abs(p[j + 1] - join) < 0.01]
+        if exits and abs(max(exits) - maxx) < 0.5:
+            g[0] = rnd(max(exits))
 
 
 def outline_font(path):
