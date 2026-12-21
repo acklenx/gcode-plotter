@@ -284,7 +284,11 @@ for (const sw of await page.$$("#layers .layerbody .switch input")) if (await sw
 await page.waitForTimeout(300);
 const total = await page.evaluate(() => window.__S.plan.lines.length);
 await page.click("#startBtn");
+// its own drawing must start first: the USB test before this one draws the same rings, so its finished job already reads
+// total === done (until 2026-12-21 a question that opened late was missed and that old job was taken for this one)
+await until(page, () => !!document.querySelector("#dlg[open]") || (window.__S.status.job && window.__S.status.job.active), null, 10000);
 if (await page.locator("#dlg[open]").count()) await page.click("#dlgBtns .primary");
+await until(page, () => window.__S.status.job && window.__S.status.job.active, null, 30000);
 await until(page, n => window.__S.status.job.total === n && window.__S.status.job.done === n && window.__S.status.state === "idle", total, 240000);
 const end = await page.evaluate(() => ({ job: window.__S.status.job, sample: window.__ble.sample, http: window.__httpApiCalls, maxWrite: window.__ble.maxWrite }));
 check(end.job.total === total && end.job.done === total && end.job.errors === 0, "a " + total + "-line drawing uploaded and ran over Bluetooth: " + end.job.done + "/" + end.job.total);

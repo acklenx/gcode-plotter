@@ -50,7 +50,7 @@ await ctx2.route("https://playground.axidesigns.com/**", r => r.abort());
 await ctx2.route("https://penplotter-logs.cloudflare-com-cc6.workers.dev/**", r => { hits++; return r.fulfill({ body: '{"tasks":[]}', contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" } }); });
 const p2 = await ctx2.newPage();
 await p2.goto(base);
-await p2.waitForFunction(() => window.__S && window.__S.status && window.__S.settings);
+for (let t0 = Date.now(); !(await p2.evaluate(() => !!(window.__S && window.__S.status && window.__S.settings))) && Date.now() - t0 < 8000;) await p2.waitForTimeout(100);      // (waitForFunction can be refused by the page's script policy)
 await p2.evaluate(() => setInterval(() => { window.__S.status.id = "another"; window.__S.settings.id = "another"; }, 50));      // the status poll puts "sim" back
 await p2.waitForTimeout(7000);      // two task checks and part of an upload round would have gone out
 check(hits === 0, "a page served from this computer never calls the cloud, even with its plotter renamed (" + hits + " calls)");
