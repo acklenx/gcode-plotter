@@ -7,13 +7,13 @@
 <meta name="description" content="Control panel for the Pico 2 W pen plotter: move the pen, draw SVG files in several colours, create patterns and text, and send G-code.">
 <meta name="theme-color" content="#0b0f17">
 <meta name="color-scheme" content="dark light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http: https://playground.axidesigns.com https://penplotter-logs.cloudflare-com-cc6.workers.dev; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' http: https://playground.axidesigns.com https://penplotter-logs.cloudflare-com-cc6.workers.dev; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.h-954d3168.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.h-5f95713b.png">
 <link rel="preload" href="fonts/space-grotesk.h-06408904.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.h-e7a84c3d.css">
-<script type="module" src="app.h-77a067d3.js"></script>
+<script type="module" src="app.h-9922480e.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
@@ -419,6 +419,15 @@
         <div id="sketchWrap" hidden>
           <div class="swatches" id="sketchColors" role="radiogroup" aria-label="Sketch colour"></div>
           <div class="row"><button class="btn small" id="sketchUndo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button><button class="btn small" id="sketchClear" type="button"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear</span></button></div>
+          <h3>Trace over a picture</h3>
+          <p class="note">Shown faded under the paper to draw over by hand; never plotted. You can also paste a picture or its link.</p>
+          <div class="row"><button class="btn small" id="refFile" type="button"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span>Choose a picture</span></button><button class="btn small" id="refUrl" type="button"><span>Picture from a link</span></button></div>
+          <input type="file" id="refFileIn" accept="image/*" class="visually-hidden" tabindex="-1" aria-label="Choose a picture to trace over">
+          <div id="refCtl" hidden>
+            <label class="switch"><input type="checkbox" id="refAdjust"><span class="track"></span><span>Move and resize the picture (drag it, or its corner)</span></label>
+            <label class="num">Strength<input type="range" id="refAlpha" min="0.1" max="1" step="0.05" value="0.4"></label>
+            <div class="row"><button class="btn small ghost" id="refHide" type="button">Hide</button><button class="btn small ghost" id="refRemove" type="button">Remove the picture</button></div>
+          </div>
         </div>
         <div id="photoWrap" hidden>
           <button class="drop" id="photoDrop" type="button"><svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg><b>Choose a photo or picture</b><span>It stays on this device</span></button>

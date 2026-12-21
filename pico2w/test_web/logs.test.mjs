@@ -144,7 +144,34 @@ await page.locator("label.switch", { has: page.locator("#tapMove") }).click();
 await page.reload();
 await until(page, () => window.__paper && window.__paper.snap === true && window.__paper.grid === 10, null, 8000);
 check(true, "snapping and the grid size are remembered after a reload");
-await page.evaluate(() => { localStorage.removeItem("plotter.snap"); localStorage.removeItem("plotter.grid"); });
+await page.evaluate(() => { localStorage.removeItem("plotter.snap"); localStorage.removeItem("plotter.grid"); window.__paper.set({snap: false, grid: 10}); });
+// a picture to trace over: chosen from a file, shown faded under the paper fitted to the area, moved by dragging, faded,
+// remembered, removed
+await page.click("#tab-create");
+await page.click('#toolGrid [data-id="sketch"]');
+await page.setInputFiles("#refFileIn", new URL("./colors.svg", import.meta.url).pathname);
+await until(page, () => !!window.__ref && !!window.__ref() && window.__paper.ref && window.__paper.ref.img, null, 5000);
+const r1 = await page.evaluate(() => ({ r: window.__ref(), a: window.__paper.area }));
+check(r1.r.show && r1.r.alpha === 0.4 && r1.r.w <= r1.a.w + 0.01 && r1.r.h <= r1.a.h + 0.01 && (Math.abs(r1.r.w - r1.a.w) < 0.01 || Math.abs(r1.r.h - r1.a.h) < 0.01),
+  "a picture to trace over is shown faded under the paper, fitted to the drawing area: " + JSON.stringify(r1.r));
+await page.locator("label.switch", { has: page.locator("#refAdjust") }).click();
+const qb = await page.locator("#paper").boundingBox(), qg = await page.evaluate(() => ({ k: window.__paper.k, ox: window.__paper.ox, oy: window.__paper.oy }));
+const cx = r1.r.x + r1.r.w / 2, cy = r1.r.y + r1.r.h / 2;
+await page.mouse.move(qb.x + qg.ox + cx * qg.k, qb.y + qg.oy - cy * qg.k);
+await page.mouse.down();
+await page.mouse.move(qb.x + qg.ox + (cx - 10) * qg.k, qb.y + qg.oy - cy * qg.k, { steps: 5 });
+await page.mouse.up();
+const r2 = await page.evaluate(() => window.__ref());
+check(Math.abs(r2.x - (r1.r.x - 10)) < 0.5 && Math.abs(r2.y - r1.r.y) < 0.5, `while adjusting, dragging the picture moves it (x ${r1.r.x.toFixed(1)} -> ${r2.x.toFixed(1)}, y ${r1.r.y.toFixed(2)} -> ${r2.y.toFixed(2)})`);
+await page.fill("#refAlpha", "0.7"); await page.dispatchEvent("#refAlpha", "input"); await page.dispatchEvent("#refAlpha", "change");
+check(await page.evaluate(() => window.__ref().alpha === 0.7), "the strength slider fades it in and out");
+await page.reload();
+await until(page, () => window.__ref && window.__ref() && Math.abs(window.__ref().alpha - 0.7) < 1e-6, null, 8000);
+check(Math.abs((await page.evaluate(() => window.__ref().x)) - r2.x) < 0.01, "the picture and where it was put are remembered after a reload");
+await page.click("#tab-create");
+await page.click('#toolGrid [data-id="sketch"]');
+await page.click("#refRemove");
+check(await page.evaluate(() => window.__ref() === null && !window.__paper.ref), "Remove takes the picture away");
 // a move started elsewhere (the cloud, USB, another phone) shows in the readout within a third of a second or so, not a second
 await page.click("#tab-control");
 await until(page, () => window.__S.status && window.__S.status.state === "idle", null, 10000);

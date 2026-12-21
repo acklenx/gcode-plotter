@@ -21,6 +21,9 @@ export class Paper {
     this.selMore = [];          // boxes of the other selected layers
     this.selBox = null;         // {x0,y0,x1,y1,move,resize}: box round the selected layer
     this.dragT = null;          // {id,s,ax,ay,dx,dy}: the selected layer as it is being dragged
+    this.ref = null;            // {img, x, y, w, h, alpha, show}: a picture to trace over (refimg.js)
+    this.refAdjust = false;     // dragging moves and resizes the picture instead of drawing
+    this.onRefChange = null;    // called after the picture was moved or resized
     this.snap = false;          // snap to grid: taps, drawn points and dragged layers land on the grid
     this.grid = 10;             // the grid's size in mm (also the lines drawn)
     this.dirty = true;
@@ -36,7 +39,32 @@ export class Paper {
     const grabPx = e => (e.pointerType === "touch" ? 22 : 11);
     // a corner handle of the selected layer wins over everything else, so a layer can always be resized
     const onHandle = (p, e) => { const b = this.selBox, g = grabPx(e) / this.k; return !!(b && b.resize && [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].some(c => Math.hypot(p[0] - c[0], p[1] - c[1]) <= g)); };
+    // adjusting the picture to trace over: drag it to move it, drag its bottom-right corner to resize it (proportions kept)
+    let refDrag = null;
     canvas.addEventListener("pointerdown", e => {
+      if (this.refAdjust && this.ref && this.ref.show) {
+        const p = at(e), r = this.ref, g = grabPx(e) / this.k;
+        const mode = Math.hypot(p[0] - (r.x + r.w), p[1] - r.y) <= g ? "size" : (p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h ? "move" : null);
+        if (!mode) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        refDrag = {mode, p0: p, r0: {...r}};
+        return;
+      }
+    }, true);
+    canvas.addEventListener("pointermove", e => {
+      if (!refDrag) return;
+      e.stopImmediatePropagation();
+      const p = at(e), r = this.ref, {r0, p0} = refDrag, dx = p[0] - p0[0], dy = p[1] - p0[1];
+      if (refDrag.mode === "move") { const s = snapP([r0.x + dx, r0.y + dy]); r.x = s[0]; r.y = s[1]; }
+      else { const top = r0.y + r0.h; r.w = Math.max(5, r0.w + dx); r.h = r.w * r0.h / r0.w; r.y = top - r.h; }
+      this.dirty = true;
+    }, true);
+    const refStop = e => { if (!refDrag) return; e.stopImmediatePropagation(); refDrag = null; if (this.onRefChange) this.onRefChange(); };
+    canvas.addEventListener("pointerup", refStop, true);
+    canvas.addEventListener("pointercancel", refStop, true);
+    canvas.addEventListener("pointerdown", e => {
+      if (refDrag) return;      // the picture took this press
       const p = at(e);
       if (this.pick && this.picker && !this.tapMode && (!this.sketch || (!this.ownSketch() && onHandle(p, e)))) {
         if (this.picker.down(p[0], p[1], (e.pointerType === "touch" ? 14 : 7) / this.k, grabPx(e) / this.k, e.ctrlKey || e.metaKey || e.shiftKey)) {
@@ -145,6 +173,16 @@ export class Paper {
 
     c.save();
     c.beginPath(); c.rect(X(0) - 1, Y(area.h) - 1, area.w * k + 2, area.h * k + 2); c.clip();
+    // the picture to trace over (refimg.js): faded, under everything, never plotted; with its box and corner while adjusting
+    const r = this.ref;
+    if (r && r.show && r.img) {
+      c.save(); c.globalAlpha = r.alpha; c.drawImage(r.img, X(r.x), Y(r.y + r.h), r.w * k, r.h * k); c.restore();
+      if (this.refAdjust) {
+        c.setLineDash([5, 4]); c.strokeStyle = col.acc; c.lineWidth = 1.5;
+        c.strokeRect(X(r.x), Y(r.y + r.h), r.w * k, r.h * k); c.setLineDash([]);
+        c.fillStyle = col.acc; c.fillRect(X(r.x + r.w) - 6, Y(r.y) - 6, 12, 12);
+      }
+    }
     if (this.ghost) {
       const g = this.ghost;
       c.setLineDash([6, 5]); c.strokeStyle = col.acc; c.lineWidth = 1.5;

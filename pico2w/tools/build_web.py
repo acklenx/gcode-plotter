@@ -102,7 +102,7 @@ def main():
     # GitHub Pages cannot set headers; there the <meta> policy in index.html still applies.
     with open(os.path.join(SITE, "_headers"), "w") as hf:
         hf.write("/*\n"
-                 "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+                 "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; "
                  "connect-src 'self' http: https://playground.axidesigns.com https://penplotter-logs.cloudflare-com-cc6.workers.dev; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
                  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n"
                  "  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n"

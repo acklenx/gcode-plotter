@@ -7,7 +7,7 @@
 
 const HeaderPair SECURITY_HEADERS[] = {
     {"Content-Security-Policy",
-     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; "
      "connect-src 'self' http: https://playground.axidesigns.com https://penplotter-logs.cloudflare-com-cc6.workers.dev; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; "
      "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
     {"X-Content-Type-Options", "nosniff"},
