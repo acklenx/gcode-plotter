@@ -76,6 +76,7 @@ export function timingText() {
 export async function send(lines, quiet) {
   const t = timing.last = {lines: [].concat(lines), sent: performance.now(), mode: conn.mode, expect: expectedSecs([].concat(lines))};
   try {
+    emit("expectmove", [].concat(lines));      // the pen on the screen sets off now (live.js), not at the next report
     const r = await api.gcode(lines);
     t.accepted = performance.now();
     if (S.status && S.status.state === "idle") { S.status.state = "moving"; emit("status"); }

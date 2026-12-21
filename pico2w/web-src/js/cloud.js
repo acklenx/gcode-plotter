@@ -5,7 +5,7 @@
 // and the upload is a plain fetch, so nothing here ever holds up a button press.
 import {S} from "./app.js";
 import {api, conn} from "./api.js";
-import {on} from "./util.js";
+import {on, emit} from "./util.js";
 import * as diag from "./diag.js";
 
 export const CLOUD = "https://penplotter-logs.cloudflare-com-cc6.workers.dev/";
@@ -78,6 +78,7 @@ async function runTask(id, t) {
     if (!lines.length || lines.length > 20 || bad) return result(id, t.id, [`refused: ${bad ? "not an allowed command: " + bad : "1 to 20 lines"}`]);
     const before = S.status ? `${S.status.x},${S.status.y} ${S.status.state}` : "?";
     let r;
+    emit("expectmove", lines);      // shown on the screen as it sets off, like a button's move
     try { r = await api.gcode(lines); } catch (e) { return result(id, t.id, [`failed after ${ms()}: ${e.message}`]); }
     const answered = ms();
     // until the plotter says it is idle again (or 60 s)

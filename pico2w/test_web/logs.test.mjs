@@ -106,6 +106,27 @@ check(await page.evaluate(() => /short from here on/.test(window.__diag.text()))
 await page.evaluate(() => window.__api.saveSettings({ logDetail: 1 }));
 await until(page, () => window.__diag.isDetailed(), null, 5000);
 check(true, "and back to detailed when the plotter's setting is on again");
+// a move the app sends: the pen on the screen sets off at once along it (before any report), and settles on the reported place
+await page.click("#tab-control");
+await until(page, () => window.__S.status && window.__S.status.state === "idle", null, 10000);
+await page.click('#stepSeg [data-step="5"]');
+// (the simulator runs 40 times faster than a real plotter, so the screen's own reckoning is checked with the move announced but
+// not sent: it must glide along it at the real plotter's speed, about 0.9 s for 5 mm here)
+const sx = await page.evaluate(() => window.__live().shown.x);
+await page.evaluate(() => window.__emit("expectmove", ["G91", "G0 X5 Y0", "G90"]));
+await page.waitForTimeout(300);
+const mid = await page.evaluate(() => window.__live());
+check(mid.ahead && mid.shown.x > sx + 0.3 && mid.shown.x < sx + 4.7, `the pen on the screen sets off along a move as it is sent, at the plotter's speed (${sx.toFixed(2)} -> ${mid.shown.x.toFixed(2)} after 0.3 s)`);
+await until(page, () => !window.__live().ahead, null, 5000);      // nothing really moved: it goes back to the reports
+await page.waitForTimeout(400);                                    // (gliding back takes 0.26 s)
+check(Math.abs(await page.evaluate(() => window.__live().shown.x) - sx) < 0.3, "a move that never happens is dropped, back to where the plotter says the pen is");
+// and a real one ends where the plotter says
+await page.click('[aria-label^="Move right"]');
+await until(page, () => window.__S.status.state === "idle" && !window.__live().ahead && window.__S.status.x > 0, null, 8000);
+const endS = await page.evaluate(() => [window.__live().shown.x, window.__S.status.x]);
+check(Math.abs(endS[0] - endS[1]) < 0.05 && Math.abs(endS[1] - (sx + 5)) < 0.2, "and settles where the plotter says it is: " + JSON.stringify(endS));
+await page.click('[aria-label^="Move left"]');
+await until(page, () => window.__S.status.state === "idle" && !window.__live().ahead, null, 8000);
 // a move started elsewhere (the cloud, USB, another phone) shows in the readout within a third of a second or so, not a second
 await page.click("#tab-control");
 await until(page, () => window.__S.status && window.__S.status.state === "idle", null, 10000);

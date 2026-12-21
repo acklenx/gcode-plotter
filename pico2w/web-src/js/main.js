@@ -345,6 +345,7 @@ S.paper = new Paper($("paper"), $("paperWrap"));
 window.__S = S;            // handles for the automated tests
 window.__api = api;
 window.__diag = diag;
+window.__emit = emit;
 watchForPlotters(() => render());
 window.__clear = () => { clearAll(); resetHistory(); };
 window.__replan = replan;

@@ -22,13 +22,80 @@ function model(lines) {
 }
 const lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
+// ---------- a move the app is about to send ----------
+// Buttons and the cloud's tests raise "expectmove" with the lines just before they go out. The pen on the screen sets off along
+// them at once, at the speeds the plotter will use (start speed, acceleration, top speed, the speed override), and each report
+// from the plotter puts it back in step. Until 2026-12-21 it only glided to each report, so it trailed the real pen.
+let ahead = null;       // {segs: [{a, b, sec}], at, total}
+function moveSecs(d, st, g1) {
+  const v = Math.max(0.1, g1 ? (st.drawSpeed || st.maxSpeed) : st.maxSpeed), v0 = Math.min(st.startSpeed || v, v), a = Math.max(0.1, st.accel || 10);
+  const da = (v * v - v0 * v0) / (2 * a);
+  if (2 * da >= d) return 2 * (Math.sqrt(v0 * v0 + a * d) - v0) / a;      // never reaches top speed
+  return 2 * (v - v0) / a + (d - 2 * da) / v;
+}
+function expectMove(lines) {
+  const st = S.settings, s = S.status;
+  if (!st || !s || !st.maxSpeed || s.state === "drawing") return;
+  let abs = true, x = s.x, y = s.y;
+  const segs = [];
+  for (const l of [].concat(lines)) {
+    const u = String(l).trim().toUpperCase();
+    if (/^G90\b/.test(u)) abs = true;
+    else if (/^G91\b/.test(u)) abs = false;
+    else if (/^G[01]\b/.test(u)) {
+      const val = k => { const m = new RegExp(k + "(-?[\\d.]+)").exec(u); return m ? +m[1] : null; };
+      const nx = val("X"), ny = val("Y");
+      const tx = nx === null ? x : abs ? nx : x + nx, ty = ny === null ? y : abs ? ny : y + ny, d = Math.hypot(tx - x, ty - y);
+      if (d > 0.01) segs.push({a: [x, y], b: [tx, ty], sec: moveSecs(d, st, /^G1\b/.test(u))});
+      x = tx; y = ty;
+    }
+  }
+  if (!segs.length) return;
+  ahead = {segs, at: now(), total: segs.reduce((n, g) => n + g.sec, 0)};
+  tween = null;
+  shown.x = segs[0].a[0]; shown.y = segs[0].a[1];
+}
+// where the expected move puts the pen after `sec` seconds
+function aheadAt(sec) {
+  for (const g of ahead.segs) { if (sec < g.sec) return lerp(g.a, g.b, sec / g.sec); sec -= g.sec; }
+  const g = ahead.segs[ahead.segs.length - 1];
+  return g.b;
+}
+// how many seconds into the expected move a reported place is: its nearest point on the path
+function aheadSecs(x, y) {
+  let best = Infinity, at = 0, t0 = 0;
+  for (const g of ahead.segs) {
+    const [a, b] = [g.a, g.b], L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+    const f = L2 > 1e-9 ? Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / L2)) : 0;
+    const p = lerp(a, b, f), dd = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+    if (dd < best) { best = dd; at = t0 + f * g.sec; }
+    t0 += g.sec;
+  }
+  return {at, off: Math.sqrt(best)};
+}
+
 // A report has come in.
 function onStatus() {
   const st = S.status;
-  if (!S.online || !st) { anchor = null; return; }
+  if (!S.online || !st) { anchor = null; ahead = null; return; }
   if (last && last.st === st) return;                 // the page redraws itself often; only a new report from the plotter counts
   if (!last) { shown.x = st.x; shown.y = st.y; shown.down = !!st.pen; }          // the first report: start where the pen is
   last = {st, at: now(), sx: Math.round(st.x * S.settings.stepsPerMmX), sy: Math.round(st.y * S.settings.stepsPerMmY)};
+  if (ahead && st.state !== "drawing") {
+    const speed = (st.override || 100) / 100, gone = (now() - ahead.at) / 1000 * speed, end = ahead.segs[ahead.segs.length - 1].b;
+    const atEnd = Math.hypot(st.x - end[0], st.y - end[1]) < 0.3;
+    if (st.state === "idle" && atEnd) { ahead = null; tween = null; shown.x = st.x; shown.y = st.y; shown.down = !!st.pen; return; }
+    if (st.state === "idle" && !atEnd) {
+      if (gone < 0.6) return;                                                             // a report from before it set off
+      if (aheadSecs(st.x, st.y).at < 0.01 && gone < ahead.total + 1.5) return;            // still at the start: not under way yet
+      // otherwise it stopped part way: follow the reports again (below)
+    }
+    if (st.state !== "idle") {
+      const {at, off} = aheadSecs(st.x, st.y);
+      if (off < 2) { ahead.at = now() - at / speed * 1000; shown.down = !!st.pen; return; }      // in step again from here
+    }
+    ahead = null;      // it did something else (stopped, another command): follow the reports again
+  }
   const job = st.state === "drawing" ? liveLine(st) : null;
   if (job) {
     const m = model(job.lines), i = Math.min(job.i, m.end.length - 1), a = m.start[i], b = m.end[i];
@@ -66,6 +133,9 @@ function frame() {
       const d0 = plan.lineDist[Math.min(i, plan.lineDist.length - 1)], d1 = plan.lineDist[Math.min(i + 1, plan.lineDist.length - 1)];
       progress = d0 + (d1 - d0) * f;
     }
+  } else if (ahead) {
+    const speed = (S.status.override || 100) / 100, p = aheadAt(Math.min(ahead.total, (t - ahead.at) / 1000 * speed));
+    shown.x = p[0]; shown.y = p[1];
   } else if (tween) {
     const f = Math.min(1, (t - tween.at) / tween.ms), p = lerp(tween.from, tween.to, f);
     shown.x = p[0]; shown.y = p[1];
@@ -111,7 +181,8 @@ function lights(t) {
 }
 
 export function initLive() {
-  window.__live = () => ({anchor: anchor && {i: anchor.i, f: anchor.f, age: now() - anchor.at, sec: anchor.m.sec[anchor.i], start: anchor.m.start[anchor.i], end: anchor.m.end[anchor.i]}, shown: {...shown}, tween: !!tween});      // for the automated tests
+  window.__live = () => ({anchor: anchor && {i: anchor.i, f: anchor.f, age: now() - anchor.at, sec: anchor.m.sec[anchor.i], start: anchor.m.start[anchor.i], end: anchor.m.end[anchor.i]}, shown: {...shown}, tween: !!tween, ahead: !!ahead});      // for the automated tests
   on("status", () => setTimeout(onStatus, 0));       // after the line-by-line view has found its place
+  on("expectmove", expectMove);
   requestAnimationFrame(frame);
 }
