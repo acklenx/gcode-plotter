@@ -1,6 +1,6 @@
 // Boot, tabs, the status loop and everything in the header and job bar.
 import {initLink, link} from "./link.js";      // first: a link that was followed sets the screen and windows up before anything else reads them
-import {$, h, on, emit, toast, prefs, fmtTime, segmented, confirmBox} from "./util.js";
+import {$, h, on, emit, toast, prefs, fmtTime, segmented, confirmBox, dialog} from "./util.js";
 import {api, conn, pending} from "./api.js";
 import {S, loadSettings, jobActive, noteStatus, connKey, timingText} from "./app.js";
 import * as diag from "./diag.js";
@@ -255,6 +255,26 @@ $("cancelBtn").onclick = async () => {
 $("pauseBtn").onclick = () => api.pause().catch(e => toast(e.message, "err"));
 $("resumeBtn").onclick = () => api.resume().catch(e => toast(e.message, "err"));
 $("fitBtn").onclick = () => S.paper.resize();
+// Grid: snap to grid (taps, drawn points, dragged layers) and its size, remembered on this phone or computer
+const GRID_SIZES = [1, 2, 5, 10, 20];
+function applyGrid() {
+  const snap = !!prefs.get("snap", false), grid = GRID_SIZES.includes(prefs.get("grid", 10)) ? prefs.get("grid", 10) : 10;
+  S.paper.set({snap, grid});
+  const b = $("gridBtn");
+  b.setAttribute("aria-pressed", snap ? "true" : "false");
+  b.title = `Grid ${grid} mm${snap ? ", snapping" : ""}: snap to grid and grid size`;
+}
+$("gridBtn").onclick = () => {
+  const snapIn = h("input", {type: "checkbox", id: "snapChk"});
+  snapIn.checked = !!prefs.get("snap", false);
+  snapIn.onchange = () => { prefs.set("snap", snapIn.checked); applyGrid(); };
+  const sizes = h("div", {class: "seg", role: "radiogroup", "aria-label": "Grid size", id: "gridSeg"},
+    ...GRID_SIZES.map(g => h("button", {type: "button", role: "radio", "aria-checked": g === S.paper.grid ? "true" : "false", "data-grid": String(g), text: g + " mm"})));
+  segmented(sizes, "grid", v => { prefs.set("grid", +v); applyGrid(); });
+  dialog({title: "Grid", body: [
+    h("label", {class: "switch wide"}, snapIn, h("span", {class: "track"}), h("span", {text: "Snap to grid: taps, drawn points and dragged layers land on it"})),
+    h("p", {text: "Grid size"}), sizes], buttons: [{label: "Done", value: null, kind: "primary"}]});
+};
 $("travelBtn").onclick = e => {
   const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true";
   b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -342,6 +362,7 @@ async function poll() {
 
 // ---------- boot ----------
 S.paper = new Paper($("paper"), $("paperWrap"));
+applyGrid();
 window.__S = S;            // handles for the automated tests
 window.__api = api;
 window.__diag = diag;

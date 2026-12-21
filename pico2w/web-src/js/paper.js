@@ -21,9 +21,15 @@ export class Paper {
     this.selMore = [];          // boxes of the other selected layers
     this.selBox = null;         // {x0,y0,x1,y1,move,resize}: box round the selected layer
     this.dragT = null;          // {id,s,ax,ay,dx,dy}: the selected layer as it is being dragged
+    this.snap = false;          // snap to grid: taps, drawn points and dragged layers land on the grid
+    this.grid = 10;             // the grid's size in mm (also the lines drawn)
     this.dirty = true;
     new ResizeObserver(() => this.resize()).observe(wrap);
     const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left - this.ox) / this.k, (this.oy - (e.clientY - r.top)) / this.k]; };
+    const snapP = p => { if (!this.snap) return p; const g = this.grid; return [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g]; };
+    // a dragged layer moves in whole grid steps from where it was picked up, keeping its own offset from the grid
+    let downRaw = null, downSnap = null;
+    const dragP = p => { if (!this.snap || !downRaw) return p; const s = snapP(p); return [downRaw[0] + s[0] - downSnap[0], downRaw[1] + s[1] - downSnap[1]]; };
     const inside = ([x, y]) => x >= 0 && y >= 0 && x <= this.area.w && y <= this.area.h;
     const clampTo = ([x, y]) => [Math.min(this.area.w, Math.max(0, x)), Math.min(this.area.h, Math.max(0, y))];
     let drawing = false, picking = false;
@@ -34,6 +40,7 @@ export class Paper {
       const p = at(e);
       if (this.pick && this.picker && !this.tapMode && (!this.sketch || (!this.ownSketch() && onHandle(p, e)))) {
         if (this.picker.down(p[0], p[1], (e.pointerType === "touch" ? 14 : 7) / this.k, grabPx(e) / this.k, e.ctrlKey || e.metaKey || e.shiftKey)) {
+          downRaw = p; downSnap = snapP(p);
           e.preventDefault();
           canvas.setPointerCapture(e.pointerId);
           picking = true;
@@ -45,17 +52,25 @@ export class Paper {
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
         drawing = true;
-        this.sketch.down(p[0], p[1]);
+        const s = clampTo(snapP(p));
+        this.sketch.down(s[0], s[1]);
         return;
       }
       if (!this.tapMode || !this.onTap) return;
-      if (inside(p)) { e.preventDefault(); this.onTap(p[0], p[1]); }
+      if (inside(p)) { e.preventDefault(); const s = clampTo(snapP(p)); this.onTap(s[0], s[1]); }
     });
+    let lastSnap = null;
     canvas.addEventListener("pointermove", e => {
-      if (picking && this.picker) { const p = at(e); this.picker.move(p[0], p[1]); return; }
-      if (drawing && this.sketch) { const p = clampTo(at(e)); this.sketch.move(p[0], p[1]); }
+      if (picking && this.picker) { const p = dragP(at(e)); this.picker.move(p[0], p[1]); return; }
+      if (drawing && this.sketch) {
+        const p = clampTo(snapP(at(e)));
+        if (this.snap && lastSnap && lastSnap[0] === p[0] && lastSnap[1] === p[1]) return;      // still on the same grid point
+        lastSnap = p;
+        this.sketch.move(p[0], p[1]);
+      }
     });
     const stop = () => {
+      lastSnap = null; downRaw = downSnap = null;
       if (picking) { picking = false; if (this.picker) this.picker.up(); return; }
       if (!drawing) return;
       drawing = false;
@@ -106,14 +121,17 @@ export class Paper {
     c.fillRect(X(0), Y(area.h), area.w * k, area.h * k);
     c.restore();
     // grid
-    const minor = k * 10 >= 14 ? 10 : (k * 50 >= 14 ? 50 : 100);
+    // the chosen grid size; while its lines would be closer than 7 px, every 2nd, 5th, 10th... line only. Every 5th is darker.
+    let minor = this.grid || 10;
+    for (const m of [2, 2.5, 2, 2, 2.5, 2, 2]) { if (minor * k >= 7) break; minor *= m; }
+    const near = (v, step) => Math.abs(v / step - Math.round(v / step)) < 1e-6;
     c.lineWidth = 1;
-    for (let gx = 0; gx <= area.w + 0.01; gx += minor) {
-      c.strokeStyle = gx % 50 === 0 ? "#1b2a4a2e" : "#1b2a4a14";
+    for (let i = 0, gx = 0; gx <= area.w + 0.01; gx = ++i * minor) {
+      c.strokeStyle = near(gx, minor * 5) ? "#1b2a4a2e" : this.snap ? "#1b2a4a22" : "#1b2a4a14";
       c.beginPath(); c.moveTo(Math.round(X(gx)) + .5, Y(0)); c.lineTo(Math.round(X(gx)) + .5, Y(area.h)); c.stroke();
     }
-    for (let gy = 0; gy <= area.h + 0.01; gy += minor) {
-      c.strokeStyle = gy % 50 === 0 ? "#1b2a4a2e" : "#1b2a4a14";
+    for (let i = 0, gy = 0; gy <= area.h + 0.01; gy = ++i * minor) {
+      c.strokeStyle = near(gy, minor * 5) ? "#1b2a4a2e" : this.snap ? "#1b2a4a22" : "#1b2a4a14";
       c.beginPath(); c.moveTo(X(0), Math.round(Y(gy)) + .5); c.lineTo(X(area.w), Math.round(Y(gy)) + .5); c.stroke();
     }
     c.strokeStyle = col.edge; c.lineWidth = 1.5;

@@ -127,6 +127,24 @@ const endS = await page.evaluate(() => [window.__live().shown.x, window.__S.stat
 check(Math.abs(endS[0] - endS[1]) < 0.05 && Math.abs(endS[1] - (sx + 5)) < 0.2, "and settles where the plotter says it is: " + JSON.stringify(endS));
 await page.click('[aria-label^="Move left"]');
 await until(page, () => window.__S.status.state === "idle" && !window.__live().ahead, null, 8000);
+// snap to grid: the Grid button sets snapping and the size; a tap at (37, 22) with a 10 mm grid sends the pen to (40, 20)
+await page.click("#gridBtn");
+await page.waitForSelector("#dlg[open] #snapChk");
+await page.locator("#dlg label.switch", { has: page.locator("#snapChk") }).click();
+await page.click('#gridSeg [data-grid="10"]');
+await page.click('#dlgBtns button:has-text("Done")');
+check(await page.evaluate(() => window.__paper.snap === true && window.__paper.grid === 10 && document.getElementById("gridBtn").getAttribute("aria-pressed") === "true"), "the Grid button turns snapping on, with a 10 mm grid");
+await page.locator("label.switch", { has: page.locator("#tapMove") }).click();
+const pbox = await page.locator("#paper").boundingBox(), pg = await page.evaluate(() => ({ k: window.__paper.k, ox: window.__paper.ox, oy: window.__paper.oy }));
+await page.mouse.click(pbox.x + pg.ox + 37 * pg.k, pbox.y + pg.oy - 22 * pg.k);
+let snapS = null;
+for (const t0 = Date.now(); Date.now() - t0 < 10000;) { snapS = await (await fetch(base + "/api/status")).json(); if (snapS.state === "idle" && Math.abs(snapS.x - 40) < 0.2 && Math.abs(snapS.y - 20) < 0.2) break; await new Promise(r => setTimeout(r, 50)); }
+check(Math.abs(snapS.x - 40) < 0.2 && Math.abs(snapS.y - 20) < 0.2, `a tap at (37, 22) snaps to the grid: the pen goes to (40, 20), got (${snapS.x}, ${snapS.y})`);
+await page.locator("label.switch", { has: page.locator("#tapMove") }).click();
+await page.reload();
+await until(page, () => window.__paper && window.__paper.snap === true && window.__paper.grid === 10, null, 8000);
+check(true, "snapping and the grid size are remembered after a reload");
+await page.evaluate(() => { localStorage.removeItem("plotter.snap"); localStorage.removeItem("plotter.grid"); });
 // a move started elsewhere (the cloud, USB, another phone) shows in the readout within a third of a second or so, not a second
 await page.click("#tab-control");
 await until(page, () => window.__S.status && window.__S.status.state === "idle", null, 10000);
