@@ -325,9 +325,13 @@ The ribs carry the rail's twist into the Y carriages, which is what keeps the pe
 3. Lay the bracket over the boards. Put a screw through each of its four corners. They go through
    the bracket and the board; the rear two also go through the frame's back bar into the tongues,
    which is what holds the plate to the frame.
-4. Press the Pico onto the two squares on the Pico plate, with its pins pointing through to the
-   back.
-5. Stand the Pico plate in the slot in the block, and put the last screw in from behind.
+4. **On the bench, not in the machine:** press the Pico onto the two squares on the Pico plate,
+   with its pins pointing through to the back. Once the plate stands in its slot there is no room
+   to bring the Pico onto it: its pins have to start about 9 mm in front of where they end up,
+   where the driver boards are. The squares' crush ribs are meant to be tight; if they are too
+   tight, shave them a little with a knife.
+5. Push the X rail to the front, lower the plate with the Pico on it straight down into the slot
+   in the block, and put the last screw in from behind.
 
 Optional: an upright Pico mount (plate 4) goes in the same slot with the same screw, in place of
 the Pico plate. The Pico slides down into it from the top, USB socket up, and the jumpers plug
