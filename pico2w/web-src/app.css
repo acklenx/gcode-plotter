@@ -114,6 +114,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .gobtn .ic{width:18px;height:18px}
 .btn.grow{flex:1}
 .stopbtn{min-height:40px;padding:6px 14px;font-weight:700;letter-spacing:.02em}
+/* while the machine moves, Stop pulses gently, and a second one sits on top of any open dialog (main.js stopInReach) */
+@keyframes stoppulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--danger) 30%,transparent);background:color-mix(in srgb,var(--danger) 22%,var(--danger-bg))}}
+body.moving .stopbtn{animation:stoppulse 1.8s ease-in-out infinite}
+.stopfloat{position:fixed;top:8px;right:12px;z-index:5}
+.stopfloat[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){body.moving .stopbtn{box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 30%,transparent)}}
 .iconbtn{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:1px solid transparent;background:transparent;cursor:pointer;color:var(--mut)}
 .iconbtn:hover{color:var(--ink);background:var(--card2)}
 .iconbtn[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
@@ -453,7 +459,7 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 .ledtext{font-size:11.5px;color:var(--mut);max-width:210px}
 .gtip p{white-space:pre-line}
 @media(max-width:979px){.leds{gap:2px 10px;padding:4px 2px 0}.ledtext{display:none}}
-@media(max-width:979px){html{scroll-padding-top:calc(var(--toph) + var(--pinned,0px));scroll-padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 10px)}}
+@media(max-width:979px){html{scroll-padding-top:calc(var(--strip,0px) + 8px);scroll-padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 10px)}}
 /* the control a followed link points at */
 @keyframes flashme{0%,100%{box-shadow:0 0 0 0 transparent;outline-color:transparent}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--warn) 55%,transparent);outline-color:var(--warn)}}
 .flashme{outline:3px solid var(--warn);outline-offset:3px;animation:flashme .9s ease-in-out infinite!important;position:relative;z-index:8}
@@ -523,7 +529,7 @@ input.scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;backgroun
 @media(max-width:979px){
   :root{--tabh:0px}
   .tabs{display:none}
-  body.more .tabs{display:flex;position:sticky;top:var(--toph);bottom:auto;border-top:0;border-bottom:1px solid var(--line);padding-bottom:0;z-index:29}
+  body.more .tabs{display:flex;position:sticky;top:var(--strip,0px);bottom:auto;border-top:0;border-bottom:1px solid var(--line);padding-bottom:0;z-index:29}
   body.more .tablist{flex:1;height:58px;max-width:none;margin:0}
   body.more .tab[aria-selected=true]::before{display:none}
   body.more .morehelp{display:flex;width:13%;height:58px}
@@ -689,3 +695,31 @@ a.prow:hover, a.prow:focus-visible { outline: 2px solid currentColor; }
 .logbox { width: 100%; box-sizing: border-box; font: 11px/1.35 var(--mono); white-space: pre; overflow: auto; resize: vertical; border: 1px solid var(--line, #ccd); border-radius: 8px; padding: 6px 8px; background: var(--bg2, #f6f7fb); color: inherit; }
 
 /* the versions at the top: small, out of the way, amber when something newer is out */
+
+/* ---------- phone: only the drawing stays put (js/strip.js) ----------
+   The header and the paper's toolbar scroll away. A strip takes the top of the screen once the header leaves: Stop, Help and
+   what the plotter is doing; the paper shrinks into its left side when the big one has scrolled off. A quarter of the screen
+   at most. The plotter's lights show only while it moves. */
+.strip{display:none}
+@media(max-width:979px){
+  .top{position:static}
+  .stage{position:static;z-index:auto}      /* no layer of its own: the small paper has to come out on top of the strip */
+  body:not(.moving) .leds{display:none}
+  .strip{display:flex;position:fixed;left:0;right:0;top:0;z-index:40;justify-content:flex-end;align-items:stretch;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top));
+    background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);
+    transform:translateY(-105%);visibility:hidden;transition:transform .18s ease,visibility .18s}
+  .strip.on{transform:none;visibility:visible}
+  .stripctl{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+  .stripsay{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;flex:1;min-width:0;font-size:12.5px;color:var(--mut);overflow:hidden}
+  .stripstate{font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #stripJob{color:var(--acc)}
+  .stripbtns{display:flex;align-items:center;gap:2px;flex:none}
+  .strip .iconbtn{width:40px;height:40px}
+  .strip.haspaper{height:min(25svh,200px);padding-left:calc(56vw + 10px)}
+  .strip.haspaper .stripctl{flex-direction:column;align-items:stretch;justify-content:space-between;gap:4px}
+  .strip.haspaper .stripsay{flex:0 1 auto;flex-direction:column;flex-wrap:nowrap;gap:1px}
+  .strip.haspaper .stripbtns{justify-content:space-between}
+  .strip.haspaper .stopbtn{flex:1}
+  .paperwrap.mini,.app.hasdoc[data-tab] .paperwrap.mini{position:fixed;left:0;top:0;z-index:41;width:56vw;height:min(25svh,200px);min-height:0;border-radius:0 0 12px 0;border-width:0 1px 1px 0}
+  .paperwrap.mini .drop{display:none!important}
+}

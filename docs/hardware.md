@@ -10,7 +10,7 @@ note asks you to, after you have changed the machine to match.
 
 | Revision | What it is |
 |---|---|
-| 1 | The machine as built: Raspberry Pi Pico 2 W or 2 WH; two or three 28BYJ-48 5 V motors on ULN2003 boards (X on GP18-21, right Y on GP10-13, left Y on GP6-9); SG90 pen servo on GP22; optional limit switches on GP2 (X) and GP3 (Y). |
+| 1 | The machine as built: Raspberry Pi Pico 2 W or 2 WH; two or three 28BYJ-48 5 V motors on ULN2003 boards (upright wiring: X on GP6-9, left Y on GP10-13, right Y on GP18-21; the earlier wiring, X on GP18-21, right Y on GP10-13, left Y on GP6-9, is the setting Wiring under Settings, Calibration, and every plotter set up before 2026-12-23 keeps it); SG90 pen servo on GP22; optional limit switches on GP2 (X) and GP3 (Y). |
 
 ## What the current release supports
 

@@ -39,6 +39,7 @@ void settingsDefaults(Settings &s) {
   s.hwRev = DEFAULT_HW_REV;
   s.cloudLog = 1;
   s.logDetail = DEFAULT_LOG_DETAIL;
+  s.wiring = DEFAULT_WIRING;
   memset(s.spare, 0, sizeof(s.spare));
 }
 
@@ -58,6 +59,7 @@ void settingsUpgrade(Settings &s) {
   if (s.size == SETTINGS_SIZE_V6 && s.version == 7) { s.cloudLog = 1; s.version = 8; }
   if (s.size == SETTINGS_SIZE_V6 && s.version == 8) {
     s.logDetail = DEFAULT_LOG_DETAIL;
+    s.wiring = WIRING_FLAT;            // a plotter that old was wired the earlier way
     memset(s.spare, 0, sizeof(s.spare));
     s.size = sizeof(Settings);
     s.version = 9;
@@ -67,7 +69,7 @@ void settingsUpgrade(Settings &s) {
 bool settingsValid(const Settings &s) {
   return s.magic == SETTINGS_MAGIC && s.version == SETTINGS_VERSION && s.size == sizeof(Settings) &&
          s.stepsPerMmX >= 1 && s.stepsPerMmY >= 1 && s.maxSpeed > 0 &&
-         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1 && s.logDetail <= 1;
+         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1 && s.logDetail <= 1 && s.wiring <= WIRING_UPRIGHT;
 }
 
 // ---------- helpers ----------

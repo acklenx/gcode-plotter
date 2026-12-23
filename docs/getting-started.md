@@ -133,9 +133,9 @@ For a plotter you built yourself, or a new Pico. Do this once, then go back to s
 
 | Signal | Pico pin |
 |---|---|
-| X motor driver IN1, IN2, IN3, IN4 | GP21, GP20, GP19, GP18 |
-| Right Y motor driver IN1, IN2, IN3, IN4 | GP13, GP12, GP11, GP10 |
-| Left Y motor driver IN1, IN2, IN3, IN4 | GP9, GP8, GP7, GP6 |
+| X motor driver IN1, IN2, IN3, IN4 | GP9, GP8, GP7, GP6 |
+| Left Y motor driver IN1, IN2, IN3, IN4 | GP13, GP12, GP11, GP10 |
+| Right Y motor driver IN1, IN2, IN3, IN4 | GP21, GP20, GP19, GP18 |
 | Pen servo signal (orange or yellow) | GP22 |
 | Driver boards `+` | VBUS (5 V from USB) |
 | Servo red | VSYS |
@@ -147,8 +147,11 @@ For a plotter you built yourself, or a new Pico. Do this once, then go back to s
 X is the motor that moves the pen left and right; Y moves it up and down the page. If you find
 later that an axis runs backwards, there is a setting for that: you do not need to rewire.
 
-Each board's four wires go on in a row, not twisted: on the Y boards IN4 is the pin nearest the USB
-socket, on the X board (the other side of the Pico) IN1 is. With two Y motors, both step together. They
+These are the pins of the upright wiring: the Pico stands on its end, USB socket up, with X at the top
+of its left edge, the left Y below it and the right Y on its right edge. A plotter set up before 23 December 2026 keeps the earlier wiring (X on GP21–GP18, right Y on GP13–GP10, left Y on GP9–GP6) until **Wiring** is changed under Settings, Calibration; the plotter's own Wiring screen always shows the one it is set to.
+
+Each board's four wires go on in a row, not twisted: on the X and left Y boards IN4 is the pin nearest
+the USB socket, on the right Y board (the other side of the Pico) IN1 is. With two Y motors, both step together. They
 face each other, so the firmware turns the left one the opposite way. If the two fight each other,
 turn on **Reverse the left Y motor only** under Settings, Calibration. With one Y motor, use the right Y pins.
 

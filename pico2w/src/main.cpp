@@ -5,7 +5,12 @@
 //
 //   Core 0: USB serial, Bluetooth, Wi-Fi, web server.      Core 1: motors and pen.
 //
-// Pins:  X motor       IN1..IN4 = GP21, GP20, GP19, GP18
+// Pins, wiring "upright" (new plotters; the Pico stands on its end, USB up):
+//        X motor       IN1..IN4 = GP9, GP8, GP7, GP6
+//        Left Y motor  IN1..IN4 = GP13, GP12, GP11, GP10
+//        Right Y motor IN1..IN4 = GP21, GP20, GP19, GP18
+// Pins, wiring "flat" (every plotter set up before 2026-12-23 keeps it; Settings, Calibration):
+//        X motor       IN1..IN4 = GP21, GP20, GP19, GP18
 //        Right Y motor IN1..IN4 = GP13, GP12, GP11, GP10
 //        Left Y motor  IN1..IN4 = GP9, GP8, GP7, GP6
 //        (each board's four-wire ribbon goes on straight, not twisted; the two Y motors always step together.
@@ -38,7 +43,12 @@
 
 bool core1_separate_stack = true;
 
-static const uint8_t PINS[3][4] = {{18, 19, 20, 21}, {10, 11, 12, 13}, {6, 7, 8, 9}};      // X, right Y, left Y
+// X, right Y, left Y, for each wiring (the setting "wiring"): [WIRING_FLAT] the earlier one, [WIRING_UPRIGHT] the Pico standing
+// on its end, USB up: X at the top of its left edge, the left Y below it, the right Y on its right edge. Both use the same
+// twelve pins.
+static const uint8_t PINS[2][3][4] = {{{18, 19, 20, 21}, {10, 11, 12, 13}, {6, 7, 8, 9}},
+                                      {{6, 7, 8, 9}, {18, 19, 20, 21}, {10, 11, 12, 13}}};
+static volatile uint8_t wiringNow = WIRING_FLAT;      // set from the settings in loop(): the motion core reads it
 static const uint8_t PIN_SERVO = 22;
 static const uint8_t PIN_ENDSTOP[2] = {2, 3};
 static const uint8_t PIN_LED_EXT = 15;
@@ -58,7 +68,7 @@ struct PicoHal : Hal {
   File job;
 
   void coils(int axis, uint8_t bits) override {
-    for (int i = 0; i < 4; i++) digitalWrite(PINS[axis][i], (bits >> i) & 1);
+    for (int i = 0; i < 4; i++) digitalWrite(PINS[wiringNow][axis][i], (bits >> i) & 1);
   }
   uint32_t micros() override { return ::micros(); }
   uint32_t millis() override { return ::millis(); }
@@ -199,9 +209,10 @@ static blelink::Link ble;      // the same "@..." requests as USB, from a phone 
 // ---------------- core 1: motion ----------------
 void setup1() {
   for (int a = 0; a < 3; a++)
-    for (int i = 0; i < 4; i++) pinMode(PINS[a][i], OUTPUT);
+    for (int i = 0; i < 4; i++) pinMode(PINS[0][a][i], OUTPUT);      // both wirings use these same twelve pins
   for (int a = 0; a < 2; a++) pinMode(PIN_ENDSTOP[a], INPUT_PULLUP);
   while (!ctl.ready) delay(1);
+  wiringNow = ctl.cfg.wiring == WIRING_UPRIGHT ? WIRING_UPRIGHT : WIRING_FLAT;
   penServo.attach(PIN_SERVO, 500, 2500);
   ctl.backBegin();
 }
@@ -540,6 +551,7 @@ static void logRadio() {
 
 void loop() {
   uint32_t t = millis();
+  wiringNow = ctl.cfg.wiring == WIRING_UPRIGHT ? WIRING_UPRIGHT : WIRING_FLAT;      // follows the setting as soon as it is saved
   while (Serial.available()) {
     char c = Serial.read();
     if (c == '\n' || c == '\r') {

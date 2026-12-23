@@ -1,9 +1,9 @@
-844e0f3a68b15919 496035 f33370de9dcd41fa
+65930efbb0bf5fde 496124 c5be3bba3167ba71
 board rpipico2w
 layout 1
 api 1
 appneeds 1
-works 1 | Revision 1, the machine as built: Raspberry Pi Pico 2 W or 2 WH; two or three 28BYJ-48 5 V motors on ULN2003 boards (X on GP18-21, right Y on GP10-13, left Y on GP6-9); SG90 pen servo on GP22; optional limit switches on GP2 (X) and GP3 (Y).
+works 1 | Revision 1, the machine as built: Raspberry Pi Pico 2 W or 2 WH; two or three 28BYJ-48 5 V motors on ULN2003 boards (X on GP18-21, right Y on GP10-13, left Y on GP6-9, or the upright wiring X on GP6-9, left Y on GP10-13, right Y on GP18-21: Settings, Calibration, Wiring; an update does not change which one a plotter uses); SG90 pen servo on GP22; optional limit switches on GP2 (X) and GP3 (Y).
 manual - | Works after setting up by hand in Settings: other lead screws, pulleys or gearing on the same motors (Calibration, steps per mm); a different drawing area or home corner; motors turning the wrong way or one Y motor only (Drawing area, Reverse); normally-closed switches; other pen angles.
 no - | Does not work: the original Pico, Pico W or any RP2040 board (a different chip), a Pico 2 without the W (no Wi-Fi or Bluetooth), step/dir drivers (A4988, DRV8825, TMC2208 and the like), NEMA 17 or other motors that need more than a ULN2003, and motors, servo or switches on other pins.
-date 2026-12-21 03:14 UTC
+date 2026-12-23 20:01 UTC

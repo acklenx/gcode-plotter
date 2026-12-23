@@ -1373,6 +1373,7 @@ static void testAutoUpdate() {
     v8.hwRev = 3;
     v8.cloudLog = 0;
     v8.logDetail = 0xFF;
+    v8.wiring = 0xFF;
     memset(v8.spare, 0xFF, sizeof(v8.spare));
     TestHal h;
     h.saved = v8;
@@ -1380,7 +1381,30 @@ static void testAutoUpdate() {
     Controller c(h);
     c.begin();
     CHECK(c.cfg.version == 9 && c.cfg.size == SETTINGS_SIZE_V9 && c.cfg.penDown == 72 && c.cfg.autoUpdate == 1 && c.cfg.hwRev == 3 && c.cfg.cloudLog == 0);
-    CHECK(c.cfg.logDetail == DEFAULT_LOG_DETAIL && c.cfg.spare[0] == 0 && c.cfg.spare[2] == 0);
+    CHECK(c.cfg.logDetail == DEFAULT_LOG_DETAIL && c.cfg.wiring == WIRING_FLAT && c.cfg.spare[0] == 0 && c.cfg.spare[1] == 0);
+  }
+  // which pins the driver boards are on: a new plotter is wired upright; one whose settings were saved before the choice
+  // existed (the byte was a spare, 0) stays on the earlier wiring; it is a setting like any other
+  {
+    Settings d;
+    settingsDefaults(d);
+    CHECK(d.wiring == WIRING_UPRIGHT && settingsValid(d));
+    Settings old = d;
+    old.wiring = 0;
+    old.penDown = 73;
+    TestHal h;
+    h.saved = old;
+    h.haveSaved = true;
+    Controller c(h);
+    c.begin();
+    CHECK(c.cfg.penDown == 73 && c.cfg.wiring == WIRING_FLAT);
+    d.wiring = 2;
+    CHECK(!settingsValid(d));
+    Rig r;
+    CHECK(r.ctl.cfg.wiring == WIRING_UPRIGHT && contains(r.http("GET", "/api/settings").body, "\"wiring\":1"));
+    CHECK(r.http("POST", "/api/settings", "wiring=0").code == 200 && r.ctl.cfg.wiring == WIRING_FLAT);
+    r.run();
+    CHECK(contains(r.http("POST", "/api/settings", "wiring=2").body, "\"rejected\":\"wiring\"") && r.ctl.cfg.wiring == WIRING_FLAT);
   }
 }
 

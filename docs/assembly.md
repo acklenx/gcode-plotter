@@ -366,20 +366,23 @@ Start without it.
 
 ![Wiring: the Pico, three driver boards, the 5 volt splitter and the servo](img/assembly/wiring.jpg)
 
-The Pico is drawn lying down, seen from its top side with the USB socket on the right, so its
-pins point away from you. Pin 1 is then top right and pin 40 bottom right.
+The Pico is drawn standing on its end, USB socket up, seen from its top side, so its pins point
+away from you. Pin 1 is then top left and pin 40 top right. The X board is at the top of the
+Pico's left edge, the left Y board below it, and the right Y board on its right edge.
 
 The same picture is in the plotter's own page, under **Wiring**.
 
 | Driver board | IN1 | IN2 | IN3 | IN4 | Ground |
 |---|---|---|---|---|---|
-| Left Y | GP9 (pin 12) | GP8 (pin 11) | GP7 (pin 10) | GP6 (pin 9) | pin 8 |
-| Right Y | GP13 (pin 17) | GP12 (pin 16) | GP11 (pin 15) | GP10 (pin 14) | pin 18 |
-| X | GP21 (pin 27) | GP20 (pin 26) | GP19 (pin 25) | GP18 (pin 24) | pin 28 |
+| X | GP9 (pin 12) | GP8 (pin 11) | GP7 (pin 10) | GP6 (pin 9) | pin 8 |
+| Left Y | GP13 (pin 17) | GP12 (pin 16) | GP11 (pin 15) | GP10 (pin 14) | pin 18 |
+| Right Y | GP21 (pin 27) | GP20 (pin 26) | GP19 (pin 25) | GP18 (pin 24) | pin 28 |
+
+A plotter set up before 23 December 2026 keeps the earlier wiring (X on GP21–GP18, right Y on GP13–GP10, left Y on GP9–GP6) until **Wiring** is changed under Settings, Calibration; the plotter's own Wiring screen always shows the one it is set to.
 
 - **Ribbons go on straight.** Keep each board's four signal wires together as a flat ribbon and
-  do not twist it. On the two Y boards IN4 is the pin nearest the Pico's USB socket. On the X
-  board, on the other side of the Pico, IN1 is. A ribbon that goes on the other way round does
+  do not twist it. On the X and left Y boards IN4 is the pin nearest the Pico's USB socket. On
+  the right Y board, on the other side of the Pico, IN1 is. A ribbon that goes on the other way round does
   no harm: that motor runs backwards, and there is a switch for it under Settings, Calibration.
   If two wires of a ribbon cross, that motor only hums and does not turn.
 - **5 volts:** one wire from VBUS (pin 40, the corner pin by the USB socket) to the splitter.

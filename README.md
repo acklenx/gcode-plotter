@@ -262,9 +262,9 @@ arrangement is remembered.
 
 | Signal | Pico pin |
 |---|---|
-| X motor IN1–IN4 | GP21, GP20, GP19, GP18 |
-| Right Y motor IN1–IN4 | GP13, GP12, GP11, GP10 |
-| Left Y motor IN1–IN4 | GP9, GP8, GP7, GP6 |
+| X motor IN1–IN4 | GP9, GP8, GP7, GP6 |
+| Left Y motor IN1–IN4 | GP13, GP12, GP11, GP10 |
+| Right Y motor IN1–IN4 | GP21, GP20, GP19, GP18 |
 | Pen servo signal | GP22 |
 | X limit switch (optional) | GP2, other leg to GND |
 | Y limit switch (optional) | GP3, other leg to GND |
@@ -273,7 +273,7 @@ arrangement is remembered.
 | Servo red | VSYS |
 | All grounds | any GND pin |
 
-Each board's four wires go on in a row, not twisted: on the Y boards IN4 is the pin nearest the USB socket, on the X board (the other side of the Pico) IN1 is. (Firmware before 2026-12-18 expected each ribbon the other way round; with it, turn on both *Reverse* switches under Settings, Calibration.) A machine with one Y motor uses the right Y pins only.
+These are the pins of the *upright* wiring (the Pico standing on its end, USB socket up: X at the top of its left edge, the left Y below it, the right Y on its right edge). A plotter set up before 23 December 2026 keeps the earlier wiring (X on GP21–GP18, right Y on GP13–GP10, left Y on GP9–GP6) until **Wiring** is changed under Settings, Calibration; the plotter's own Wiring screen always shows the one it is set to. Each board's four wires go on in a row, not twisted: on the X and left Y boards IN4 is the pin nearest the USB socket, on the right Y board (the other side of the Pico) IN1 is. (Firmware before 2026-12-18 expected each ribbon the other way round; with it, turn on both *Reverse* switches under Settings, Calibration.) A machine with one Y motor uses the right Y pins only.
 The two Y motors always step together. They face each other, so the left one turns the opposite way;
 if yours fight each other, turn on **Reverse the left Y motor only** under Settings, Calibration.
 

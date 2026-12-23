@@ -36,6 +36,8 @@ const GROUPS = [
     ["invertX", "Reverse X direction", "bool"],
     ["invertY", "Reverse Y direction", "bool"],
     ["reverseY2", "Reverse the left Y motor only", "bool"],
+    // which pins the three driver boards are on (the Wiring screen draws the one chosen). Plotters set up before 2026-12-23 are on the earlier one.
+    ["wiring", "Wiring (which pins the motors are on)", "select", [["1", "Upright Pico: X GP6-9, left Y GP10-13, right Y GP18-21"], ["0", "Earlier: X GP18-21, right Y GP10-13, left Y GP6-9"]]],
     ["backlashX", "Backlash, X", "mm", {min: 0, max: 3, step: 0.01}],
     ["backlashY", "Backlash, Y", "mm", {min: 0, max: 3, step: 0.01}]],
     extra: "calc"},

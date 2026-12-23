@@ -22,6 +22,8 @@ import {initDock} from "./dock.js";
 import {initLive, predicting} from "./live.js";
 import {initTips} from "./gview.js";
 import {initHelp} from "./help.js";
+import {initWiring} from "./wiring.js";
+import {initStrip} from "./strip.js";
 
 // ---------- theme ----------
 function applyTheme(t) {
@@ -250,6 +252,23 @@ $("stopBtn").onclick = async () => {
   S.uploading = false;
   try { await api.stop(); toast("Stopped. Pen lifted."); } catch (e) { toast("Could not stop: " + e.message, "err"); }
 };
+// RULE (owner, 2026-12-23): while the machine is moving, Stop is ALWAYS visible, and it pulses gently. The header's Stop stays
+// at the top of every screen; a dialog covers the page and puts it out of reach, so a second Stop rides at the top right of
+// whatever dialog is open for as long as the machine moves. Anything new that can cover the header must keep to this.
+export const machineMoving = () => !!(S.online && S.status && !["idle", "paused", "alarm"].includes(S.status.state));
+const stopFloat = $("stopBtn").cloneNode(true);
+stopFloat.id = "stopBtnDlg";
+stopFloat.classList.add("stopfloat");
+stopFloat.hidden = true;
+stopFloat.onclick = () => $("stopBtn").click();
+function stopInReach() {
+  const mv = machineMoving(), dlg = document.querySelector("dialog[open]");
+  document.body.classList.toggle("moving", mv);
+  if (mv && dlg) { if (stopFloat.parentNode !== dlg) dlg.append(stopFloat); stopFloat.hidden = false; }
+  else stopFloat.hidden = true;
+}
+on("status", stopInReach);
+setInterval(stopInReach, 250);      // a dialog opened between two status reports gets its Stop at once
 $("cancelBtn").onclick = async () => {
   if (await confirmBox("Stop this drawing?", "The pen lifts and the rest is not drawn.", "Stop drawing", "danger")) $("stopBtn").click();
 };
@@ -366,6 +385,7 @@ S.paper = new Paper($("paper"), $("paperWrap"));
 applyGrid();
 window.__S = S;            // handles for the automated tests
 window.__api = api;
+window.__loadSettings = loadSettings;
 window.__diag = diag;
 window.__emit = emit;
 watchForPlotters(() => render());
@@ -403,6 +423,8 @@ initLive();
 }
 initTips();
 initHelp();
+initWiring();
+initStrip();
 const themeSeg = segmented($("themeSeg"), "theme", v => { prefs.set("theme", v); applyTheme(v); });
 themeSeg.set(theme);
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(prefs.get("theme", "dark")));

@@ -273,9 +273,24 @@ page.off("request", grabJob);
     `One colour sends the same drawing without the ${inColour} pen changes (${sentLines.length} lines sent, ${planned.lines.length} in colour)`);
 }
 await page.waitForTimeout(300);
-await page.click("#stopBtn");
+// while the machine moves Stop is always visible and pulses gently, even with a dialog over the page
+await until(page, () => document.body.classList.contains("moving"), null, { timeout: 5000 });
+{
+  const look = await page.evaluate(() => { const b = document.getElementById("stopBtn"), r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+    return { anim: cs.animationName, seen: cs.display !== "none" && r.width > 30 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b }; });
+  check(look.seen && look.anim === "stoppulse", "while the machine moves, Stop is on screen and pulses (" + look.anim + ")");
+  await page.click("#helpBtn");
+  await until(page, () => { const f = document.getElementById("stopBtnDlg"); return f && !f.hidden && f.closest("dialog[open]"); }, null, { timeout: 3000 });
+  const fl = await page.evaluate(() => { const f = document.getElementById("stopBtnDlg"), r = f.getBoundingClientRect();
+    return { seen: r.width > 30 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === f, anim: getComputedStyle(f).animationName }; });
+  check(fl.seen && fl.anim === "stoppulse", "with a dialog open over the page, a Stop sits on top of it, pulsing too");
+  await page.click("#stopBtnDlg");
+}
 s = await idle();
-check(s.pen === 0 && !s.job.active && s.job.done < planned.lines.length, `STOP halts the job (${s.job.done} lines in) and lifts the pen`);
+check(s.pen === 0 && !s.job.active && s.job.done < planned.lines.length, `STOP (the one on the dialog) halts the job (${s.job.done} lines in) and lifts the pen`);
+await until(page, () => !document.body.classList.contains("moving") && document.getElementById("stopBtnDlg").hidden, null, { timeout: 5000 });
+check(await page.evaluate(() => getComputedStyle(document.getElementById("stopBtn")).animationName === "none" && getComputedStyle(document.getElementById("stopBtn")).display !== "none"), "once it has stopped, Stop rests (still there, no pulse) and the one on the dialog goes");
+await page.click('#dlgBtns button:has-text("Close")');
 await post("/api/gcode", "G0 X0 Y0"); await idle();
 
 // ---------- G-code file ----------
@@ -762,7 +777,7 @@ check(lv.fields, "the plotter reports its motor phases, coil power, status light
 check(lv.moved >= 1, `the pen on the screen keeps moving between the plotter's reports (${lv.moved} of ${lv.frames} frames)`);
 check(await page.evaluate(() => document.querySelectorAll("#leds .led").length === 10 && ["ledXA", "ledYD", "ledPen", "ledStatus"].every(id => document.getElementById(id))), "the page shows the two driver boards' four lights each, the pen and the status light");
 await page.hover("#ledXC");
-check(await page.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && /X motor's coil on driver input IN2/.test(t.textContent) && /GP20/.test(t.textContent); }), "pointing at a light says what it is and which pin drives it (light C is IN2, GP20)");
+check(await page.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && /X motor's coil on driver input IN2/.test(t.textContent) && /GP8\b/.test(t.textContent); }), "pointing at a light says what it is and which pin drives it (light C is IN2, GP8 on the upright wiring)");
 await page.hover("#ledStatus");
 check(await page.evaluate(() => { const t = document.getElementById("gtip"); return t && !t.hidden && /CQ in Morse/.test(t.textContent) && /SOS/.test(t.textContent); }), "the status light's tooltip lists what each pattern means");
 await page.mouse.move(5, 5);
@@ -1368,7 +1383,7 @@ await until(page, () => { const i = document.querySelector(".wiringpic img"); re
 const wiring = await page.evaluate(() => ({
   tab: document.querySelector(".app").dataset.tab,
   shown: !document.getElementById("p-wiring").hidden && document.getElementById("p-settings").hidden,
-  rows: [...document.querySelectorAll(".pins tbody tr")].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, " ").trim()).join(" ")),
+  rows: [...document.querySelectorAll(".wset:not([hidden]) .pins tbody tr")].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, " ").trim()).join(" ")),
   wide: document.querySelector(".wiringpic img").getBoundingClientRect().width,
   stage: getComputedStyle(document.querySelector(".stage")).display,
   full: document.querySelector(".wiringpic").getAttribute("href") === document.querySelector(".wiringpic img").getAttribute("src"),
@@ -1378,7 +1393,25 @@ check(await page.evaluate(() => { const a = document.getElementById("assemblyLin
 await page.click("#helpBtn");
 check(await page.locator('#dlgBody a[href$="docs/assembly.md"]').count() === 1, "Help links to the assembly guide too");
 await page.click('#dlgBtns button:has-text("Close")');
-check(wiring.rows.length === 3 && /Left Y driver GP9 pin 12 GP8 pin 11 GP7 pin 10 GP6 pin 9/.test(wiring.rows[0]) && /Right Y driver GP13 pin 17 .*GP10 pin 14/.test(wiring.rows[1]) && /X driver GP21 pin 27 GP20 pin 26 GP19 pin 25 GP18 pin 24/.test(wiring.rows[2]), "the Wiring table gives the firmware's pins, IN1 first (src/main.cpp: X IN1..IN4 = GP21..GP18): " + wiring.rows.join(" | "));
+check(wiring.rows.length === 3 && /X driver GP9 pin 12 GP8 pin 11 GP7 pin 10 GP6 pin 9 pin 8/.test(wiring.rows[0]) && /Left Y driver GP13 pin 17 .*GP10 pin 14 pin 18/.test(wiring.rows[1]) && /Right Y driver GP21 pin 27 GP20 pin 26 GP19 pin 25 GP18 pin 24 pin 28/.test(wiring.rows[2]), "the Wiring table gives the firmware's pins for the upright wiring, IN1 first (src/main.cpp PINS[1]): " + wiring.rows.join(" | "));
+{
+  // the earlier wiring is a setting: the screen then shows that drawing and table, and the lights' tips its pins
+  const wOf = () => page.evaluate(() => { const set = document.querySelector(".wset:not([hidden])"); return {
+    n: document.querySelectorAll(".wset:not([hidden])").length, img: set.querySelector("img").getAttribute("src"), full: document.getElementById("wiringFull").getAttribute("href"),
+    rows: [...set.querySelectorAll(".pins tbody tr")].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, " ").trim()).join(" ")),
+    which: document.querySelector("#wiringWhich b").textContent, tip: document.getElementById("ledXA").closest(".ledone").dataset.tip, tipY: document.getElementById("ledYD").closest(".ledone").dataset.tip }; });
+  const up = await wOf();
+  check(up.n === 1 && /^wiring\.(h-\w+\.)?svg$/.test(up.img) && up.full === up.img && up.which === "upright" && /IN4 \(Pico pin GP6\)/.test(up.tip) && /IN1 \(Pico pin GP21 for the right one, GP13 for the left\)/.test(up.tipY), "upright wiring: its drawing, and the lights' tips name its pins");
+  await page.evaluate(() => window.__api.saveSettings({ wiring: 0 }));
+  await page.evaluate(() => window.__loadSettings ? window.__loadSettings() : null);
+  await until(page, () => +window.__S.settings.wiring === 0 && document.querySelector('.wset[data-wiring="0"]') && !document.querySelector('.wset[data-wiring="0"]').hidden, null, { timeout: 8000 });
+  await until(page, () => { const i = document.querySelector(".wset:not([hidden]) img"); return i && i.complete && i.naturalWidth > 0; });
+  const fl = await wOf();
+  check(fl.n === 1 && /^wiring-flat\.(h-\w+\.)?svg$/.test(fl.img) && fl.full === fl.img && fl.which === "earlier" && /Left Y driver GP9 pin 12/.test(fl.rows[0]) && /X driver GP21 pin 27 .*GP18 pin 24/.test(fl.rows[2]) && /IN4 \(Pico pin GP18\)/.test(fl.tip) && /IN1 \(Pico pin GP13 for the right one, GP9 for the left\)/.test(fl.tipY), "earlier wiring (setting wiring = 0): the earlier drawing, table and pins: " + fl.rows.join(" | "));
+  await page.evaluate(() => window.__api.saveSettings({ wiring: 1 }));
+  await page.evaluate(() => window.__loadSettings ? window.__loadSettings() : null);
+  await until(page, () => +window.__S.settings.wiring === 1 && !document.querySelector('.wset[data-wiring="1"]').hidden, null, { timeout: 8000 });
+}
 check(wiring.wide > 600 && wiring.stage === "none", "on a wide screen the wiring picture has the whole width (" + Math.round(wiring.wide) + " px)");
 await page.click("#tab-control");
 check(await page.evaluate(() => getComputedStyle(document.querySelector(".stage")).display !== "none" && document.getElementById("p-wiring").hidden), "leaving Wiring brings the paper back");

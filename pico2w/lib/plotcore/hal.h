@@ -120,8 +120,16 @@ struct Settings {
   // version 9: the log in detail (every command, with how long it waited and ran) or, off, only what matters: start, drawings
   // started, finished and stopped, alarms, connections, settings saved, updates. Off unless chosen. Added after version 8's end.
   uint8_t logDetail;
-  uint8_t spare[3];                   // room for three more one-byte settings without changing the size again (0 until used)
+  // Which pins the three driver boards are on (src/main.cpp has the lists). In what was the first spare byte, 0 in everything
+  // saved before 2026-12-23, so a plotter wired the earlier way keeps working: WIRING_FLAT = X GP18-21, right Y GP10-13,
+  // left Y GP6-9; WIRING_UPRIGHT (new plotters) = X GP6-9, left Y GP10-13, right Y GP18-21.
+  uint8_t wiring;
+  uint8_t spare[2];                   // room for two more one-byte settings without changing the size again (0 until used)
 };
+enum : uint8_t { WIRING_FLAT = 0, WIRING_UPRIGHT = 1 };
+#ifndef DEFAULT_WIRING
+#define DEFAULT_WIRING WIRING_UPRIGHT
+#endif
 enum : uint8_t { BTWIFI_PAUSE = 0, BTWIFI_KEEP = 1, BTWIFI_OFF = 2 };
 
 static_assert(offsetof(Settings, maxSpeed) == 28, "reverseY2 must stay inside the old padding");
