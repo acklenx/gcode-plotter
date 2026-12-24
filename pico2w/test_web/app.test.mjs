@@ -119,6 +119,19 @@ check(s.penAngle === 72, "pen angle slider moves the servo");
 await page.click("#angDown"); await page.waitForTimeout(500); await idle();
 check((await (await fetch(base + "/api/settings")).json()).penDown === 72, "Save as pen down stores the angle");
 await post("/api/settings", "penDown=80"); await idle();
+// pen load: a few degrees short of pen down, for clamping a pen that rests on a card
+check((await (await fetch(base + "/api/settings")).json()).penLoad === 6, "pen load starts at 6 degrees short of pen down");
+await page.click("#penLoadBtn"); await page.waitForTimeout(400); s = await idle();
+check(s.penAngle === 74 && s.pen === 0, "Pen load moves the servo to 6 short of pen down, and the pen does not count as down (" + s.penAngle + ")");
+await page.fill("#ang", "70"); await page.dispatchEvent("#ang", "input"); await page.waitForTimeout(500); await idle();
+await page.click("#angLoad"); await page.waitForTimeout(500); await idle();
+check((await (await fetch(base + "/api/settings")).json()).penLoad === 10, "Save as pen load stores the angle as degrees short of pen down");
+await page.click("#penLoadBtn"); await page.waitForTimeout(400); s = await idle();
+check(s.penAngle === 70, "Pen load goes to the saved angle");
+await page.fill("#ang", "85"); await page.dispatchEvent("#ang", "input"); await page.waitForTimeout(500); await idle();
+await page.click("#angLoad"); await page.waitForTimeout(400);
+check((await (await fetch(base + "/api/settings")).json()).penLoad === 10, "an angle outside pen up to pen down is not saved as pen load");
+await post("/api/settings", "penLoad=6"); await idle(); await page.click("#penUpBtn"); await idle();
 // tap to move
 await page.locator("label.switch", { has: page.locator("#tapMove") }).click();
 check(await page.isChecked("#tapMove"), "tap-to-move switch turns on");

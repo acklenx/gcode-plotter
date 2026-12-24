@@ -3,7 +3,7 @@
 const QLEN = 32;
 import {homeXY} from "./geom.js";
 const DEF = {stepsPerMmX: 54.1, stepsPerMmY: 54.1, areaW: 80, areaH: 80, invertX: 0, invertY: 1, reverseY2: 0, wiring: 1, backlashX: 0, backlashY: 0, btWifi: 0, autoUpdate: 0, logDetail: 1, cloudLog: 1,maxSpeed: 8, drawSpeed: 8,
-  startSpeed: 2.5, accel: 15, penUp: 60, penDown: 80, penSettleMs: 150, penRate: 70, endstops: 0, endstopNC: 0, homeDirX: -1,
+  startSpeed: 2.5, accel: 15, penUp: 60, penDown: 80, penLoad: 6, penSettleMs: 150, penRate: 70, endstops: 0, endstopNC: 0, homeDirX: -1,
   homeDirY: -1, homeSpeed: 4, homeBackoff: 3, softLimits: 0, hardLimits: 1, idleReleaseS: 5, ipLast: 200, name: "Demo plotter", ssid: ""};
 
 export class DemoPlotter {
@@ -75,7 +75,8 @@ export class DemoPlotter {
       case 119: return "OK ENDSTOPS: none fitted";
       case 220: this.override = Math.min(200, Math.max(10, S || 100)); return "OK SPEED " + this.override + "%";
       case 280: this.penAngle = S === null ? this.penAngle : S; await this.sleep(200); return "OK SERVO " + this.penAngle;
-      case 281: { const U = this.word(l, "U"), D = this.word(l, "D"); if (U !== null) c.penUp = U; if (D !== null) c.penDown = D; return "OK"; }
+      case 281: { const U = this.word(l, "U"), D = this.word(l, "D"), Ld = this.word(l, "L"); if (U !== null) c.penUp = U; if (D !== null) c.penDown = D; if (Ld !== null) c.penLoad = Math.min(90, Math.max(1, Math.round(Ld))); return "OK"; }
+      case 282: { const n = Math.min(c.penLoad || 6, Math.abs(c.penUp - c.penDown)); await this.sleep(300); this.pen = false; this.penAngle = c.penDown + (c.penUp < c.penDown ? -n : n); return "OK PEN LOAD " + this.penAngle; }
       case 500: this.save(); return "OK SAVED";
       case 503: return "OK STEPS/MM X:" + c.stepsPerMmX + " Y:" + c.stepsPerMmY;
       case 999: return "OK ALARM CLEARED";

@@ -20,6 +20,7 @@ const GROUPS = [
   {id: "pen", title: "Pen", note: "Angles are servo degrees. Try them with the pen angle slider on the Move screen.", fields: [
     ["penUp", "Pen up angle", "°", {min: -90, max: 270, step: 1}],
     ["penDown", "Pen down angle", "°", {min: -90, max: 270, step: 1}],
+    ["penLoad", "Pen load: degrees short of pen down", "°", {min: 1, max: 90, step: 1}],
     ["penRate", "Pen speed", "°/s", {min: 5, max: 1000, step: 5}],
     ["penSettleMs", "Wait after moving", "ms", {min: 0, max: 2000, step: 10}]],
     extra: "penTest"},
@@ -182,7 +183,8 @@ export function initSettings({connectUsb, connectBluetooth}) {
     }}, "Use pen position"));
     if (g.extra === "penTest") extras.push(
       h("button", {type: "button", class: "btn small ghost", onclick: () => send("M280 S" + inputs.penUp.value)}, "Try up"),
-      h("button", {type: "button", class: "btn small ghost", onclick: () => send("M280 S" + inputs.penDown.value)}, "Try down"));
+      h("button", {type: "button", class: "btn small ghost", onclick: () => send("M280 S" + inputs.penDown.value)}, "Try down"),
+      h("button", {type: "button", class: "btn small ghost", onclick: () => { const u = +inputs.penUp.value, d = +inputs.penDown.value, n = Math.min(+inputs.penLoad.value || 6, Math.abs(u - d)); send("M280 S" + (d + (u < d ? -n : n))); }}, "Try load"));
     if (g.extra === "speedTest") {
       body.append(h("p", {class: "note wide", id: "speedNote", "aria-live": "polite"}),
         h("p", {class: "note wide", text: "Test speed uses the numbers above without saving them. Park the pen at home first: it takes the present place as home, lifts the pen, then runs X, Y and both together, twice each. If it does not stop where it started, the motors lost steps."}));

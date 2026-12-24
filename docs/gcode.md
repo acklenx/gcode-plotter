@@ -29,7 +29,8 @@ The Console screen has this same list, searchable, and explains any line you poi
 | `M3` | S | Pen down. S sets the servo angle for this stroke only | `M3 S85` |
 | `M5` |   | Pen up | `M5` |
 | `M280` | S | Move the pen servo straight to an angle, to try a height | `M280 S70` |
-| `M281` | U D | Set the pen-up and pen-down angles. Follow with M500 to keep them | `M281 U60 D80` |
+| `M281` | U D L | Set the pen-up and pen-down angles, and L, how many degrees short of pen down the pen load position is. Follow with M500 to keep them | `M281 U60 D80 L6` |
+| `M282` | | Pen load: lower the pen holder to just short of pen down, to clamp a pen resting on a card | `M282` |
 
 ## Home and position
 

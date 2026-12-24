@@ -102,6 +102,7 @@ export function step(st, p) {
     case "M203": if (w("S")) st.maxSpeed = Math.min(1000, Math.max(0.5, w("S").v)); break;
     case "M220": st.override = Math.min(200, Math.max(10, w("S") ? w("S").v : 100)); break;
     case "M281": if (w("U")) st.penUp = w("U").v; if (w("D")) st.penDown = w("D").v; break;
+    case "M282": st.pen = false; break;
   }
   return st;
 }
@@ -139,7 +140,7 @@ const CMDNAME = {
   G28: "Find home", G90: "Absolute positions", G91: "Relative positions", G92: "Set position",
   M0: "Pause", M1: "Pause", M600: "Pause for a pen change", M3: "Pen down", M4: "Pen down", M5: "Pen up", M17: "Motors on", M18: "Motors off", M84: "Motors off",
   M92: "Steps per millimetre", M112: "Emergency stop", M114: "Report position", M115: "Report firmware", M117: "Show a message", M119: "Report switches",
-  M203: "Top speed", M204: "Acceleration", M205: "Starting speed", M211: "Soft limits", M220: "Speed override", M280: "Servo angle", M281: "Pen angles",
+  M203: "Top speed", M204: "Acceleration", M205: "Starting speed", M211: "Soft limits", M220: "Speed override", M280: "Servo angle", M281: "Pen angles", M282: "Pen load",
   M400: "Wait for moves", M500: "Save settings", M501: "Load settings", M502: "Factory settings", M503: "Report settings", M552: "Report Wi-Fi", M999: "Clear alarm", "?": "Status",
 };
 const CMDWHY = {
@@ -164,7 +165,8 @@ const CMDWHY = {
   M211: "M211 switches the soft limits on or off: with them on, the plotter refuses moves outside the drawing area.",
   M220: "M220 scales every speed by a percentage. It acts at once, even on a drawing that is running.",
   M280: "M280 turns the pen servo straight to an angle, without changing the saved pen-up or pen-down angle.",
-  M281: "M281 sets the two angles the servo uses for pen up and pen down.",
+  M281: "M281 sets the two angles the servo uses for pen up and pen down, and with L how many degrees short of pen down the pen load position is.",
+  M282: "M282 lowers the pen holder to the pen load position: a few degrees short of pen down. Put a card under the pen, let the pen rest on it and tighten the clamp. Pen down then presses a little harder than the card did.",
 };
 
 function cmdPart(p) {
@@ -294,6 +296,10 @@ export function explain(raw, st0) {
     parts.push(cmdPart(p));
     for (const w of p.words) unknown(w);
     summary = `Lift the pen off the paper${live ? ` (servo to ${deg(st.penUp)})` : ""}. Moves after this do not draw.`;
+  } else if (p.cmd === "M282") {
+    parts.push(cmdPart(p));
+    for (const w of p.words) unknown(w);
+    summary = "Lower the pen holder to the pen load position, a few degrees short of pen down, for clamping a pen that rests on a card. Moves after this do not draw.";
   } else if (p.cmd === "M92") {
     parts.push(cmdPart(p));
     for (const w of p.words) {

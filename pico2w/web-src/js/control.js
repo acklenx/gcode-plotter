@@ -64,6 +64,7 @@ export function initControl() {
   const maxXY = st => { const [hx, hy] = homeXY(st); return [hx > 0 ? 0 : st.areaW, hy > 0 ? 0 : st.areaH]; };
   $("penUpBtn").onclick = () => send("M5");
   $("penDownBtn").onclick = () => send("M3");
+  $("penLoadBtn").onclick = () => { send("M282"); toast("Pen load: slide a card under the pen, let the pen rest on it, and tighten the clamp. Then Pen up."); };
   $("setHomeBtn").onclick = async () => {
     const what = await dialog({title: "Set home", body: `This changes home to the pen's current location. Home is the ${cornerName(S.settings)} corner of the drawing area.`,
       buttons: [{label: "Cancel", value: null, kind: "ghost"}, {label: "Go Home", value: "go"}, {label: "Set Home", value: "set", kind: "primary"}]});
@@ -120,6 +121,16 @@ export function initControl() {
   };
   $("angUp").onclick = () => saveAngle("penUp");
   $("angDown").onclick = () => saveAngle("penDown");
+  // Pen load is kept as a number of degrees short of pen down, so it follows pen down when that is changed.
+  $("angLoad").onclick = async () => {
+    const st = S.settings, a = +ang.value, lo = Math.min(st.penUp, st.penDown), hi = Math.max(st.penUp, st.penDown), n = Math.round(Math.abs(st.penDown - a));
+    if (!(a >= lo && a <= hi) || n < 1) return toast(`Pen load must lie between pen up (${st.penUp}°) and pen down (${st.penDown}°), and not be pen down itself.`, "err");
+    try {
+      await api.saveSettings({penLoad: Math.min(90, n)});
+      await loadSettings();
+      toast(`Saved: pen load is ${a} degrees, ${n} short of pen down, also after a power cut`, "ok");
+    } catch (e) { toast(e.message, "err"); }
+  };
 
   on("status", () => {
     const st = S.status, ok = canJog();

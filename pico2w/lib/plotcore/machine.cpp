@@ -20,6 +20,7 @@ void settingsDefaults(Settings &s) {
   s.accel = 15;
   s.penUp = DEFAULT_PEN_UP;
   s.penDown = DEFAULT_PEN_DOWN;
+  s.penLoad = DEFAULT_PEN_LOAD;
   s.penSettleMs = 150;
   s.penRate = 70;
   s.endstops = 0;
@@ -64,12 +65,14 @@ void settingsUpgrade(Settings &s) {
     s.size = sizeof(Settings);
     s.version = 9;
   }
+  // penLoad took a spare byte: 0 in everything saved before it existed. 0 is not a setting, so it becomes the default here, once, at load.
+  if (s.size == sizeof(Settings) && s.version == 9 && s.penLoad == 0) s.penLoad = DEFAULT_PEN_LOAD;
 }
 
 bool settingsValid(const Settings &s) {
   return s.magic == SETTINGS_MAGIC && s.version == SETTINGS_VERSION && s.size == sizeof(Settings) &&
          s.stepsPerMmX >= 1 && s.stepsPerMmY >= 1 && s.maxSpeed > 0 &&
-         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1 && s.logDetail <= 1 && s.wiring <= WIRING_UPRIGHT;
+         s.backlashX >= 0 && s.backlashX <= BACKLASH_MAX && s.backlashY >= 0 && s.backlashY <= BACKLASH_MAX && s.btWifi <= BTWIFI_OFF && s.autoUpdate <= 1 && s.hwRev >= 1 && s.cloudLog <= 1 && s.logDetail <= 1 && s.wiring <= WIRING_UPRIGHT && s.penLoad <= PEN_LOAD_MAX;
 }
 
 // ---------- helpers ----------
@@ -167,6 +170,18 @@ void Machine::penUp() {
 void Machine::penDown(float angle) {
   penTo(angle);
   penIsDown = true;
+}
+
+float Machine::penLoadAngle() const {
+  float span = cfg.penUp - cfg.penDown, d = cfg.penLoad ? cfg.penLoad : DEFAULT_PEN_LOAD;
+  if (d > fabsf(span)) d = fabsf(span);
+  return cfg.penDown + (span < 0 ? -d : d);
+}
+
+// The pen is not down for drawing: moves after this do not count as lines.
+void Machine::penLoad() {
+  penTo(penLoadAngle());
+  penIsDown = false;
 }
 
 bool Machine::dwell(uint32_t ms) {
@@ -269,7 +284,7 @@ std::string Machine::settingsReport() const {
   return "OK STEPS/MM X:" + fnum(cfg.stepsPerMmX) + " Y:" + fnum(cfg.stepsPerMmY) + " AREA:" + fnum(cfg.areaW, 0) + "x" +
          fnum(cfg.areaH, 0) + " MAX:" + fnum(cfg.maxSpeed, 1) + " DRAW:" + fnum(cfg.drawSpeed, 1) + " START:" +
          fnum(cfg.startSpeed, 1) + " ACCEL:" + fnum(cfg.accel, 0) + " PENUP:" + fnum(cfg.penUp, 0) + " PENDOWN:" +
-         fnum(cfg.penDown, 0) + " ENDSTOPS:" + std::to_string((int)cfg.endstops) + " SOFT:" + std::to_string((int)cfg.softLimits);
+         fnum(cfg.penDown, 0) + " PENLOAD:" + fnum(cfg.penLoad ? cfg.penLoad : DEFAULT_PEN_LOAD, 0) + " ENDSTOPS:" + std::to_string((int)cfg.endstops) + " SOFT:" + std::to_string((int)cfg.softLimits);
 }
 
 std::string Machine::endstopReport() {
@@ -465,9 +480,13 @@ std::string Machine::execute(const char *rawLine) {
     case 281:
       cfg.penUp = clampf(wordOr(l, 'U', cfg.penUp), SERVO_MIN, SERVO_MAX);
       cfg.penDown = clampf(wordOr(l, 'D', cfg.penDown), SERVO_MIN, SERVO_MAX);
-      cfgDirty = cfgDirty || has(l, 'U') || has(l, 'D');
+      if (has(l, 'L')) cfg.penLoad = (uint8_t)clampf(wordOr(l, 'L', DEFAULT_PEN_LOAD), 1, PEN_LOAD_MAX);
+      cfgDirty = cfgDirty || has(l, 'U') || has(l, 'D') || has(l, 'L');
       penTo(penIsDown ? cfg.penDown : cfg.penUp);
       return settingsReport();
+    case 282:
+      penLoad();
+      return std::string("OK PEN LOAD ") + fnum(penAngle, 0);
     case 400:
       return "OK";
     case 500:

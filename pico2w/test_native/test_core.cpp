@@ -1381,7 +1381,7 @@ static void testAutoUpdate() {
     Controller c(h);
     c.begin();
     CHECK(c.cfg.version == 9 && c.cfg.size == SETTINGS_SIZE_V9 && c.cfg.penDown == 72 && c.cfg.autoUpdate == 1 && c.cfg.hwRev == 3 && c.cfg.cloudLog == 0);
-    CHECK(c.cfg.logDetail == DEFAULT_LOG_DETAIL && c.cfg.wiring == WIRING_FLAT && c.cfg.spare[0] == 0 && c.cfg.spare[1] == 0);
+    CHECK(c.cfg.logDetail == DEFAULT_LOG_DETAIL && c.cfg.wiring == WIRING_FLAT && c.cfg.penLoad == DEFAULT_PEN_LOAD && c.cfg.spare[0] == 0);
   }
   // which pins the driver boards are on: a new plotter is wired upright; one whose settings were saved before the choice
   // existed (the byte was a spare, 0) stays on the earlier wiring; it is a setting like any other
@@ -1405,6 +1405,39 @@ static void testAutoUpdate() {
     CHECK(r.http("POST", "/api/settings", "wiring=0").code == 200 && r.ctl.cfg.wiring == WIRING_FLAT);
     r.run();
     CHECK(contains(r.http("POST", "/api/settings", "wiring=2").body, "\"rejected\":\"wiring\"") && r.ctl.cfg.wiring == WIRING_FLAT);
+  }
+  // pen load: an angle a few degrees short of pen down, for clamping a pen that rests on a card. Stored as the number of degrees, in what was a spare byte
+  {
+    Settings d;
+    settingsDefaults(d);
+    CHECK(d.penLoad == DEFAULT_PEN_LOAD && settingsValid(d));
+    Settings old = d;
+    old.penLoad = 0;                 // as saved before the setting existed
+    TestHal h;
+    h.saved = old;
+    h.haveSaved = true;
+    Controller c(h);
+    c.begin();
+    CHECK(c.cfg.penLoad == DEFAULT_PEN_LOAD);
+    d.penLoad = PEN_LOAD_MAX + 1;
+    CHECK(!settingsValid(d));
+    Rig r;
+    r.g("M281 U60 D80");
+    EQ(r.g("M282"), "OK PEN LOAD 74");                      // 6 short of 80, toward 60
+    CHECK(!r.ctl.machine.penIsDown && r.ctl.machine.penAngle == 74);
+    EQ(r.g("M3"), "OK PEN DOWN");
+    CHECK(r.ctl.machine.penAngle == 80);
+    r.g("M281 L10");
+    CHECK(r.ctl.cfg.penLoad == 10 && r.ctl.machine.penLoadAngle() == 70);
+    r.g("M281 U100 D80");                                   // a servo that turns the other way: load is on the pen-up side still
+    CHECK(r.ctl.machine.penLoadAngle() == 90);
+    r.g("M281 U84 D80 L30");                                // never past pen up
+    CHECK(r.ctl.machine.penLoadAngle() == 84);
+    CHECK(contains(r.g("M503"), "PENLOAD:30"));
+    r.run();
+    CHECK(r.http("POST", "/api/settings", "penLoad=12").code == 200 && r.ctl.cfg.penLoad == 12 && contains(r.http("GET", "/api/settings").body, "\"penLoad\":12"));
+    r.run();
+    CHECK(contains(r.http("POST", "/api/settings", "penLoad=0").body, "\"rejected\":\"penLoad\"") && r.ctl.cfg.penLoad == 12);
   }
 }
 

@@ -95,6 +95,7 @@ const Field FIELDS[] = {
     FLD(btWifi, F_U8, 0, 2),             FLD(autoUpdate, F_U8, 0, 1),
     FLD(hwRev, F_U8, 1, 255),            FLD(cloudLog, F_U8, 0, 1),
     FLD(logDetail, F_U8, 0, 1),          FLD(wiring, F_U8, 0, 1),
+    FLD(penLoad, F_U8, 1, PEN_LOAD_MAX),
     FLD(name, F_STR, 0, 0),              FLD(ssid, F_STR, 0, 0),
     FLD(pass, F_SECRET, 0, 0),           FLD(apPass, F_SECRET, 0, 0),
 };

@@ -22,6 +22,7 @@ class Machine {
   volatile float x = 0, y = 0;        // mm
   volatile bool penIsDown = false;
   volatile float penAngle = 0;
+  float penLoadAngle() const;         // the angle for loading a pen: cfg.penLoad degrees short of pen down, never past pen up
   volatile bool homed = false;
   volatile bool relative = false;
   volatile bool homing = false;
@@ -53,6 +54,7 @@ class Machine {
   void penTo(float angle);
   void penUp();
   void penDown(float angle);
+  void penLoad();
   bool dwell(uint32_t ms);
   std::string home(bool doX, bool doY);
   std::string homeAxis(int axis);

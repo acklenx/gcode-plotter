@@ -124,7 +124,10 @@ struct Settings {
   // saved before 2026-12-23, so a plotter wired the earlier way keeps working: WIRING_FLAT = X GP18-21, right Y GP10-13,
   // left Y GP6-9; WIRING_UPRIGHT (new plotters) = X GP6-9, left Y GP10-13, right Y GP18-21.
   uint8_t wiring;
-  uint8_t spare[2];                   // room for two more one-byte settings without changing the size again (0 until used)
+  // Pen load: how many degrees SHORT of pen down the servo stops for loading a pen (toward pen up). Put a card under the pen, send M282, let the pen
+  // rest on the card and clamp it: pen down then pushes these degrees further. In what was a spare byte, so 0 on older plotters = DEFAULT_PEN_LOAD.
+  uint8_t penLoad;
+  uint8_t spare[1];                   // room for one more one-byte setting without changing the size again (0 until used)
 };
 enum : uint8_t { WIRING_FLAT = 0, WIRING_UPRIGHT = 1 };
 #ifndef DEFAULT_WIRING
@@ -168,6 +171,10 @@ static_assert(sizeof(Settings) == SETTINGS_SIZE_V9, "version 9's size");
 #ifndef DEFAULT_PEN_UP
 #define DEFAULT_PEN_UP 60
 #endif
+#ifndef DEFAULT_PEN_LOAD
+#define DEFAULT_PEN_LOAD 6
+#endif
+static const uint8_t PEN_LOAD_MAX = 90;
 #ifndef DEFAULT_PEN_DOWN
 #define DEFAULT_PEN_DOWN 80
 #endif
